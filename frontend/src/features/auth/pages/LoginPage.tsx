@@ -128,7 +128,7 @@ export default function LoginPage() {
             id="email"
             label={t("email")}
             type="email"
-            placeholder="admin@habesha.com"
+            placeholder="admin@arifood.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={errors.email}
