@@ -146,10 +146,10 @@ export class NotificationService {
     ]);
 
     return {
-      data,
+      items: data,
       total,
       page,
-      limit,
+      pageSize: limit,
       totalPages: Math.ceil(total / limit),
     };
   }

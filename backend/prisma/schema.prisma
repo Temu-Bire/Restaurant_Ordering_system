@@ -125,6 +125,8 @@ enum OrderType {
 }
 
 enum PaymentMethod {
+  CASH
+  CARD
   MOBILE
 }
 

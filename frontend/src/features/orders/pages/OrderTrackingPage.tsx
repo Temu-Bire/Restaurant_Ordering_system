@@ -17,6 +17,7 @@ import {
   type OrderStatus,
 } from "../types";
 import { getOrder, cancelOrder, verifyPayment } from "../api/ordersApi";
+import { isExternalCheckoutUrl } from "../../payments/utils/checkoutNavigation";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
@@ -158,11 +159,7 @@ export default function OrderTrackingPage() {
                   onClick={() => {
                     const checkoutUrl = order.payment?.checkoutUrl;
                     const txRef = order.payment?.txRef || order.id;
-                    if (
-                      checkoutUrl &&
-                      checkoutUrl.startsWith("http") &&
-                      !checkoutUrl.includes(window.location.host)
-                    ) {
+                    if (checkoutUrl && isExternalCheckoutUrl(checkoutUrl)) {
                       window.location.href = checkoutUrl;
                     } else {
                       navigate(`/chapa-checkout/${txRef}`);

@@ -117,12 +117,11 @@ export class ChapaGateway {
           `Chapa API initialization error HTTP ${response.status}: ${errorText}`,
         );
 
-        // If in test mode with dummy credentials or test host unavailable, return mock hosted URL
+        // If in test mode with dummy credentials or test host unavailable, use the in-app checkout
         if (this.environment === 'TEST' && (this.secretKey.includes('dummy') || response.status >= 400)) {
-          this.logger.log('Fallback to mock test checkout URL for TEST environment');
-          const frontendUrl = this.config.get<string>('frontendUrl') || 'http://localhost:5173';
+          this.logger.log('Fallback to in-app test checkout for TEST environment');
           return {
-            checkoutUrl: `${frontendUrl}/chapa-checkout/${params.txRef}`,
+            checkoutUrl: `/chapa-checkout/${params.txRef}`,
             txRef: params.txRef,
           };
         }
@@ -146,10 +145,9 @@ export class ChapaGateway {
 
       // In test mode, allow offline simulation if network or DNS fails
       if (this.environment === 'TEST') {
-        this.logger.warn(`Network error contacting Chapa: ${String(err)}. Using test checkout fallback.`);
-        const frontendUrl = this.config.get<string>('frontendUrl') || 'http://localhost:5173';
+        this.logger.warn(`Network error contacting Chapa: ${String(err)}. Using in-app test checkout.`);
         return {
-          checkoutUrl: `${frontendUrl}/chapa-checkout/${params.txRef}`,
+          checkoutUrl: `/chapa-checkout/${params.txRef}`,
           txRef: params.txRef,
         };
       }

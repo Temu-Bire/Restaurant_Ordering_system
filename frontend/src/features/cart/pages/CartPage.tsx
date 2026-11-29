@@ -32,6 +32,7 @@ import type { OrderType } from "../../orders/types";
 import { cn } from "../../../lib/cn";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import AddressFormModal from "../../addresses/components/AddressFormModal";
+import { isExternalCheckoutUrl } from "../../payments/utils/checkoutNavigation";
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -186,7 +187,7 @@ export default function CartPage() {
       const txRef = order.payment?.txRef || order.id;
 
       if (checkoutUrl) {
-        if (checkoutUrl.startsWith("http") && !checkoutUrl.includes(window.location.host)) {
+        if (isExternalCheckoutUrl(checkoutUrl)) {
           window.location.href = checkoutUrl;
         } else {
           try {

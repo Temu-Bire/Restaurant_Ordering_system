@@ -31,6 +31,16 @@ async function bootstrap() {
 
   console.log('Allowed CORS origins:', corsOrigins);
 
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (config.get<string>('appUrl')?.includes('localhost') ||
+      config.get<string>('frontendUrl')?.includes('localhost'))
+  ) {
+    console.warn(
+      'APP_URL/FRONTEND_URL still point to localhost; Chapa callback/return URLs will be wrong in production.',
+    );
+  }
+
   app.enableCors({
     origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -23,6 +23,6 @@ export async function markNotificationAsRead(id: string): Promise<AppNotificatio
   return api.patch<AppNotification>(`/notifications/${id}/read`);
 }
 
-export async function markAllNotificationsAsRead(): Promise<{ updated: number }> {
-  return api.patch<{ updated: number }>("/notifications/mark-all-read");
+export async function markAllNotificationsAsRead(): Promise<{ count: number }> {
+  return api.patch<{ count: number }>("/notifications/mark-all-read");
 }
