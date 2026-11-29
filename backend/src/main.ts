@@ -21,12 +21,13 @@ async function bootstrap() {
   );
   app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads' });
 
+  // Browsers send Origin without a trailing slash, so normalize allowed origins the same way.
   const corsOrigins = (
-  config.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173'
-)
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+    config.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173'
+  )
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
 
   console.log('Allowed CORS origins:', corsOrigins);
 

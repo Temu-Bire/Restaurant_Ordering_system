@@ -21,7 +21,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
         callback(null, true);
         return;
       }
-      const allowedOrigins = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) || [];
+      const allowedOrigins =
+        process.env.CORS_ORIGINS?.split(',').map((o) => o.trim().replace(/\/+$/, '')) || [];
       if (allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
