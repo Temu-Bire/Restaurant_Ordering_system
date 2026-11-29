@@ -28,6 +28,8 @@ async function bootstrap() {
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+  console.log('Allowed CORS origins:', corsOrigins);
+
   app.enableCors({
     origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
