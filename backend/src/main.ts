@@ -21,12 +21,12 @@ async function bootstrap() {
   );
   app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads' });
 
-  const corsOrigins =
-    config.get<string[]>('corsOrigins') ??
-    config
-      .get<string>('CORS_ORIGINS')
-      ?.split(',')
-      .map((origin) => origin.trim()) ?? ['http://localhost:5173'];
+  const corsOrigins = (
+  config.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
   app.enableCors({
     origin: corsOrigins,
