@@ -99,7 +99,7 @@ export function mapApiFoodToFoodItem(f: ApiFood): import("../types").FoodItem {
     description: f.description,
     gradient: "from-orange-400 to-orange-600",
     available: f.isAvailable,
-    imageUrl: f.imageUrl ? f.imageUrl.replace(/^http:\/\/localhost:3000/, "") : "/default-food.png",
+    imageUrl: f.imageUrl ? f.imageUrl.replace(/^http:\/\/localhost:3000/, "") : "/doro-wot-feast.jpg",
     rating: f.rating ?? 0,
     reviewCount: f.reviewCount ?? 0,
   };
