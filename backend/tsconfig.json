@@ -53,6 +53,9 @@
     },
     {
       "path": "./apps/identity-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/catalog-service/tsconfig.app.json"
     }
   ]
 }
