@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoriesService } from './categories.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -6,12 +7,12 @@ import { Prisma } from '@prisma/client';
 
 const mockPrisma = {
   category: {
-    findUnique: jest.fn(),
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-    findMany: jest.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    findMany: vi.fn(),
   },
 };
 
@@ -20,7 +21,7 @@ describe('CategoriesService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -92,6 +93,7 @@ describe('CategoriesService', () => {
         id: 'c1',
         name: 'Pizza',
       });
+      mockPrisma.category.findFirst.mockResolvedValue(null);
       mockPrisma.category.update.mockResolvedValue({
         id: 'c1',
         name: 'Pasta',

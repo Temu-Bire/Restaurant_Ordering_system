@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BranchesService } from './branches.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,27 +8,24 @@ import { Prisma } from '@prisma/client';
 
 const mockPrisma = {
   branch: {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
   },
   branchSettings: {
-    create: jest.fn(),
-    update: jest.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
-  $transaction: jest.fn(async (fns: any[]) => {
-    const results = [];
-    for (const fn of fns) {
-      results.push(fn(mockPrisma));
-    }
-    return Promise.all(results);
+  $transaction: vi.fn(async (arg: any) => {
+    if (typeof arg === 'function') return arg(mockPrisma);
+    return Promise.all(arg);
   }),
 };
 
 const mockOutbox = {
-  save: jest.fn(async () => 'outbox-id-123'),
+  save: vi.fn(async () => 'outbox-id-123'),
 };
 
 describe('BranchesService', () => {
@@ -35,7 +33,7 @@ describe('BranchesService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -66,14 +64,6 @@ describe('BranchesService', () => {
         isActive: true,
         settings: {},
       };
-      (prisma.$transaction as jest.Mock).mockImplementation(async (fns: any[]) => {
-        const tx = {
-          branch: { create: mockPrisma.branch.create },
-          branchSettings: { create: mockPrisma.branchSettings.create },
-        };
-        const result = await fns[0](tx);
-        return result;
-      });
       mockPrisma.branch.create.mockResolvedValue(createdBranch);
 
       const result = await service.create(dto, actorId);
@@ -85,9 +75,10 @@ describe('BranchesService', () => {
     });
 
     it('should throw ConflictException for duplicate branch name', async () => {
-      const error = new Error('P2002') as any;
-      error.code = 'P2002';
-      error instanceof Prisma.PrismaClientKnownRequestError;
+      const error = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '7.10.1',
+      });
       mockPrisma.branch.create.mockRejectedValue(error);
 
       await expect(service.create(dto, actorId)).rejects.toThrow(ConflictException);

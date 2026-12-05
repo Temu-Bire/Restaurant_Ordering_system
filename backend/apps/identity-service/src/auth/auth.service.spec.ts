@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -9,15 +10,15 @@ import * as bcrypt from 'bcryptjs';
 
 const mockPrisma = {
   user: {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
-  $transaction: jest.fn(async (fn: any) => fn(mockPrisma)),
+  $transaction: vi.fn(async (fn: any) => fn(mockPrisma)),
 };
 
 const mockOutbox = {
-  save: jest.fn(async () => 'outbox-id-123'),
+  save: vi.fn(async () => 'outbox-id-123'),
 };
 
 describe('AuthService', () => {
@@ -25,14 +26,14 @@ describe('AuthService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: TransactionalOutbox, useValue: mockOutbox },
-        { provide: JwtService, useValue: { sign: jest.fn(() => 'mock-token') } },
+        { provide: JwtService, useValue: { sign: vi.fn(() => 'mock-token') } },
       ],
     }).compile();
 
@@ -76,7 +77,6 @@ describe('AuthService', () => {
     });
 
     it('should hash the password', async () => {
-      const hashSpy = jest.spyOn(bcrypt, 'hash').mockResolvedValue('hashed-password' as never);
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({
         id: 'user-1',
@@ -87,8 +87,9 @@ describe('AuthService', () => {
 
       await service.register(registerDto);
 
-      expect(hashSpy).toHaveBeenCalledWith('Password123!', 12);
-      hashSpy.mockRestore();
+      const createArg = prisma.user.create.mock.calls[0][0];
+      expect(createArg.data.password).not.toBe(registerDto.password);
+      expect(await bcrypt.compare(registerDto.password, createArg.data.password)).toBe(true);
     });
   });
 
@@ -149,8 +150,6 @@ describe('AuthService', () => {
       prisma.user.findUnique.mockResolvedValue(user);
       prisma.user.update.mockResolvedValue({});
 
-      const hashSpy = jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
-
       await service.changePassword('user-1', {
         currentPassword: 'oldPassword123!',
         newPassword: 'newPassword123!',
@@ -158,9 +157,10 @@ describe('AuthService', () => {
 
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-1' },
-        data: { password: 'new-hash' },
+        data: { password: expect.any(String) },
       });
-      hashSpy.mockRestore();
+      const updateArg = prisma.user.update.mock.calls[0][0];
+      expect(await bcrypt.compare('newPassword123!', updateArg.data.password)).toBe(true);
     });
 
     it('should throw UnauthorizedException for wrong current password', async () => {

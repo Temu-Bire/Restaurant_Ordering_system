@@ -18,15 +18,22 @@ export default defineConfig({
     include: ['**/*.spec.ts'],
     environment: 'node',
   },
-  // Manually configure path aliases for the monorepo
+  // Manually configure path aliases for the monorepo. The .js-suffixed
+  // patterns map NodeNext-style specifiers (e.g. '@app/contracts/roles.js')
+  // onto the real .ts sources.
   resolve: {
-    alias: {
-      '@app/common': path.resolve(__dirname, './libs/common/src/index.ts'),
-      '@app/common/*': path.resolve(__dirname, './libs/common/src/*'),
-      '@app/contracts': path.resolve(__dirname, './libs/contracts/src/index.ts'),
-      '@app/contracts/*': path.resolve(__dirname, './libs/contracts/src/*'),
-      '@app/messaging': path.resolve(__dirname, './libs/messaging/src/index.ts'),
-      '@app/messaging/*': path.resolve(__dirname, './libs/messaging/src/*'),
-    },
+    alias: [
+      {
+        find: /^@app\/(common|contracts|messaging)\/(.+)\.js$/,
+        replacement: `${__dirname}/libs/$1/src/$2.ts`,
+      },
+      {
+        find: /^@app\/(common|contracts|messaging)\/(.+)$/,
+        replacement: `${__dirname}/libs/$1/src/$2`,
+      },
+      { find: '@app/common', replacement: `${__dirname}/libs/common/src/index.ts` },
+      { find: '@app/contracts', replacement: `${__dirname}/libs/contracts/src/index.ts` },
+      { find: '@app/messaging', replacement: `${__dirname}/libs/messaging/src/index.ts` },
+    ],
   },
 });

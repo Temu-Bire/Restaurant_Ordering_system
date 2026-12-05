@@ -1,3 +1,4 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,29 +9,26 @@ import * as bcrypt from 'bcryptjs';
 
 const mockPrisma = {
   user: {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
   },
   branchMembership: {
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
-    upsert: jest.fn(),
-    delete: jest.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    upsert: vi.fn(),
+    delete: vi.fn(),
   },
-  $transaction: jest.fn(async (fns: any[]) => {
-    const results = [];
-    for (const fn of fns) {
-      results.push(fn(mockPrisma));
-    }
-    return Promise.all(results);
+  $transaction: vi.fn(async (arg: any) => {
+    if (typeof arg === 'function') return arg(mockPrisma);
+    return Promise.all(arg);
   }),
 };
 
 const mockOutbox = {
-  save: jest.fn(async () => 'outbox-id-123'),
+  save: vi.fn(async () => 'outbox-id-123'),
 };
 
 describe('UsersService', () => {
@@ -38,7 +36,7 @@ describe('UsersService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -61,15 +59,20 @@ describe('UsersService', () => {
       globalRole: Role.CASHIER,
     };
 
-    beforeEach(() => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: actorId,
-        globalRole: Role.SUPER_ADMIN,
+    const mockLookups = (actorRole: Role, existingByEmail: any = null) => {
+      prisma.user.findUnique.mockImplementation(({ where }: any) => {
+        if (where?.id === actorId) {
+          return Promise.resolve({ id: actorId, globalRole: actorRole });
+        }
+        if (where?.email === dto.email) {
+          return Promise.resolve(existingByEmail);
+        }
+        return Promise.resolve(null);
       });
-    });
+    };
 
     it('should create a user successfully', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce(null);
+      mockLookups(Role.SUPER_ADMIN);
       prisma.user.create.mockResolvedValue({
         id: 'user-1',
         email: 'newuser@example.com',
@@ -78,29 +81,23 @@ describe('UsersService', () => {
         branchMemberships: [],
       });
 
-      const hashSpy = jest.spyOn(bcrypt, 'hash').mockResolvedValue('hashed' as never);
-
       const result = await service.create(dto, actorId);
 
       expect(result.email).toBe('newuser@example.com');
       expect(mockOutbox.save).toHaveBeenCalled();
-      hashSpy.mockRestore();
+      const createArg = prisma.user.create.mock.calls[0][0];
+      expect(createArg.data.password).not.toBe(dto.password);
+      expect(await bcrypt.compare(dto.password, createArg.data.password)).toBe(true);
     });
 
     it('should throw ConflictException for duplicate email', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce({
-        id: 'existing',
-        email: 'newuser@example.com',
-      });
+      mockLookups(Role.SUPER_ADMIN, { id: 'existing', email: dto.email });
 
       await expect(service.create(dto, actorId)).rejects.toThrow(ConflictException);
     });
 
     it('should throw ForbiddenException for insufficient role authority', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce({
-        id: actorId,
-        globalRole: Role.CUSTOMER,
-      });
+      mockLookups(Role.CUSTOMER);
 
       await expect(service.create({ ...dto, globalRole: Role.SUPER_ADMIN }, actorId))
         .rejects.toThrow(ForbiddenException);
@@ -109,10 +106,13 @@ describe('UsersService', () => {
 
   describe('list', () => {
     it('should return paginated users', async () => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: 'admin-1',
-        globalRole: Role.SUPER_ADMIN,
-      });
+      prisma.user.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where?.id === 'admin-1'
+            ? { id: 'admin-1', globalRole: Role.SUPER_ADMIN }
+            : null,
+        ),
+      );
       prisma.user.findMany.mockResolvedValue([
         { id: 'u1', email: 'a@test.com', fullName: 'User A', globalRole: Role.CUSTOMER, isActive: true, branchMemberships: [] },
       ]);
@@ -128,14 +128,13 @@ describe('UsersService', () => {
 
   describe('disable', () => {
     it('should disable a user', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce({
-        id: 'actor-1',
-        globalRole: Role.SUPER_ADMIN,
-      });
-      prisma.user.findUnique.mockResolvedValueOnce({
-        id: 'target-1',
-        isActive: true,
-      });
+      prisma.user.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where?.id === 'actor-1'
+            ? { id: 'actor-1', globalRole: Role.SUPER_ADMIN }
+            : { id: 'target-1', isActive: true },
+        ),
+      );
       prisma.user.update.mockResolvedValue({});
 
       await service.disable('target-1', 'actor-1');
@@ -148,10 +147,13 @@ describe('UsersService', () => {
     });
 
     it('should throw BadRequestException for self-disable', async () => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: 'actor-1',
-        globalRole: Role.SUPER_ADMIN,
-      });
+      prisma.user.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve({
+          id: where?.id,
+          globalRole: Role.SUPER_ADMIN,
+          isActive: true,
+        }),
+      );
 
       await expect(service.disable('actor-1', 'actor-1'))
         .rejects.toThrow(BadRequestException);

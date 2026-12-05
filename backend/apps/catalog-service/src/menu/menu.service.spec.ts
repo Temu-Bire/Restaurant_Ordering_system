@@ -1,48 +1,48 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { MenuService } from './menu.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
+import { IMAGE_STORAGE } from '../image/image-storage.interface.js';
 import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 const mockPrisma = {
   food: {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-    findMany: jest.fn(),
-    count: jest.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
   },
   branchFoodOverride: {
-    findUnique: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    upsert: jest.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    upsert: vi.fn(),
   },
   branch: {
-    findUnique: jest.fn(),
+    findUnique: vi.fn(),
   },
-  $transaction: jest.fn(async (fns: any[]) => {
-    const results = [];
-    for (const fn of fns) {
-      results.push(fn(mockPrisma));
-    }
-    return Promise.all(results);
+  $transaction: vi.fn(async (arg: any) => {
+    if (typeof arg === 'function') return arg(mockPrisma);
+    return Promise.all(arg);
   }),
 };
 
 const mockOutbox = {
-  save: jest.fn(async () => 'outbox-id-123'),
+  save: vi.fn(async () => 'outbox-id-123'),
 };
 
 const mockImageStorage = {
-  upload: jest.fn(async () => '/uploads/menu/abc.png'),
-  delete: jest.fn(async () => undefined),
+  upload: vi.fn(async () => '/uploads/menu/abc.png'),
+  delete: vi.fn(async () => undefined),
 };
 
 const mockConfig = {
-  get: jest.fn((key: string) => {
+  get: vi.fn((key: string) => {
     if (key === 'appUrl') return 'http://localhost:3002';
     return undefined;
   }),
@@ -53,15 +53,15 @@ describe('MenuService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MenuService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: TransactionalOutbox, useValue: mockOutbox },
-        { provide: 'ImageStorage', useValue: mockImageStorage },
-        { provide: 'ConfigService', useValue: mockConfig },
+        { provide: IMAGE_STORAGE, useValue: mockImageStorage },
+        { provide: ConfigService, useValue: mockConfig },
       ],
     }).compile();
 
@@ -130,8 +130,10 @@ describe('MenuService', () => {
     });
 
     it('should throw ConflictException for duplicate name', async () => {
-      const error = new Error('P2002') as any;
-      error.code = 'P2002';
+      const error = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '7.10.1',
+      });
       mockPrisma.food.create.mockRejectedValue(error);
 
       await expect(service.create(dto, actorId)).rejects.toThrow(
@@ -171,6 +173,10 @@ describe('MenuService', () => {
         id: 'f1',
         name: 'Item',
         price: new Prisma.Decimal(10),
+        isAvailable: true,
+        imagePath: null,
+        categoryId: 'c1',
+        category: { id: 'c1', name: 'Food' },
       });
       mockPrisma.branchFoodOverride.upsert.mockResolvedValue({
         id: 'o1',

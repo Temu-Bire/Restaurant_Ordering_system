@@ -1,25 +1,28 @@
+import { vi, type Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SettingsService } from './settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 const mockPrisma = {
   settings: {
-    upsert: jest.fn(),
-    update: jest.fn(),
+    upsert: vi.fn(),
+    update: vi.fn(),
   },
   branchSettings: {
-    upsert: jest.fn(),
-    update: jest.fn(),
+    findUnique: vi.fn(),
+    upsert: vi.fn(),
+    update: vi.fn(),
   },
   branch: {
-    findUnique: jest.fn(),
+    findUnique: vi.fn(),
   },
 };
 
 const mockOutbox = {
-  save: jest.fn(async () => 'outbox-id-123'),
+  save: vi.fn(async () => 'outbox-id-123'),
 };
 
 describe('SettingsService', () => {
@@ -27,7 +30,7 @@ describe('SettingsService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
