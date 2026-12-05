@@ -24,7 +24,7 @@ export class EventsModule implements OnModuleInit {
       // stock.item-restored
       await this.subscribeStockItemRestored();
       this.logger.log('Catalog event consumers initialized');
-    } catch (err) {
+    } catch (err: any) {
       this.logger.error(`Failed to initialize event consumers: ${err.message}`);
     }
   }

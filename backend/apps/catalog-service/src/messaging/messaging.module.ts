@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { RabbitMqPublisher } from '@app/messaging/rabbitmq-publisher.js';
 import { RabbitMqConsumer } from '@app/messaging/rabbitmq-consumer.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
+import { MessagingService } from '@app/messaging/messaging.service.js';
 import { OutboxModule } from '../outbox/outbox.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 
@@ -12,11 +13,13 @@ import { PrismaModule } from '../prisma/prisma.module.js';
     RabbitMqPublisher,
     RabbitMqConsumer,
     TransactionalOutbox,
+    MessagingService,
   ],
   exports: [
     RabbitMqPublisher,
     RabbitMqConsumer,
     TransactionalOutbox,
+    MessagingService,
   ],
 })
 export class MessagingModule implements OnModuleInit, OnModuleDestroy {
@@ -34,7 +37,7 @@ export class MessagingModule implements OnModuleInit, OnModuleDestroy {
       await this.publisher.onModuleInit();
       await this.consumer.onModuleInit();
       this.logger.log(`Catalog messaging connected to exchange: ${exchange}`);
-    } catch (err) {
+    } catch (err: any) {
       this.logger.error(`Failed to initialize messaging: ${err.message}`);
     }
   }
@@ -43,7 +46,7 @@ export class MessagingModule implements OnModuleInit, OnModuleDestroy {
     try {
       await this.publisher.onModuleDestroy();
       await this.consumer.onModuleDestroy();
-    } catch (err) {
+    } catch (err: any) {
       this.logger.error(`Error closing messaging connections: ${err.message}`);
     }
   }

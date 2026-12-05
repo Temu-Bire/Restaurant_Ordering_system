@@ -26,7 +26,7 @@ export class StockConsumer implements OnModuleInit {
       exchange,
       'catalog-stock-item-out',
       EVENT_NAMES.STOCK_ITEM_OUT,
-      async (event, ctx) => {
+      async (event: any, ctx: any) => {
         this.logger.log(`Processing stock.item-out: ${event.id}`);
         await this.menuService.handleStockItemOut(event.data, event.correlationId);
       },
@@ -38,7 +38,7 @@ export class StockConsumer implements OnModuleInit {
       exchange,
       'catalog-stock-item-restored',
       EVENT_NAMES.STOCK_ITEM_RESTORED,
-      async (event, ctx) => {
+      async (event: any, ctx: any) => {
         this.logger.log(`Processing stock.item-restored: ${event.id}`);
         await this.menuService.handleStockItemRestored(event.data, event.correlationId);
       },
