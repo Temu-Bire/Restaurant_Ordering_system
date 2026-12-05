@@ -1,0 +1,18 @@
+{
+  "alwaysApply": true,
+  "description": "Project rules for Restaurant Ordering System microservices architecture",
+  "rules": [
+    "apps/backend is read-only reference code. Do not modify the monolith.",
+    "A service uses only its own database. No imports from another app.",
+    "Services share data through events defined in libs/contracts; keep local snapshots.",
+    "A direct HTTP call is allowed only when an answer is needed immediately; use a timeout.",
+    "Publish events through a transactional outbox; consumers are idempotent (inbox).",
+    "No network calls inside a database transaction.",
+    "Branch data has branchId; the branch comes from the x-branch-id header, and every record is checked against it.",
+    "Money uses Decimal. Prices and totals are computed on the server.",
+    "Keep the monolith's route paths and response shapes so the frontend keeps working.",
+    "libs contain technical code and contracts only.",
+    "Never commit secrets. Add dependencies only when needed and say why.",
+    "Done means npm run build and npm test pass. If something is unclear, ask."
+  ]
+}
