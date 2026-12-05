@@ -1,5 +1,3 @@
-// backend/prisma/schema.prisma
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,50 +6,37 @@ datasource db {
   provider = "postgresql"
 }
 
-// ───────────────────────── Enums ─────────────────────────
-
-enum Role {
-  CUSTOMER
-  STAFF
-  ADMIN
-}
-
-// ───────────────────────── FR-01: Users ─────────────────────────
-
 model User {
-  id             String    @id @default(uuid())
-  fullName       String
-  email          String    @unique
-  phone          String?
-  address        String?
-  avatarUrl      String?
-  password       String // bcrypt hash, never return it in API responses
-  role           Role      @default(CUSTOMER)
-  isActive       Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  orders         Order[]
-  payments       Payment[]       @relation("CustomerPayments")
-  recordedPayments Payment[]     @relation("RecordedPayments")
-  addresses      Address[]
-  notifications  Notification[]
-  handoverOrders Order[]         @relation("HandoverStaff")
-  stockMovements StockMovement[]
-  reviews          Review[]
+  id               String          @id @default(uuid())
+  fullName         String
+  email            String          @unique
+  phone            String?
+  password         String
+  role             Role            @default(CUSTOMER)
+  isActive         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  address          String?
+  avatarUrl        String?
+  addresses        Address[]
+  notifications    Notification[]
+  orders           Order[]
+  handoverOrders   Order[]         @relation("HandoverStaff")
+  payments         Payment[]       @relation("CustomerPayments")
+  recordedPayments Payment[]       @relation("RecordedPayments")
   moderatedReviews Review[]        @relation("ModeratedReviews")
+  reviews          Review[]
+  stockMovements   StockMovement[]
 }
-
-// ───────────────────────── Delivery Addresses ─────────────────────────
 
 model Address {
   id                   String   @id @default(uuid())
   userId               String
-  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  label                String   // "Home", "Work", "Other"
+  label                String
   recipientName        String
   phone                String
   city                 String
-  area                 String   // neighborhood
+  area                 String
   street               String
   landmark             String?
   building             String?
@@ -60,53 +45,275 @@ model Address {
   latitude             Decimal  @db.Decimal(10, 7)
   longitude            Decimal  @db.Decimal(10, 7)
   isDefault            Boolean  @default(false)
-  orders               Order[]
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders               Order[]
 
   @@index([userId])
 }
 
-// ───────────────────────── FR-02: Menu ─────────────────────────
-
 model Category {
   id        String   @id @default(uuid())
   name      String   @unique
-  foods     Food[]
   createdAt DateTime @default(now())
+  foods     Food[]
 }
 
 model Food {
   id          String       @id @default(uuid())
   name        String       @unique
   description String?
-  price       Decimal      @db.Decimal(10, 2) // money is never a float
-  imagePath   String? // relative path like /uploads/menu/abc.jpg
+  price       Decimal      @db.Decimal(10, 2)
+  imagePath   String?
   isAvailable Boolean      @default(true)
   categoryId  String
-  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  category    Category     @relation(fields: [categoryId], references: [id])
   orderItems  OrderItem[]
   recipes     RecipeLine[]
   reviews     Review[]
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
 
   @@index([categoryId])
 }
 
-// ───────────────────────── FR-03: Orders ─────────────────────────
+model Order {
+  id                  String           @id @default(uuid())
+  number              Int              @unique @default(autoincrement())
+  customerId          String
+  type                OrderType
+  status              OrderStatus      @default(PENDING)
+  tableId             String?
+  tableLabel          String?
+  subtotal            Decimal          @db.Decimal(10, 2)
+  deliveryFee         Decimal          @default(0) @db.Decimal(10, 2)
+  tax                 Decimal          @default(0) @db.Decimal(10, 2)
+  total               Decimal          @db.Decimal(10, 2)
+  stockAdjusted       Boolean          @default(true)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  addressId           String?
+  deliveryAddressText String?
+  deliveryDistanceKm  Decimal?         @db.Decimal(5, 2)
+  handoverAt          DateTime?
+  handoverNotes       String?
+  handoverStaffId     String?
+  heldUntil           DateTime?
+  partySize           Int?
+  paymentStatus       PaymentStatus    @default(UNPAID)
+  pickupInstructions  String?
+  prepTimeMinutes     Int?
+  address             Address?         @relation(fields: [addressId], references: [id])
+  customer            User             @relation(fields: [customerId], references: [id])
+  handoverStaff       User?            @relation("HandoverStaff", fields: [handoverStaffId], references: [id])
+  table               RestaurantTable? @relation(fields: [tableId], references: [id])
+  items               OrderItem[]
+  payment             Payment?
+  reviews             Review[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  foodId    String
+  name      String
+  unitPrice Decimal @db.Decimal(10, 2)
+  quantity  Int
+  food      Food    @relation(fields: [foodId], references: [id])
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  review    Review?
+
+  @@index([orderId])
+  @@index([foodId])
+}
+
+model Review {
+  id               String    @id @default(uuid())
+  foodId           String
+  orderId          String
+  orderItemId      String    @unique
+  userId           String
+  rating           Int
+  comment          String?
+  isHidden         Boolean   @default(false)
+  moderationReason String?
+  moderatedById    String?
+  moderatedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  food             Food      @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  moderatedBy      User?     @relation("ModeratedReviews", fields: [moderatedById], references: [id])
+  order            Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem        OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([foodId, isHidden])
+  @@index([userId])
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  receipt       String?       @unique
+  orderId       String        @unique
+  amount        Decimal       @db.Decimal(10, 2)
+  method        PaymentMethod @default(MOBILE)
+  paid          Boolean       @default(false)
+  recordedById  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  paymentUrl    String?
+  provider      String?
+  status        PaymentStatus @default(UNPAID)
+  transactionId String?
+  verifiedAt    DateTime?
+  customerId    String?
+  currency      String        @default("ETB")
+  txRef         String?       @unique
+  checkoutUrl   String?
+  customer      User?         @relation("CustomerPayments", fields: [customerId], references: [id])
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  recordedBy    User?         @relation("RecordedPayments", fields: [recordedById], references: [id])
+
+  @@index([customerId])
+}
+
+model Notification {
+  id              String           @id @default(uuid())
+  recipientUserId String
+  title           String
+  message         String
+  type            NotificationType
+  relatedEntityId String?
+  isRead          Boolean          @default(false)
+  readAt          DateTime?
+  idempotencyKey  String?          @unique
+  createdAt       DateTime         @default(now())
+  recipient       User             @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([recipientUserId, isRead])
+  @@index([recipientUserId, createdAt])
+}
+
+model Ingredient {
+  id              String            @id @default(uuid())
+  name            String            @unique
+  stock           Decimal           @default(0) @db.Decimal(10, 3)
+  minimum         Decimal           @default(5) @db.Decimal(10, 3)
+  updatedAt       DateTime          @updatedAt
+  category        InventoryCategory @default(INGREDIENTS)
+  createdAt       DateTime          @default(now())
+  expiryDate      DateTime?
+  sku             String?
+  status          InventoryStatus   @default(ACTIVE)
+  storageLocation String?
+  unit            String            @default("kg")
+  unitCost        Decimal           @default(0) @db.Decimal(10, 2)
+  recipes         RecipeLine[]
+  movements       StockMovement[]
+
+  @@index([sku])
+  @@index([category])
+  @@index([status])
+}
+
+model StockMovement {
+  id               String       @id @default(uuid())
+  ingredientId     String
+  type             MovementType
+  quantityChanged  Decimal      @db.Decimal(10, 3)
+  previousQuantity Decimal      @db.Decimal(10, 3)
+  newQuantity      Decimal      @db.Decimal(10, 3)
+  reason           String?
+  userId           String?
+  createdAt        DateTime     @default(now())
+  ingredient       Ingredient   @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  user             User?        @relation(fields: [userId], references: [id])
+
+  @@index([ingredientId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model RecipeLine {
+  id           String     @id @default(uuid())
+  foodId       String
+  ingredientId String
+  quantity     Decimal    @db.Decimal(10, 3)
+  food         Food       @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([foodId, ingredientId])
+}
+
+model RestaurantTable {
+  id            String      @id @default(uuid())
+  name          String      @unique
+  seats         Int
+  status        TableStatus @default(AVAILABLE)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  activeOrderId String?
+  heldUntil     DateTime?
+  section       String?
+  orders        Order[]
+}
+
+model DeliveryTier {
+  id          String   @id @default(uuid())
+  minDistance Decimal  @db.Decimal(5, 2)
+  maxDistance Decimal  @db.Decimal(5, 2)
+  fee         Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Settings {
+  id                     String   @id @default("default")
+  name                   String   @default("Arif Food")
+  phone                  String   @default("+251 11 XXX XXXX")
+  address                String   @default("Bole, Addis Ababa")
+  currency               String   @default("ETB")
+  taxRate                Decimal  @default(15) @db.Decimal(5, 2)
+  dineInEnabled          Boolean  @default(true)
+  takeawayEnabled        Boolean  @default(true)
+  deliveryEnabled        Boolean  @default(true)
+  deliveryFee            Decimal  @default(50) @db.Decimal(10, 2)
+  cashEnabled            Boolean  @default(false)
+  cardEnabled            Boolean  @default(false)
+  mobileEnabled          Boolean  @default(true)
+  lowStockMinimum        Decimal  @default(5) @db.Decimal(10, 3)
+  updatedAt              DateTime @updatedAt
+  maxDeliveryDistanceKm  Decimal  @default(15) @db.Decimal(5, 2)
+  minDeliveryOrderAmount Decimal  @default(0) @db.Decimal(10, 2)
+  restaurantLat          Decimal? @default(9.005401) @db.Decimal(10, 7)
+  restaurantLng          Decimal? @default(38.763611) @db.Decimal(10, 7)
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
 
 enum OrderStatus {
   PENDING
   CONFIRMED
   PREPARING
   READY
+  COMPLETED
+  CANCELLED
   SERVED
   PICKED_UP
   OUT_FOR_DELIVERY
   DELIVERED
-  COMPLETED
-  CANCELLED
 }
 
 enum PaymentStatus {
@@ -130,120 +337,6 @@ enum PaymentMethod {
   MOBILE
 }
 
-model Order {
-  id                  String           @id @default(uuid())
-  number              Int              @unique @default(autoincrement())
-  customerId          String
-  customer            User             @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  type                OrderType
-  status              OrderStatus      @default(PENDING)
-  paymentStatus       PaymentStatus    @default(UNPAID)
-  partySize           Int?             // For Dine-in
-  prepTimeMinutes     Int?             // Estimated food preparation arrival guidance
-  tableId             String?
-  table               RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
-  tableLabel          String?
-  heldUntil           DateTime?        // Temporary table hold during checkout payment
-  addressId           String?
-  address             Address?         @relation(fields: [addressId], references: [id], onDelete: SetNull)
-  deliveryDistanceKm  Decimal?         @db.Decimal(5, 2)
-  deliveryAddressText String?
-  pickupInstructions  String?          // For Takeaway
-  subtotal            Decimal          @db.Decimal(10, 2)
-  deliveryFee         Decimal          @default(0) @db.Decimal(10, 2)
-  tax                 Decimal          @default(0) @db.Decimal(10, 2)
-  total               Decimal          @db.Decimal(10, 2)
-  stockAdjusted       Boolean          @default(true)
-  handoverStaffId     String?
-  handoverStaff       User?            @relation("HandoverStaff", fields: [handoverStaffId], references: [id], onDelete: SetNull)
-  handoverAt          DateTime?
-  handoverNotes       String?
-  items               OrderItem[]
-  payment             Payment?
-  reviews             Review[]
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
-
-  @@index([customerId])
-  @@index([status])
-  @@index([paymentStatus])
-  @@index([createdAt])
-}
-
-model OrderItem {
-  id        String  @id @default(uuid())
-  orderId   String
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  foodId    String
-  food      Food    @relation(fields: [foodId], references: [id], onDelete: Restrict)
-  name      String
-  unitPrice Decimal @db.Decimal(10, 2)
-  quantity  Int
-  review    Review?
-
-  @@index([orderId])
-  @@index([foodId])
-}
-
-// ───────────────────────── Food Reviews & Ratings ─────────────────────────
-
-model Review {
-  id               String    @id @default(uuid())
-  foodId           String
-  food             Food      @relation(fields: [foodId], references: [id], onDelete: Cascade)
-  orderId          String
-  order            Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  orderItemId      String    @unique
-  orderItem        OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
-  userId           String
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rating           Int       // 1 to 5 stars
-  comment          String?
-  isHidden         Boolean   @default(false)
-  moderationReason String?
-  moderatedById    String?
-  moderatedBy      User?     @relation("ModeratedReviews", fields: [moderatedById], references: [id], onDelete: SetNull)
-  moderatedAt      DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-
-  @@index([foodId, isHidden])
-  @@index([userId])
-  @@index([orderId])
-  @@index([createdAt])
-}
-
-// ───────────────────────── FR-04: Payments ─────────────────────────
-
-model Payment {
-  id            String        @id @default(uuid())
-  receipt       String?       @unique
-  orderId       String        @unique
-  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  customerId    String?
-  customer      User?         @relation("CustomerPayments", fields: [customerId], references: [id], onDelete: SetNull)
-  amount        Decimal       @db.Decimal(10, 2)
-  currency      String        @default("ETB")
-  method        PaymentMethod @default(MOBILE)
-  status        PaymentStatus @default(UNPAID)
-  paid          Boolean       @default(false)
-  provider      String?       // e.g. "Telebirr", "CBE Birr", "Chapa"
-  transactionId String?
-  txRef         String?       @unique
-  paymentUrl    String?
-  checkoutUrl   String?
-  verifiedAt    DateTime?
-  recordedById  String?
-  recordedBy    User?         @relation("RecordedPayments", fields: [recordedById], references: [id], onDelete: SetNull)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-
-  @@index([txRef])
-  @@index([customerId])
-}
-
-// ───────────────────────── Notifications ─────────────────────────
-
 enum NotificationType {
   ORDER_CONFIRMATION
   ORDER_STATUS_UPDATE
@@ -255,26 +348,6 @@ enum NotificationType {
   USER_REGISTRATION
   SYSTEM_EVENT
 }
-
-model Notification {
-  id              String           @id @default(uuid())
-  recipientUserId String
-  recipient       User             @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
-  title           String
-  message         String
-  type            NotificationType
-  relatedEntityId String?
-  isRead          Boolean          @default(false)
-  readAt          DateTime?
-  idempotencyKey  String?          @unique
-  createdAt       DateTime         @default(now())
-
-  @@index([recipientUserId, isRead])
-  @@index([recipientUserId, createdAt])
-  @@index([idempotencyKey])
-}
-
-// ───────────────────────── FR-05: Inventory ─────────────────────────
 
 enum InventoryCategory {
   INGREDIENTS
@@ -297,111 +370,10 @@ enum MovementType {
   ORDER_CONSUMPTION
 }
 
-model Ingredient {
-  id              String            @id @default(uuid())
-  name            String            @unique
-  category        InventoryCategory @default(INGREDIENTS)
-  sku             String?
-  stock           Decimal           @default(0) @db.Decimal(10, 3)
-  minimum         Decimal           @default(5) @db.Decimal(10, 3)
-  unit            String            @default("kg") // kg, g, L, ml, pcs, packs, bottles, cans, boxes
-  unitCost        Decimal           @default(0) @db.Decimal(10, 2)
-  expiryDate      DateTime?
-  storageLocation String?
-  status          InventoryStatus   @default(ACTIVE)
-  recipes         RecipeLine[]
-  movements       StockMovement[]
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-
-  @@index([sku])
-  @@index([category])
-  @@index([status])
-}
-
-model StockMovement {
-  id               String       @id @default(uuid())
-  ingredientId     String
-  ingredient       Ingredient   @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
-  type             MovementType
-  quantityChanged  Decimal      @db.Decimal(10, 3)
-  previousQuantity Decimal      @db.Decimal(10, 3)
-  newQuantity      Decimal      @db.Decimal(10, 3)
-  reason           String?
-  userId           String?
-  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt        DateTime     @default(now())
-
-  @@index([ingredientId])
-  @@index([type])
-  @@index([createdAt])
-}
-
-model RecipeLine {
-  id           String     @id @default(uuid())
-  foodId       String
-  food         Food       @relation(fields: [foodId], references: [id], onDelete: Cascade)
-  ingredientId String
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
-  quantity     Decimal    @db.Decimal(10, 3)
-
-  @@unique([foodId, ingredientId])
-}
-
-// ───────────────────────── FR-06: Tables ─────────────────────────
-
 enum TableStatus {
-  AVAILABLE
   FREE
-  RESERVED
   OCCUPIED
+  RESERVED
+  AVAILABLE
   CLEANING
-}
-
-model RestaurantTable {
-  id            String      @id @default(uuid())
-  name          String      @unique
-  seats         Int
-  status        TableStatus @default(AVAILABLE)
-  section       String?     // e.g. "Main Dining", "Window Side", "Balcony"
-  activeOrderId String?
-  heldUntil     DateTime?
-  orders        Order[]
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-}
-
-// ───────────────────────── Delivery Tier Configuration ─────────────────────────
-
-model DeliveryTier {
-  id          String   @id @default(uuid())
-  minDistance Decimal  @db.Decimal(5, 2) // km
-  maxDistance Decimal  @db.Decimal(5, 2) // km
-  fee         Decimal  @db.Decimal(10, 2)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-// ───────────────────────── FR-07: Settings ─────────────────────────
-
-model Settings {
-  id                     String   @id @default("default")
-  name                   String   @default("Arif Food")
-  phone                  String   @default("+251 11 XXX XXXX")
-  address                String   @default("Bole, Addis Ababa")
-  currency               String   @default("ETB")
-  taxRate                Decimal  @default(15) @db.Decimal(5, 2)
-  dineInEnabled          Boolean  @default(true)
-  takeawayEnabled        Boolean  @default(true)
-  deliveryEnabled        Boolean  @default(true)
-  deliveryFee            Decimal  @default(50) @db.Decimal(10, 2)
-  restaurantLat          Decimal? @default(9.005401) @db.Decimal(10, 7)
-  restaurantLng          Decimal? @default(38.763611) @db.Decimal(10, 7)
-  maxDeliveryDistanceKm  Decimal  @default(15) @db.Decimal(5, 2)
-  minDeliveryOrderAmount Decimal  @default(0) @db.Decimal(10, 2)
-  cashEnabled            Boolean  @default(false)
-  cardEnabled            Boolean  @default(false)
-  mobileEnabled          Boolean  @default(true)
-  lowStockMinimum        Decimal  @default(5) @db.Decimal(10, 3)
-  updatedAt              DateTime @updatedAt
 }
