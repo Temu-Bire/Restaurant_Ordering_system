@@ -59,6 +59,9 @@
     },
     {
       "path": "./apps/order-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/kitchen-service/tsconfig.app.json"
     }
   ]
 }
