@@ -68,6 +68,9 @@
     },
     {
       "path": "./apps/inventory-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/workforce-service/tsconfig.app.json"
     }
   ]
 }
