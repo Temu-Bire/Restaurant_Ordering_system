@@ -139,7 +139,11 @@ export class SettingsService {
     const current = await this.prisma.branchSettings.upsert({
       where: { branchId },
       update: {},
-      create: { branchId },
+      create: {
+        branchId,
+        taxRate: 15,
+        deliveryFee: 50,
+      },
     });
 
     const settings = await this.prisma.branchSettings.update({

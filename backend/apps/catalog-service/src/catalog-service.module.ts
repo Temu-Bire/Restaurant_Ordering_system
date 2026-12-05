@@ -1,14 +1,39 @@
-import { Module } from '@nestjs/common';
-import { CatalogServiceController } from './catalog-service.controller.js';
-import { CatalogServiceService } from './catalog-service.service.js';
+import { Module, OnModuleInit, Logger } from '@nestjs/common';
+import { CatalogConfigModule } from './config/config.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { OutboxModule } from './outbox/outbox.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
+import { ImageStorageModule } from './image/image-storage.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { BranchesModule } from './branches/branches.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { EventsModule } from './events/events.module.js';
+import { CatalogServiceController } from './catalog-service.controller.js';
+import { CatalogServiceService } from './catalog-service.service.js';
 
 @Module({
-  imports: [BranchesModule, CategoriesModule, MenuModule, SettingsModule],
+  imports: [
+    CatalogConfigModule,
+    PrismaModule,
+    OutboxModule,
+    MessagingModule,
+    ImageStorageModule,
+    AuthModule,
+    EventsModule,
+    BranchesModule,
+    CategoriesModule,
+    MenuModule,
+    SettingsModule,
+  ],
   controllers: [CatalogServiceController],
   providers: [CatalogServiceService],
 })
-export class CatalogServiceModule {}
+export class CatalogServiceModule implements OnModuleInit {
+  private readonly logger = new Logger(CatalogServiceModule.name);
+
+  async onModuleInit() {
+    this.logger.log('Catalog Service initialized');
+  }
+}

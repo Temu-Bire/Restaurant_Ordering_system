@@ -366,7 +366,12 @@ export class MenuService {
       branchId,
     });
 
-    return toMenuItemResponse(food, this.appUrl, {
+    const foodWithCategory = await this.prisma.food.findUnique({
+      where: { id: foodId },
+      include: { category: true },
+    });
+
+    return toMenuItemResponse(foodWithCategory!, this.appUrl, {
       price: override.price?.toNumber?.() ?? null,
       isManuallyAvailable: override.isManuallyAvailable,
       isStockOut: override.isStockOut,
@@ -411,7 +416,7 @@ export class MenuService {
     }
   }
 
-  async uploadImage(id: string, file: Express.Multer.File, actorId: string) {
+  async uploadImage(id: string, file: any, actorId: string) {
     const existing = await this.prisma.food.findUnique({
       where: { id },
       select: { imagePath: true },
@@ -419,7 +424,9 @@ export class MenuService {
     if (!existing) throw new NotFoundException('Menu item not found');
 
     const imagePath = await this.imageStorage.upload(file);
-    await this.imageStorage.delete(existing.imagePath).catch(() => undefined);
+    if (existing.imagePath) {
+      await this.imageStorage.delete(existing.imagePath).catch(() => undefined);
+    }
 
     const food = await this.prisma.food.update({
       where: { id },
