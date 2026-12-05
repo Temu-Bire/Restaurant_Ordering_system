@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: devpostgres
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:6379:6379"]
+volumes:
+  pgdata:
