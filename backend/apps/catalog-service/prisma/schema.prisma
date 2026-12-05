@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model Branch {
@@ -16,6 +15,9 @@ model Branch {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  foods     BranchFoodOverride[]
+  settings  BranchSettings?
+
   @@index([name])
   @@index([isActive])
 }
@@ -23,36 +25,45 @@ model Branch {
 model Category {
   id        String   @id @default(uuid())
   name      String   @unique
+  isActive  Boolean  @default(true)
+  orderIndex Int     @default(0)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   foods     Food[]
 
   @@index([name])
+  @@index([isActive])
+  @@index([orderIndex])
 }
 
 model Food {
   id          String       @id @default(uuid())
   name        String       @unique
   description String?
-  price       Decimal      @db.Decimal(10, 2)
+  price       Decimal      @db.Decimal(10, 2) // Global base price
   imagePath   String?
-  isAvailable Boolean      @default(true)
+  isAvailable Boolean      @default(true) // Global availability
   categoryId  String
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   category    Category     @relation(fields: [categoryId], references: [id])
+  overrides   BranchFoodOverride[]
 
   @@index([categoryId])
   @@index([isAvailable])
 }
 
 model BranchFoodOverride {
-  id          String   @id @default(uuid())
-  foodId      String
-  branchId    String   // Plain ID reference to Branch
-  price       Decimal  @db.Decimal(10, 2)
-  isAvailable Boolean
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default(uuid())
+  foodId           String
+  branchId         String   // Plain ID reference to Branch
+  price            Decimal?  @db.Decimal(10, 2) // Branch-specific price override (null = use global price)
+  isManuallyAvailable Boolean @default(true) // Manual availability set by branch manager
+  isStockOut       Boolean  @default(false)   // Set by stock.item-out / stock.item-restored events
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  food             Food     @relation(fields: [foodId], references: [id])
+  branch           Branch   @relation(fields: [branchId], references: [id])
 
   @@index([foodId])
   @@index([branchId])
@@ -68,18 +79,10 @@ model BranchSettings {
   cardEnabled   Boolean  @default(false)
   mobileEnabled Boolean  @default(true)
   updatedAt     DateTime @updatedAt
+  branch        Branch   @relation(fields: [branchId], references: [id])
 
   @@index([branchId])
   @@unique([branchId])
-}
-
-model DeliveryTier {
-  id          String   @id @default(uuid())
-  minDistance Decimal  @db.Decimal(5, 2)
-  maxDistance Decimal  @db.Decimal(5, 2)
-  fee         Decimal  @db.Decimal(10, 2)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
 }
 
 model Settings {
