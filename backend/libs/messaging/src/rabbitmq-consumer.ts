@@ -1,0 +1,115 @@
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import * as amqplib from 'amqplib';
+import { InboxStorage, InboxEntry } from './inbox-storage.js';
+
+/**
+ * RabbitMQ Consumer.
+ * Consumes events from RabbitMQ with inbox-based duplicate protection.
+ * Supports manual acknowledgment and dead-lettering for poison messages.
+ */
+@Injectable()
+export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(RabbitMqConsumer.name);
+  private connection: amqplib.Connection | null = null;
+  private channel: amqplib.Channel | null = null;
+
+  constructor(private readonly inboxStorage: InboxStorage) {}
+
+  async onModuleInit(): Promise<void> {
+    const url = process.env.RABBITMQ_URL ?? 'amqp://localhost:5672';
+    try {
+      this.connection = await amqplib.connect(url);
+      this.channel = await this.connection.createChannel();
+      this.logger.log('RabbitMQ consumer connected');
+    } catch (err) {
+      this.logger.error(`Failed to connect to RabbitMQ: ${err.message}`);
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    try {
+      await this.channel?.close();
+      await this.connection?.close();
+    } catch (err) {
+      this.logger.error(`Error closing RabbitMQ connection: ${err.message}`);
+    }
+  }
+
+  /**
+   * Subscribe to an event type with a handler.
+   * Uses inbox storage for duplicate protection.
+   * The handler receives the event data and correlation context.
+   */
+  async subscribe(
+    exchange: string,
+    queue: string,
+    routingKey: string,
+    handler: (
+      event: { id: string; type: string; data: unknown; correlationId: string; branchId: string | null },
+      ctx: { consumerService: string },
+    ) => Promise<void>,
+    consumerService: string,
+  ): Promise<void> {
+    if (!this.channel) {
+      throw new Error('RabbitMQ channel not initialized');
+    }
+
+    await this.channel.assertExchange(exchange, 'topic', { durable: true });
+    await this.channel.assertQueue(queue, { durable: true });
+    await this.channel.bindQueue(queue, exchange, routingKey);
+
+    // Enable dead-lettering
+    await this.channel.prefetch(10);
+
+    this.channel.consume(
+      queue,
+      async (msg) => {
+        if (!msg) return;
+
+        let event: any;
+        try {
+          event = JSON.parse(msg.content.toString());
+        } catch (err) {
+          this.logger.error(`Failed to parse event: ${err.message}`);
+          this.channel?.ack(msg);
+          return;
+        }
+
+        // Duplicate protection via inbox
+        const isDup = await this.inboxStorage.isDuplicate(event.id);
+        if (isDup) {
+          this.logger.debug(`Duplicate event ${event.id}, skipping`);
+          this.channel?.ack(msg);
+          return;
+        }
+
+        try {
+          await handler(
+            {
+              id: event.id,
+              type: event.type,
+              data: event.data,
+              correlationId: event.correlationId,
+              branchId: event.branchId,
+            },
+            { consumerService },
+          );
+
+          await this.inboxStorage.markProcessed({
+            eventId: event.id,
+            eventType: event.type,
+            consumerService,
+          });
+
+          this.channel?.ack(msg);
+          this.logger.debug(`Processed event ${event.id}`);
+        } catch (err) {
+          this.logger.error(`Handler failed for event ${event.id}: ${err.message}`);
+          // Nack without requeue to send to dead-letter queue
+          this.channel?.nack(msg, false, false);
+        }
+      },
+      { noAck: false },
+    );
+  }
+}

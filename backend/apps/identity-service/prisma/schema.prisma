@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String            @id @default(uuid())
+  fullName          String
+  email             String            @unique
+  phone             String?
+  password          String
+  globalRole        Role              @default(CUSTOMER)
+  isActive          Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  avatarUrl         String?
+
+  addresses         Address[]
+  branchMemberships BranchMembership[]
+
+  @@index([email])
+  @@index([globalRole])
+}
+
+model Address {
+  id                   String   @id @default(uuid())
+  userId               String
+  label                String
+  recipientName        String
+  phone                String
+  city                 String
+  area                 String
+  street               String
+  landmark             String?
+  building             String?
+  apartment            String?
+  deliveryInstructions String?
+  latitude             Decimal  @db.Decimal(10, 7)
+  longitude            Decimal  @db.Decimal(10, 7)
+  isDefault            Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model BranchMembership {
+  id            String   @id @default(uuid())
+  userId        String
+  branchId      String   // Plain ID reference to catalog-service Branch
+  role          Role     @default(CASHIER)
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([branchId])
+  @@unique([userId, branchId])
+}
+
+// Legacy roles kept separate for migration only
+enum LegacyRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum Role {
+  SUPER_ADMIN
+  HQ_MANAGER
+  BRANCH_MANAGER
+  CASHIER
+  WAITER
+  CHEF
+  INVENTORY_CLERK
+  CUSTOMER
+}
+
+// ============================================================================
+// Outbox - Transactional outbox for event publishing
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - Duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  processedAt   DateTime @default(now())
+  consumerService String
+  createdAt     DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}

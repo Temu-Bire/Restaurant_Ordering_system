@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  phone     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([isActive])
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  foods     Food[]
+
+  @@index([name])
+}
+
+model Food {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  description String?
+  price       Decimal      @db.Decimal(10, 2)
+  imagePath   String?
+  isAvailable Boolean      @default(true)
+  categoryId  String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  category    Category     @relation(fields: [categoryId], references: [id])
+
+  @@index([categoryId])
+  @@index([isAvailable])
+}
+
+model BranchFoodOverride {
+  id          String   @id @default(uuid())
+  foodId      String
+  branchId    String   // Plain ID reference to Branch
+  price       Decimal  @db.Decimal(10, 2)
+  isAvailable Boolean
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([foodId])
+  @@index([branchId])
+  @@unique([foodId, branchId])
+}
+
+model BranchSettings {
+  id            String   @id @default(uuid())
+  branchId      String   // Plain ID reference to Branch
+  taxRate       Decimal  @db.Decimal(5, 2)
+  deliveryFee   Decimal  @db.Decimal(10, 2)
+  cashEnabled   Boolean  @default(false)
+  cardEnabled   Boolean  @default(false)
+  mobileEnabled Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  @@index([branchId])
+  @@unique([branchId])
+}
+
+model DeliveryTier {
+  id          String   @id @default(uuid())
+  minDistance Decimal  @db.Decimal(5, 2)
+  maxDistance Decimal  @db.Decimal(5, 2)
+  fee         Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Settings {
+  id                     String   @id @default("default")
+  name                   String   @default("Arif Food")
+  phone                  String   @default("+251 11 XXX XXXX")
+  address                String   @default("Bole, Addis Ababa")
+  currency               String   @default("ETB")
+  taxRate                Decimal  @default(15) @db.Decimal(5, 2)
+  dineInEnabled          Boolean  @default(true)
+  takeawayEnabled        Boolean  @default(true)
+  deliveryEnabled        Boolean  @default(true)
+  deliveryFee            Decimal  @default(50) @db.Decimal(10, 2)
+  cashEnabled            Boolean  @default(false)
+  cardEnabled            Boolean  @default(false)
+  mobileEnabled          Boolean  @default(true)
+  lowStockMinimum        Decimal  @default(5) @db.Decimal(10, 3)
+  updatedAt              DateTime @updatedAt
+  maxDeliveryDistanceKm  Decimal  @default(15) @db.Decimal(5, 2)
+  minDeliveryOrderAmount Decimal  @default(0) @db.Decimal(10, 2)
+  restaurantLat          Decimal? @default(9.005401) @db.Decimal(10, 7)
+  restaurantLng          Decimal? @default(38.763611) @db.Decimal(10, 7)
+}
+
+// ============================================================================
+// Outbox
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox
+// ============================================================================
+model Inbox {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  processedAt   DateTime @default(now())
+  consumerService String
+  createdAt     DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}
