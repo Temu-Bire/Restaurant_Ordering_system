@@ -77,6 +77,9 @@
     },
     {
       "path": "./apps/notification-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/reporting-service/tsconfig.app.json"
     }
   ]
 }
