@@ -10,7 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
-import type { JwtPayload, Role } from '@app/contracts/roles.js';
+import { Role, type JwtPayload } from '@app/contracts/roles.js';
 import {
   EVENT_NAMES,
   DomainEvent,
