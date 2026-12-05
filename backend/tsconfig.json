@@ -74,6 +74,9 @@
     },
     {
       "path": "./apps/engagement-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/notification-service/tsconfig.app.json"
     }
   ]
 }
