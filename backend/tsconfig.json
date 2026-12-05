@@ -21,7 +21,27 @@
     "types": [
       "vitest/globals",
       "node"
-    ]
+    ],
+    "paths": {
+      "@app/common": [
+        "./libs/common/src/index.ts"
+      ],
+      "@app/common/*": [
+        "./libs/common/src/*"
+      ],
+      "@app/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@app/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@app/messaging": [
+        "./libs/messaging/src/index.ts"
+      ],
+      "@app/messaging/*": [
+        "./libs/messaging/src/*"
+      ]
+    }
   },
   "files": [],
   "references": [
@@ -30,6 +50,9 @@
     },
     {
       "path": "./apps/api-gateway/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/identity-service/tsconfig.app.json"
     }
   ]
 }
