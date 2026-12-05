@@ -71,6 +71,9 @@
     },
     {
       "path": "./apps/workforce-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/engagement-service/tsconfig.app.json"
     }
   ]
 }
