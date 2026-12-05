@@ -62,6 +62,9 @@
     },
     {
       "path": "./apps/kitchen-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/payment-service/tsconfig.app.json"
     }
   ]
 }
