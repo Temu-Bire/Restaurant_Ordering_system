@@ -1,0 +1,339 @@
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Zap, Utensils, Truck, CheckCircle2, AlertTriangle, Users, Clock, Bell, MapPin } from "lucide-react";
+
+import PageHeader from "../../../shared/components/layout/PageHeader";
+import Card from "../../../shared/components/ui/Card";
+import Badge from "../../../shared/components/ui/Badge";
+import Button from "../../../shared/components/ui/Button";
+import StatCard from "../../../shared/components/ui/StatCard";
+import OrderRow from "../../orders/components/OrderRow";
+import OrderDetailsModal from "../../orders/components/OrderDetailsModal";
+import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
+import { updateOrderStatus } from "../../orders/api/ordersApi";
+import { updateTableStatus } from "../../tables/api/tablesApi";
+import { useTranslation } from "../../../shared/hooks/useTranslation";
+import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
+import type { Order, OrderStatus } from "../../orders/types";
+
+export default function WaiterDashboardPage() {
+  const { t } = useTranslation();
+  const [data, setData] = useState<StaffDashboardData | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [tableNotice, setTableNotice] = useState("");
+
+  async function loadDashboard() {
+    try {
+      const res = await getStaffDashboard();
+      setData(res);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  useEffect(() => {
+    void loadDashboard();
+    const interval = setInterval(() => {
+      void loadDashboard();
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const today = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+
+  async function handleUpdateStatus(id: string, status: OrderStatus) {
+    try {
+      await updateOrderStatus(id, status);
+      await loadDashboard();
+      setSelectedOrder(null);
+    } catch (err) {
+      console.error("Failed to update status", err);
+    }
+  }
+
+  async function handleQuickTableAction(tableId: string, status: "cleaning" | "available") {
+    try {
+      await updateTableStatus(tableId, status);
+      setTableNotice(`Table marked as ${status}`);
+      await loadDashboard();
+      setTimeout(() => setTableNotice(""), 3000);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  if (!data) return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+
+  const counts = data.operationalCounts ?? {
+    actionRequired: (data.pending ?? 0) + (data.confirmed ?? 0),
+    preparing: data.preparing ?? 0,
+    readyForServingOrPickup: data.ready ?? 0,
+    awaitingDeliveryHandover: 0,
+    completedToday: data.completed ?? 0,
+  };
+
+  const tables = data.tables ?? {
+    total: 0,
+    available: 0,
+    occupied: data.occupiedTables ?? 0,
+    cleaning: 0,
+    reserved: 0,
+    list: [],
+  };
+
+  const stockAlerts = data.stockAlerts ?? {
+    lowStock: [],
+    outOfStock: [],
+  };
+
+  // Waiter-specific: focus on their assigned tables' orders
+  const myTablesOrders = data.orders?.recent?.filter((o) =>
+    o.table && tables.list?.some((t) => t.id === o.table && t.status === "occupied")
+  ) || [];
+
+  return (
+    <>
+      <PageHeader
+        title="Waiter Dashboard"
+        description={`Your tables & order tracking · ${today}`}
+      />
+
+      {tableNotice && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-xs font-semibold text-success">
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span>{tableNotice}</span>
+        </div>
+      )}
+
+      {/* Stock Alerts Notice */}
+      {(stockAlerts.outOfStock.length > 0 || stockAlerts.lowStock.length > 0) && (
+        <div className="mb-5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs font-semibold text-amber-700 dark:text-amber-400 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-amber-600" />
+            <div>
+              <span className="font-bold">Menu Alert: </span>
+              {stockAlerts.outOfStock.length > 0 && (
+                <span className="text-rose-600 font-bold">
+                  {stockAlerts.outOfStock.map((i) => i.name).join(", ")} OUT OF STOCK.{" "}
+                </span>
+              )}
+              {stockAlerts.lowStock.length > 0 && (
+                <span>
+                  Low: {stockAlerts.lowStock.map((i) => i.name).join(", ")}.
+                </span>
+              )}
+            </div>
+          </div>
+          <Link to="/waiter/menu" className="text-xs font-bold underline">
+            Check Availability →
+          </Link>
+        </div>
+      )}
+
+      {/* Waiter KPI Cards - Focus on Tables & Service */}
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 mb-6">
+        <StatCard
+          label="My Active Tables"
+          value={tables.occupied}
+          tone="primary"
+          icon={<Users className="size-5" />}
+        />
+        <StatCard
+          label="Orders In Kitchen"
+          value={counts.preparing}
+          tone="purple"
+          icon={<Utensils className="size-5" />}
+        />
+        <StatCard
+          label="Ready to Serve"
+          value={counts.readyForServingOrPickup}
+          tone="info"
+          icon={<CheckCircle2 className="size-5" />}
+        />
+        <StatCard
+          label="Delivery Handover"
+          value={counts.awaitingDeliveryHandover}
+          tone="primary"
+          icon={<Truck className="size-5" />}
+        />
+        <StatCard
+          label="Completed Today"
+          value={counts.completedToday}
+          tone="success"
+          icon={<Bell className="size-5" />}
+        />
+      </div>
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_380px]">
+        {/* Left Column: My Tables' Orders */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-foreground">My Tables' Orders</h2>
+            <Link
+              to="/waiter/orders"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              All Orders →
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {myTablesOrders.length === 0 && data.orders?.recent?.length === 0 ? (
+              <Card className="py-8 text-center text-sm text-muted rounded-2xl">
+                No active orders on your tables.
+              </Card>
+            ) : myTablesOrders.length === 0 ? (
+              <Card className="py-8 text-center text-sm text-muted rounded-2xl">
+                No orders on your assigned tables right now.
+              </Card>
+            ) : (
+              myTablesOrders.map((order) => (
+                <OrderRow
+                  key={order.id}
+                  order={order}
+                  onClick={() => setSelectedOrder(order)}
+                />
+              ))
+            )}
+          </div>
+        </section>
+
+        {/* Right Column: My Tables Overview */}
+        <section className="space-y-6">
+          {/* My Tables Status */}
+          <Card
+            title="My Assigned Tables"
+            action={
+              <Link to="/waiter/tables" className="text-xs font-semibold text-primary hover:underline">
+                Table Map →
+              </Link>
+            }
+            className="rounded-2xl shadow-xs space-y-3"
+          >
+            {tables.list && tables.list.length > 0 ? (
+              <>
+                <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                  <div className="rounded-lg bg-emerald-500/10 p-2">
+                    <span className="text-[10px] text-muted block">Available</span>
+                    <span className="font-black text-emerald-600 dark:text-emerald-400">
+                      {tables.available}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-rose-500/10 p-2">
+                    <span className="text-[10px] text-muted block">Occupied</span>
+                    <span className="font-black text-rose-600 dark:text-rose-400">
+                      {tables.occupied}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-border pt-3 max-h-64 overflow-y-auto">
+                  <span className="text-[11px] font-bold uppercase text-muted block">Table List</span>
+                  {tables.list.map((tbl) => (
+                    <div
+                      key={tbl.id}
+                      className={`flex items-center justify-between text-xs py-2 border-b border-border/40 ${
+                        tbl.status === "occupied" ? "bg-rose-500/5" : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`size-2.5 rounded-full ${
+                            tbl.status === "available" ? "bg-emerald-500" :
+                            tbl.status === "occupied" ? "bg-rose-500" :
+                            tbl.status === "cleaning" ? "bg-blue-500" :
+                            "bg-amber-500"
+                          }`}
+                        />
+                        <span className="font-bold text-foreground">{tbl.name}</span>
+                        <span className="text-muted">({tbl.seats}s)</span>
+                      </div>
+                      {tbl.status === "occupied" && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickTableAction(tbl.id, "cleaning")}
+                          className="inline-flex items-center gap-1 rounded bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 text-[10px] font-bold"
+                        >
+                          <Clock className="size-3" />
+                          <span>Cleaning</span>
+                        </button>
+                      )}
+                      {tbl.status === "cleaning" && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickTableAction(tbl.id, "available")}
+                          className="inline-flex items-center gap-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 text-[10px] font-bold"
+                        >
+                          <CheckCircle2 className="size-3" />
+                          <span>Available</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-muted">No tables assigned.</p>
+            )}
+          </Card>
+
+          {/* Quick Actions */}
+          <Card title="Quick Actions" className="rounded-2xl shadow-xs space-y-2">
+            <Link to="/waiter/orders" className="block">
+              <Button variant="outline" className="w-full justify-start gap-2">
+                <Utensils className="size-4" />
+                <span>View All Orders</span>
+              </Button>
+            </Link>
+            <Link to="/waiter/menu" className="block">
+              <Button variant="outline" className="w-full justify-start gap-2">
+                <MapPin className="size-4" />
+                <span>Check Menu Availability</span>
+              </Button>
+            </Link>
+            <Link to="/waiter/tables" className="block">
+              <Button variant="outline" className="w-full justify-start gap-2">
+                <Users className="size-4" />
+                <span>Manage Table Assignments</span>
+              </Button>
+            </Link>
+          </Card>
+
+          {/* Recent Activity */}
+          <Card title="Recent Activity" className="rounded-2xl shadow-xs">
+            <div className="space-y-2 text-xs">
+              {data.recentActivity && data.recentActivity.length > 0 ? (
+                data.recentActivity.map((act) => (
+                  <div key={act.id} className="flex justify-between items-center py-1 border-b border-border/40 text-[11px]">
+                    <div>
+                      <span className="font-bold text-foreground block">{act.item}</span>
+                      <span className="text-muted">{act.type} by {act.user}</span>
+                    </div>
+                    <span className="text-[10px] text-muted font-mono">
+                      {formatTimeAgo(act.time)}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-muted py-2">No recent activity.</p>
+              )}
+            </div>
+          </Card>
+        </section>
+      </div>
+
+      {selectedOrder && (
+        <OrderDetailsModal
+          key={selectedOrder.id}
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          onSave={handleUpdateStatus}
+        />
+      )}
+    </>
+  );
+}
