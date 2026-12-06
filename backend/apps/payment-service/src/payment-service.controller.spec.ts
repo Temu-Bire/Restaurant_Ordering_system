@@ -15,8 +15,8 @@ describe('PaymentServiceController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(paymentServiceController.getHello()).toBe('Hello World!');
+    it('should return service message', () => {
+      expect(paymentServiceController.getHello()).toBe('Payment Service is running');
     });
   });
 });

@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+  output      = "../../node_modules/@prisma/client-payment"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Payment Service Enums
+// ============================================================================
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE
+}
+
+// ============================================================================
+// Payment - Payment records with provider and status
+// ============================================================================
+model Payment {
+  id            String       @id @default(uuid())
+  orderId       String       @unique
+  customerId    String?
+  branchId      String
+  amount        Decimal      @db.Decimal(10, 2)
+  currency      String       @default("ETB")
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  provider      String?      // e.g., "Chapa"
+  transactionId String?      // Provider's transaction ID
+  txRef         String?      @unique // Our transaction reference (for idempotency)
+  checkoutUrl   String?      // Payment provider checkout URL
+  receipt       String?      @unique // Receipt number (e.g., "R-1001")
+  recordedById  String?      // Staff who recorded manual payment
+  paid          Boolean      @default(false)
+  verifiedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  orderSnapshot OrderSnapshot? @relation(fields: [orderId], references: [orderId])
+
+  @@index([orderId])
+  @@index([customerId])
+  @@index([txRef])
+  @@index([status])
+  @@index([branchId])
+}
+
+// ============================================================================
+// OrderSnapshot - Local snapshot of order data from Order Service events
+// ============================================================================
+model OrderSnapshot {
+  id            String   @id @default(uuid())
+  orderId       String   @unique
+  orderNumber   Int
+  customerId    String?
+  customerName  String?
+  amount        Decimal  @db.Decimal(10, 2)
+  currency      String   @default("ETB")
+  method        String   // CASH, CARD, MOBILE
+  branchId      String
+  receivedAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  payment Payment? @relation
+
+  @@index([orderId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// CashSession - Cash register sessions for cash payments
+// ============================================================================
+model CashSession {
+  id            String       @id @default(uuid())
+  branchId      String
+  openedById    String
+  closedById    String?
+  openedAt      DateTime     @default(now())
+  closedAt      DateTime?
+  openingFloat  Decimal      @db.Decimal(10, 2)
+  closingFloat  Decimal?     @db.Decimal(10, 2)
+  expectedCash  Decimal?     @db.Decimal(10, 2)
+  actualCash    Decimal?     @db.Decimal(10, 2)
+  variance      Decimal?     @db.Decimal(10, 2)
+  status        String       @default("OPEN") // OPEN, CLOSED
+  notes         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([branchId])
+  @@index([openedById])
+  @@index([status])
+}
+
+// ============================================================================
+// Refund - Refund records
+// ============================================================================
+model Refund {
+  id            String       @id @default(uuid())
+  paymentId     String       @unique
+  orderId       String
+  customerId    String?
+  amount        Decimal      @db.Decimal(10, 2)
+  currency      String       @default("ETB")
+  reason        String
+  status        String       @default("PENDING") // PENDING, PROCESSED, FAILED
+  processedById String?
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([paymentId])
+  @@index([orderId])
+  @@index([status])
+}
+
+// ============================================================================
+// Outbox - Transactional outbox for event publishing
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - Duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id             String   @id @default(uuid())
+  eventId        String   @unique
+  eventType      String
+  processedAt    DateTime @default(now())
+  consumerService String
+  createdAt      DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}

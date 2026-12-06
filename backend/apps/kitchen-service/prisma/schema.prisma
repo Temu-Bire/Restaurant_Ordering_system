@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+  output      = "../../node_modules/@prisma/client-kitchen"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Kitchen Service Enums
+// ============================================================================
+
+enum TicketStatus {
+  PENDING
+  IN_PROGRESS
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum TicketItemStatus {
+  PENDING
+  IN_PROGRESS
+  READY
+  CANCELLED
+}
+
+enum StationType {
+  GRILL
+  FRYER
+  SALAD
+  DESSERT
+  DRINKS
+  PREP
+  PASTRY
+  GENERAL
+}
+
+// ============================================================================
+// KitchenStation - Physical or logical kitchen stations
+// ============================================================================
+model KitchenStation {
+  id          String       @id @default(uuid())
+  branchId    String
+  name        String
+  type        StationType  @default(GENERAL)
+  displayOrder Int         @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  ticketItems TicketItem[]
+
+  @@unique([branchId, name])
+  @@index([branchId])
+  @@index([isActive])
+}
+
+// ============================================================================
+// KitchenTicket - Represents an order sent to kitchen
+// ============================================================================
+model KitchenTicket {
+  id            String       @id @default(uuid())
+  orderId       String       @unique
+  orderNumber   Int
+  branchId      String
+  tableId       String?
+  tableNumber   Int?
+  status        TicketStatus @default(PENDING)
+  priority      Int          @default(0) // Higher = more urgent
+  notes         String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  items         TicketItem[]
+
+  @@index([branchId])
+  @@index([status])
+  @@index([orderId])
+  @@index([tableId])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// TicketItem - Individual items on a kitchen ticket
+// ============================================================================
+model TicketItem {
+  id            String           @id @default(uuid())
+  ticketId      String
+  foodId        String
+  foodName      String
+  quantity      Int
+  unitPrice     Decimal          @db.Decimal(10, 2)
+  stationId     String?
+  status        TicketItemStatus @default(PENDING)
+  notes         String?
+  modifiers     Json?            // Array of modifier strings
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  ticket        KitchenTicket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  station       KitchenStation?  @relation(fields: [stationId], references: [id])
+
+  @@index([ticketId])
+  @@index([stationId])
+  @@index([status])
+  @@index([foodId])
+}
+
+// ============================================================================
+// Outbox - Transactional outbox for event publishing
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - Duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id             String   @id @default(uuid())
+  eventId        String   @unique
+  eventType      String
+  processedAt    DateTime @default(now())
+  consumerService String
+  createdAt      DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}

@@ -15,8 +15,8 @@ describe('KitchenServiceController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(kitchenServiceController.getHello()).toBe('Hello World!');
+    it('should return service message', () => {
+      expect(kitchenServiceController.getHello()).toBe('Kitchen Service is running');
     });
   });
 });

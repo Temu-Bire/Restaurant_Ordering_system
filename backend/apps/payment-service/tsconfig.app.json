@@ -3,7 +3,9 @@
   "compilerOptions": {
     "declaration": false,
     "rootDir": "../..",
-    "outDir": "../../dist/apps/payment-service"
+    "outDir": "../../dist/apps/payment-service",
+    "emitDecoratorMetadata": false,
+    "isolatedModules": false
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]
