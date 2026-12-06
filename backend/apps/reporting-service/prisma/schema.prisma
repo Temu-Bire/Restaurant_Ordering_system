@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+  output      = "../../node_modules/@prisma/client-reporting"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Reporting Service Enums
+// ============================================================================
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+// ============================================================================
+// DailySales - Daily sales aggregation per branch
+// ============================================================================
+model DailySales {
+  id            String   @id @default(uuid())
+  branchId      String
+  date          DateTime @db.Date
+  totalSales    Decimal  @db.Decimal(18, 2)
+  totalOrders   Int
+  completedOrders Int
+  cancelledOrders Int
+  avgOrderValue Decimal  @db.Decimal(18, 2)
+  cashSales     Decimal  @db.Decimal(18, 2)
+  cardSales     Decimal  @db.Decimal(18, 2)
+  mobileSales   Decimal  @db.Decimal(18, 2)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, date])
+  @@index([branchId])
+  @@index([date])
+}
+
+// ============================================================================
+// BranchSales - Branch-level sales summary
+// ============================================================================
+model BranchSales {
+  id            String   @id @default(uuid())
+  branchId      String   @unique
+  totalSales    Decimal  @db.Decimal(18, 2) @default(0)
+  totalOrders   Int      @default(0)
+  completedOrders Int    @default(0)
+  cancelledOrders Int    @default(0)
+  avgOrderValue Decimal  @db.Decimal(18, 2) @default(0)
+  cashSales     Decimal  @db.Decimal(18, 2) @default(0)
+  cardSales     Decimal  @db.Decimal(18, 2) @default(0)
+  mobileSales   Decimal  @db.Decimal(18, 2) @default(0)
+  lastOrderAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([branchId])
+}
+
+// ============================================================================
+// OrderStatistics - Order aggregation per branch per day
+// ============================================================================
+model OrderStatistics {
+  id            String   @id @default(uuid())
+  branchId      String
+  date          DateTime @db.Date
+  totalOrders   Int      @default(0)
+  pendingOrders Int      @default(0)
+  confirmedOrders Int    @default(0)
+  preparingOrders Int    @default(0)
+  readyOrders   Int      @default(0)
+  completedOrders Int    @default(0)
+  cancelledOrders Int    @default(0)
+  servedOrders  Int      @default(0)
+  pickedUpOrders Int     @default(0)
+  outForDeliveryOrders Int @default(0)
+  deliveredOrders Int    @default(0)
+  dineInOrders  Int      @default(0)
+  takeawayOrders Int     @default(0)
+  deliveryOrders Int     @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, date])
+  @@index([branchId])
+  @@index([date])
+}
+
+// ============================================================================
+// MenuItemSales - Menu item sales aggregation
+// ============================================================================
+model MenuItemSales {
+  id            String   @id @default(uuid())
+  branchId      String
+  foodId        String
+  foodName      String
+  categoryId    String?
+  categoryName  String?
+  date          DateTime @db.Date
+  quantitySold  Int      @default(0)
+  revenue       Decimal  @db.Decimal(18, 2) @default(0)
+  orderCount    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, foodId, date])
+  @@index([branchId])
+  @@index([foodId])
+  @@index([date])
+  @@index([categoryId])
+}
+
+// ============================================================================
+// PaymentStatistics - Payment aggregation per branch per day
+// ============================================================================
+model PaymentStatistics {
+  id            String   @id @default(uuid())
+  branchId      String
+  date          DateTime @db.Date
+  totalPayments Int      @default(0)
+  successfulPayments Int @default(0)
+  failedPayments Int     @default(0)
+  refundedPayments Int   @default(0)
+  cashAmount    Decimal  @db.Decimal(18, 2) @default(0)
+  cardAmount    Decimal  @db.Decimal(18, 2) @default(0)
+  mobileAmount  Decimal  @db.Decimal(18, 2) @default(0)
+  refundAmount  Decimal  @db.Decimal(18, 2) @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([branchId, date])
+  @@index([branchId])
+  @@index([date])
+}
+
+// ============================================================================
+// InventoryAlerts - Inventory alert history
+// ============================================================================
+model InventoryAlerts {
+  id            String   @id @default(uuid())
+  branchId      String
+  ingredientId  String
+  ingredientName String
+  alertType     String   // LOW, OUT, RESTORED
+  currentStock  Decimal  @db.Decimal(18, 4)
+  minimumStock  Decimal  @db.Decimal(18, 4)
+  occurredAt    DateTime
+  resolvedAt    DateTime?
+  isResolved    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([branchId])
+  @@index([ingredientId])
+  @@index([alertType])
+  @@index([occurredAt])
+  @@index([isResolved])
+}
+
+// ============================================================================
+// ProcessedEvent - Idempotent event processing tracking
+// ============================================================================
+model ProcessedEvent {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  processedAt   DateTime @default(now())
+  consumerService String @default("reporting-service")
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([processedAt])
+}
+
+// ============================================================================
+// Outbox - Transactional outbox for event publishing (if needed)
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - Duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id             String   @id @default(uuid())
+  eventId        String   @unique
+  eventType      String
+  processedAt    DateTime @default(now())
+  consumerService String
+  createdAt      DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}
