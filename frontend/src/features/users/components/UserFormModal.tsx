@@ -4,7 +4,7 @@ import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/ui/Input";
 import Modal from "../../../shared/components/ui/Modal";
 import Select from "../../../shared/components/ui/Select";
-import { roleOptions, type Role, type User } from "../../../shared/types/user";
+import { roleOptions, Role, type Role as RoleType, type User } from "../../../shared/types/user";
 
 export interface UserFormData {
   name: string;
@@ -31,7 +31,7 @@ export default function UserFormModal({
 }: UserFormModalProps) {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
-  const [role, setRole] = useState<Role>(user?.role ?? "staff");
+  const [role, setRole] = useState<RoleType>(user?.role ?? Role.CASHIER);
   const [status, setStatus] = useState(
     user && !user.active ? "disabled" : "active"
   );
@@ -43,7 +43,7 @@ export default function UserFormModal({
     password?: string;
   }>({});
 
-  const locked = user?.role === "admin";
+  const locked = user?.role === Role.SUPER_ADMIN || user?.role === Role.HQ_MANAGER;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

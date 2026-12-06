@@ -11,18 +11,18 @@ export async function getNotifications(params?: {
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.unreadOnly) query.set("unreadOnly", "true");
   const qs = query.toString() ? `?${query.toString()}` : "";
-  return api.get<PaginatedNotifications>(`/notifications${qs}`);
+  return api.notification.get<PaginatedNotifications>(`/notifications${qs}`);
 }
 
 export async function getUnreadNotificationCount(): Promise<number> {
-  const res = await api.get<{ unreadCount: number }>("/notifications/unread-count");
+  const res = await api.notification.get<{ unreadCount: number }>("/notifications/unread-count");
   return res.unreadCount;
 }
 
 export async function markNotificationAsRead(id: string): Promise<AppNotification> {
-  return api.patch<AppNotification>(`/notifications/${id}/read`);
+  return api.notification.patch<AppNotification>(`/notifications/${id}/read`);
 }
 
 export async function markAllNotificationsAsRead(): Promise<{ count: number }> {
-  return api.patch<{ count: number }>("/notifications/mark-all-read");
+  return api.notification.patch<{ count: number }>("/notifications/mark-all-read");
 }

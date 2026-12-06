@@ -11,11 +11,11 @@ import UserFormModal, {
   type UserFormData,
 } from "../components/UserFormModal";
 import * as usersApi from "../api/usersApi";
-import { ROLE_LABEL, type Role, type User } from "../../../shared/types/user";
+import { ROLE_LABEL, Role, type Role as RoleType, type User } from "../../../shared/types/user";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import ConfirmDialog from "../../../shared/components/ui/ConfirmDialog";
 
-type Filter = "all" | Role;
+type Filter = "all" | RoleType;
 
 export default function UsersPage() {
   const { t } = useTranslation();
@@ -89,10 +89,22 @@ export default function UsersPage() {
   const columns: Column<User>[] = [
     { header: "Name", cell: (u) => <span className="font-medium">{u.name}</span> },
     { header: "Email", cell: (u) => u.email },
-    {
-      header: "Role",
-      cell: (u) => <Badge variant={u.role}>{ROLE_LABEL[u.role]}</Badge>,
-    },
+      {
+        header: "Role",
+        cell: (u) => {
+          const roleBadgeMap: Record<string, import("../../../shared/components/ui/Badge").BadgeVariant> = {
+            [Role.CUSTOMER]: "customer",
+            [Role.CASHIER]: "staff",
+            [Role.WAITER]: "staff",
+            [Role.CHEF]: "staff",
+            [Role.INVENTORY_CLERK]: "staff",
+            [Role.BRANCH_MANAGER]: "admin",
+            [Role.HQ_MANAGER]: "admin",
+            [Role.SUPER_ADMIN]: "admin",
+          };
+          return <Badge variant={roleBadgeMap[u.role] ?? "neutral"}>{ROLE_LABEL[u.role]}</Badge>;
+        },
+      },
     {
       header: "Status",
       cell: (u) =>
@@ -113,7 +125,7 @@ export default function UsersPage() {
           >
             <Pencil className="size-4" />
           </button>
-          {u.role !== "admin" && (
+          {u.role !== Role.SUPER_ADMIN && u.role !== Role.HQ_MANAGER && (
             <button
               onClick={() => deleteUser(u)}
               aria-label={`Delete ${u.name}`}
@@ -148,9 +160,14 @@ export default function UsersPage() {
           onChange={setFilter}
           tabs={[
             { value: "all", label: "All" },
-            { value: "customer", label: "Customers" },
-            { value: "staff", label: "Staff" },
-            { value: "admin", label: "Admins" },
+            { value: Role.CUSTOMER, label: "Customers" },
+            { value: Role.CASHIER, label: "Cashiers" },
+            { value: Role.WAITER, label: "Waiters" },
+            { value: Role.CHEF, label: "Chefs" },
+            { value: Role.INVENTORY_CLERK, label: "Inventory Clerks" },
+            { value: Role.BRANCH_MANAGER, label: "Branch Managers" },
+            { value: Role.HQ_MANAGER, label: "HQ Managers" },
+            { value: Role.SUPER_ADMIN, label: "Super Admins" },
           ]}
         />
         <Button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5">

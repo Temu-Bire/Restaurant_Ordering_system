@@ -3,7 +3,7 @@ import type { Payment } from "../types";
 import type { PaymentMethod } from "../../orders/types";
 
 export async function listPayments(): Promise<Payment[]> {
-  return api.get<Payment[]>("/payments");
+  return api.payment.get<Payment[]>("/payments");
 }
 
 export async function recordPayment(body: {
@@ -12,5 +12,5 @@ export async function recordPayment(body: {
   method: PaymentMethod;
   paid: boolean;
 }): Promise<Payment> {
-  return api.post<Payment>("/payments", body);
+  return api.payment.post<Payment>("/payments", body);
 }

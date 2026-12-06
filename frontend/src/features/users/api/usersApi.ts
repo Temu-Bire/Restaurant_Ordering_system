@@ -23,7 +23,7 @@ export interface Profile {
 const toApiRole = (role: Role) => role.toUpperCase();
 
 export async function listUsers(): Promise<User[]> {
-  const users = await api.get<ApiUser[]>("/users");
+  const users = await api.identity.get<ApiUser[]>("/users");
   return users.map(toUser);
 }
 
@@ -34,7 +34,7 @@ export async function createUser(input: {
   active: boolean;
   password: string;
 }): Promise<User> {
-  const user = await api.post<ApiUser>("/users", {
+  const user = await api.identity.post<ApiUser>("/users", {
     fullName: input.name,
     email: input.email,
     password: input.password,
@@ -48,7 +48,7 @@ export async function updateUser(
   id: string,
   input: { name: string; email: string; role: Role; active: boolean },
 ): Promise<User> {
-  const user = await api.patch<ApiUser>(`/users/${id}`, {
+  const user = await api.identity.patch<ApiUser>(`/users/${id}`, {
     fullName: input.name,
     email: input.email,
     role: toApiRole(input.role),
@@ -58,11 +58,11 @@ export async function updateUser(
 }
 
 export async function deleteUser(id: string): Promise<void> {
-  await api.delete(`/users/${id}`);
+  await api.identity.delete(`/users/${id}`);
 }
 
 export async function getProfile(): Promise<Profile & { user: User }> {
-  const profile = await api.get<ApiUser>("/auth/me");
+  const profile = await api.identity.get<ApiUser>("/auth/me");
   return {
     user: toUser(profile),
     name: profile.fullName,
@@ -73,7 +73,7 @@ export async function getProfile(): Promise<Profile & { user: User }> {
 }
 
 export async function updateProfile(input: Profile): Promise<User> {
-  const profile = await api.patch<ApiUser>("/auth/me", {
+  const profile = await api.identity.patch<ApiUser>("/auth/me", {
     fullName: input.name,
     email: input.email,
     phone: input.phone,
@@ -83,17 +83,17 @@ export async function updateProfile(input: Profile): Promise<User> {
 }
 
 export async function changePassword(currentPassword: string, newPassword: string) {
-  await api.post("/auth/password", { currentPassword, newPassword });
+  await api.identity.post("/auth/password", { currentPassword, newPassword });
 }
 
 export async function uploadAvatar(file: File): Promise<User> {
   const formData = new FormData();
   formData.append("avatar", file);
-  const updated = await api.post<ApiUser>("/auth/me/avatar", formData);
+  const updated = await api.identity.post<ApiUser>("/auth/me/avatar", formData);
   return toUser(updated);
 }
 
 export async function removeAvatar(): Promise<User> {
-  const updated = await api.delete<ApiUser>("/auth/me/avatar");
+  const updated = await api.identity.delete<ApiUser>("/auth/me/avatar");
   return toUser(updated);
 }

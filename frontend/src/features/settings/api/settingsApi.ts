@@ -14,9 +14,9 @@ export interface Settings {
 }
 
 export async function getSettings(): Promise<Settings> {
-  return api.get<Settings>("/settings");
+  return api.catalog.get<Settings>("/settings");
 }
 
 export async function updateSettings(body: Partial<Settings>): Promise<Settings> {
-  return api.patch<Settings>("/settings", body);
+  return api.catalog.patch<Settings>("/settings", body);
 }

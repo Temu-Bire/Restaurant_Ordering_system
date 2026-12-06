@@ -20,23 +20,23 @@ export interface ApiFood {
 }
 
 export async function listCategories(): Promise<ApiCategory[]> {
-  return api.get<ApiCategory[]>("/categories");
+  return api.catalog.get<ApiCategory[]>("/categories");
 }
 
 export async function createCategory(name: string): Promise<ApiCategory> {
-  return api.post<ApiCategory>("/categories", { name });
+  return api.catalog.post<ApiCategory>("/categories", { name });
 }
 
 export async function updateCategory(id: string, name: string): Promise<ApiCategory> {
-  return api.patch<ApiCategory>(`/categories/${id}`, { name });
+  return api.catalog.patch<ApiCategory>(`/categories/${id}`, { name });
 }
 
 export async function deleteCategory(id: string): Promise<void> {
-  await api.delete(`/categories/${id}`);
+  await api.catalog.delete(`/categories/${id}`);
 }
 
 export async function listFoods(): Promise<ApiFood[]> {
-  return api.get<ApiFood[]>("/menu");
+  return api.catalog.get<ApiFood[]>("/menu");
 }
 
 export async function createFood(body: {
@@ -45,7 +45,7 @@ export async function createFood(body: {
   price: number;
   categoryId: string;
 }): Promise<ApiFood> {
-  return api.post<ApiFood>("/menu", body);
+  return api.catalog.post<ApiFood>("/menu", body);
 }
 
 export async function updateFood(
@@ -57,18 +57,18 @@ export async function updateFood(
     categoryId: string;
   }>
 ): Promise<ApiFood> {
-  return api.patch<ApiFood>(`/menu/${id}`, body);
+  return api.catalog.patch<ApiFood>(`/menu/${id}`, body);
 }
 
 export async function updateFoodAvailability(
   id: string,
   isAvailable: boolean
 ): Promise<ApiFood> {
-  return api.patch<ApiFood>(`/menu/${id}/availability`, { isAvailable });
+  return api.catalog.patch<ApiFood>(`/menu/${id}/availability`, { isAvailable });
 }
 
 export async function deleteFood(id: string): Promise<void> {
-  await api.delete(`/menu/${id}`);
+  await api.catalog.delete(`/menu/${id}`);
 }
 
 export async function uploadFoodImage(id: string, file: File): Promise<ApiFood> {
@@ -76,7 +76,7 @@ export async function uploadFoodImage(id: string, file: File): Promise<ApiFood> 
   formData.append("image", file);
   const token = getToken();
   const res = await fetch(
-    `${API_BASE_URL}/menu/${id}/image`,
+    `${API_BASE_URL.replace("/api", "")}/api/menu/${id}/image`,
     {
       method: "POST",
       headers: token ? { Authorization: `Bearer ${token}` } : {},

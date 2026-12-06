@@ -20,7 +20,7 @@ function mapTable(raw: {
 }
 
 export async function listTables(): Promise<RestaurantTable[]> {
-  const raw = await api.get<{
+  const raw = await api.order.get<{
     id: string;
     name: string;
     seats: number;
@@ -39,7 +39,7 @@ export async function createTable(
     typeof input === "string"
       ? { name: input, seats: seatsArg ?? 4 }
       : input;
-  const raw = await api.post<{
+  const raw = await api.order.post<{
     id: string;
     name: string;
     seats: number;
@@ -57,7 +57,7 @@ export async function updateTable(
 ): Promise<RestaurantTable> {
   const payload =
     typeof input === "string" ? { name: input, seats: seatsArg } : input;
-  const raw = await api.patch<{
+  const raw = await api.order.patch<{
     id: string;
     name: string;
     seats: number;
@@ -72,7 +72,7 @@ export async function updateTableStatus(
   id: string,
   status: TableStatus
 ): Promise<RestaurantTable> {
-  const raw = await api.patch<{
+  const raw = await api.order.patch<{
     id: string;
     name: string;
     seats: number;
@@ -84,5 +84,5 @@ export async function updateTableStatus(
 }
 
 export async function deleteTable(id: string): Promise<void> {
-  await api.delete(`/tables/${id}`);
+  await api.order.delete(`/tables/${id}`);
 }

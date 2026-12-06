@@ -12,18 +12,18 @@ export async function getFoodReviews(
   page = 1,
   limit = 10
 ): Promise<FoodReviewsResponse> {
-  return api.get<FoodReviewsResponse>(`/reviews/food/${foodId}?page=${page}&limit=${limit}`);
+  return api.engagement.get<FoodReviewsResponse>(`/reviews/food/${foodId}?page=${page}&limit=${limit}`);
 }
 
 export async function getEligibleItems(): Promise<EligibleOrderItem[]> {
-  return api.get<EligibleOrderItem[]>("/reviews/eligible-items");
+  return api.engagement.get<EligibleOrderItem[]>("/reviews/eligible-items");
 }
 
 export async function getMyReviews(
   page = 1,
   limit = 10
 ): Promise<{ reviews: Review[]; pagination: any }> {
-  return api.get(`/reviews/my?page=${page}&limit=${limit}`);
+  return api.engagement.get(`/reviews/my?page=${page}&limit=${limit}`);
 }
 
 export async function createReview(data: {
@@ -31,7 +31,7 @@ export async function createReview(data: {
   rating: number;
   comment?: string;
 }): Promise<Review> {
-  return api.post<Review>("/reviews", data);
+  return api.engagement.post<Review>("/reviews", data);
 }
 
 export async function updateReview(
@@ -41,15 +41,15 @@ export async function updateReview(
     comment?: string;
   }
 ): Promise<Review> {
-  return api.patch<Review>(`/reviews/${id}`, data);
+  return api.engagement.patch<Review>(`/reviews/${id}`, data);
 }
 
 export async function deleteReview(id: string): Promise<{ message: string }> {
-  return api.delete<{ message: string }>(`/reviews/${id}`);
+  return api.engagement.delete<{ message: string }>(`/reviews/${id}`);
 }
 
 export async function getStaffReviewSummary(): Promise<StaffReviewSummary> {
-  return api.get<StaffReviewSummary>("/reviews/summary");
+  return api.engagement.get<StaffReviewSummary>("/reviews/summary");
 }
 
 export async function getAdminReviews(params: {
@@ -69,7 +69,7 @@ export async function getAdminReviews(params: {
   if (params.search) searchParams.set("search", params.search);
 
   const qs = searchParams.toString();
-  return api.get<AdminReviewsResponse>(`/reviews/admin${qs ? `?${qs}` : ""}`);
+  return api.engagement.get<AdminReviewsResponse>(`/reviews/admin${qs ? `?${qs}` : ""}`);
 }
 
 export async function moderateReview(
@@ -79,5 +79,5 @@ export async function moderateReview(
     moderationReason?: string;
   }
 ): Promise<Review> {
-  return api.patch<Review>(`/reviews/${id}/moderate`, data);
+  return api.engagement.patch<Review>(`/reviews/${id}/moderate`, data);
 }

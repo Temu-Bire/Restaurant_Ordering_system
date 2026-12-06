@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { io, Socket } from "socket.io-client";
-import { getToken } from "../../../lib/session";
+import { connectNotificationSocket, disconnectNotificationSocket } from "../../../lib/notificationSocket";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -13,7 +12,8 @@ export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<ReturnType<typeof connectNotificationSocket> | null>(null);
+  const initializedRef = useRef(false);
 
   const fetchUnread = useCallback(async () => {
     try {
@@ -41,28 +41,25 @@ export function useNotifications() {
     void fetchList();
     void fetchUnread();
 
-    const token = getToken();
-    if (!token) return;
+    if (initializedRef.current) return;
+    initializedRef.current = true;
 
-    const wsUrl =
-      (import.meta.env.VITE_API_URL as string)?.replace(/\/api\/?$/, "") ||
-      "http://localhost:3000";
+    try {
+      const socket = connectNotificationSocket();
+      socketRef.current = socket;
 
-    const socket = io(wsUrl, {
-      auth: { token },
-      transports: ["websocket", "polling"],
-      reconnectionAttempts: 5,
-    });
-
-    socketRef.current = socket;
-
-    socket.on("notification:new", (newNotif: AppNotification) => {
-      setNotifications((prev) => [newNotif, ...prev]);
-      setUnreadCount((prev) => prev + 1);
-    });
+      socket.on("notification:new", (newNotif: AppNotification) => {
+        setNotifications((prev) => [newNotif, ...prev]);
+        setUnreadCount((prev) => prev + 1);
+      });
+    } catch (err) {
+      console.warn("[Notifications] Could not connect socket:", err);
+    }
 
     return () => {
-      socket.disconnect();
+      if (socketRef.current) {
+        socketRef.current.off("notification:new");
+      }
     };
   }, [fetchList, fetchUnread]);
 
@@ -95,5 +92,12 @@ export function useNotifications() {
     refresh: fetchList,
     markAsRead: handleMarkAsRead,
     markAllAsRead: handleMarkAllAsRead,
+  };
+}
+
+export function useNotificationSocket() {
+  return {
+    connect: connectNotificationSocket,
+    disconnect: disconnectNotificationSocket,
   };
 }

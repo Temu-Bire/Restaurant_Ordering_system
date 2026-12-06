@@ -20,6 +20,7 @@ import {
   setDefaultAddress,
 } from "../../addresses/api/addressesApi";
 import type { DeliveryAddress, CreateAddressInput } from "../../addresses/types";
+import { Role } from "../../../shared/types/user";
 import AddressFormModal from "../../addresses/components/AddressFormModal";
 
 export default function ProfilePage() {
@@ -117,7 +118,7 @@ export default function ProfilePage() {
         /* keep session values */
       });
 
-    if (user?.role === "customer") {
+    if (user?.role === Role.CUSTOMER) {
       setLoadingAddresses(true);
       listAddresses()
         .then((addrs) => {
@@ -434,7 +435,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Customer Delivery Addresses Section */}
-      {user?.role === "customer" && (
+      {user?.role === Role.CUSTOMER && (
         <div className="mt-8">
           <Card
             title="Saved Delivery Addresses"

@@ -18,15 +18,15 @@ export type {
 };
 
 export async function getReport(period: Period): Promise<ReportData> {
-  return api.get<ReportData>(`/reports?period=${period}`);
+  return api.reporting.get<ReportData>(`/reports?period=${period}`);
 }
 
 export async function getAdminDashboard(period: Period = "weekly"): Promise<AdminDashboardData> {
-  return api.get<AdminDashboardData>(`/dashboard/admin?period=${period}`);
+  return api.reporting.get<AdminDashboardData>(`/dashboard/admin?period=${period}`);
 }
 
 export async function getStaffDashboard(): Promise<StaffDashboardData> {
-  return api.get<StaffDashboardData>("/dashboard/staff");
+  return api.reporting.get<StaffDashboardData>("/dashboard/staff");
 }
 
 export async function getAnalytics(filters: AnalyticsFilterParams): Promise<AnalyticsData> {
@@ -40,5 +40,5 @@ export async function getAnalytics(filters: AnalyticsFilterParams): Promise<Anal
   if (filters.category) query.set("category", filters.category);
 
   const qs = query.toString();
-  return api.get<AnalyticsData>(`/reports/analytics${qs ? `?${qs}` : ""}`);
+  return api.reporting.get<AnalyticsData>(`/reports/analytics${qs ? `?${qs}` : ""}`);
 }
