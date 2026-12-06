@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+  output      = "../../node_modules/@prisma/client-notification"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Notification Service Enums
+// ============================================================================
+
+enum NotificationType {
+  ORDER_CONFIRMATION
+  ORDER_STATUS_UPDATE
+  ORDER_CANCELLED
+  NEW_ORDER
+  PAYMENT_SUCCESS
+  PAYMENT_FAILURE
+  PAYMENT_REFUNDED
+  KITCHEN_TICKET_READY
+  STOCK_LOW
+  STOCK_ITEM_OUT
+  STOCK_ITEM_RESTORED
+  SHIFT_ASSIGNED
+  ATTENDANCE_RECORDED
+  POINTS_AWARDED
+  PROMOTION_CREATED
+  REVIEW_SUBMITTED
+  USER_REGISTRATION
+  SYSTEM_EVENT
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  READ
+}
+
+// ============================================================================
+// Notification - In-app notification records
+// ============================================================================
+model Notification {
+  id              String             @id @default(uuid())
+  recipientUserId String             // Reference to Identity Service User
+  branchId        String?            // Reference to Catalog Service Branch (for branch-wide notifications)
+  title           String
+  message         String
+  type            NotificationType
+  channel         NotificationChannel @default(IN_APP)
+  status          NotificationStatus  @default(PENDING)
+  relatedEntityId String?            // Related orderId, paymentId, etc.
+  relatedEntityType String?          // e.g., "ORDER", "PAYMENT", "REVIEW"
+  readAt          DateTime?
+  sentAt          DateTime?
+  errorMessage    String?
+  retryCount      Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([recipientUserId])
+  @@index([branchId])
+  @@index([type])
+  @@index([status])
+  @@index([relatedEntityId])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// NotificationPreference - User notification preferences
+// ============================================================================
+model NotificationPreference {
+  id              String   @id @default(uuid())
+  userId          String   @unique // Reference to Identity Service User
+  // In-app preferences
+  inAppEnabled    Boolean  @default(true)
+  // Email preferences
+  emailEnabled    Boolean  @default(false)
+  // SMS preferences
+  smsEnabled      Boolean  @default(false)
+  // Push preferences (for future mobile app)
+  pushEnabled     Boolean  @default(false)
+  // Category-specific preferences (JSON for flexibility)
+  categories      Json     @default("{}") // e.g., {"ORDER": true, "PAYMENT": false}
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// ============================================================================
+// Outbox - Transactional outbox for event publishing
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - Duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id             String   @id @default(uuid())
+  eventId        String   @unique
+  eventType      String
+  processedAt    DateTime @default(now())
+  consumerService String
+  createdAt      DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}
