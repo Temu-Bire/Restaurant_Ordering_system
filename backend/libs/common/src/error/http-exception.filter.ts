@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  ExecutionContext,
 } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { Request } from 'express';
@@ -19,8 +20,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const ctx = GqlExecutionContext.create(host);
-    const req = ctx.getContext().req as Request;
+    const gqlContext = GqlExecutionContext.create(host as unknown as ExecutionContext);
+    const req = gqlContext.getContext().req as Request;
     const correlationId = (req as any).correlationId ?? 'unknown';
 
     const status =
@@ -49,8 +50,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
           : (message as any).message ?? 'Unknown error',
     };
 
-    if (ctx.getContext().res) {
-      ctx.getContext().res.status(status).json(response);
+    if (gqlContext.getContext().res) {
+      gqlContext.getContext().res.status(status).json(response);
     } else {
       // GraphQL context
       throw exception;

@@ -10,6 +10,10 @@ import { GqlExecutionContext } from '@nestjs/graphql';
 import { Request } from 'express';
 import { JwtPayload } from '@app/contracts';
 
+interface AuthenticatedRequest extends Request {
+  user: JwtPayload;
+}
+
 /**
  * JWT Verification Guard.
  * Every service verifies the JWT and checks role and branch itself.
@@ -34,7 +38,7 @@ export class JwtAuthGuard {
     }
 
     const ctx = GqlExecutionContext.create(context);
-    const req = ctx.getContext().req as Request;
+    const req = ctx.getContext().req as AuthenticatedRequest;
 
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
@@ -47,10 +51,11 @@ export class JwtAuthGuard {
       const payload = this.jwtService.verify<JwtPayload>(token, {
         secret: process.env.JWT_SECRET,
       });
-      req['user'] = payload;
+      req.user = payload;
       return true;
-    } catch (err) {
-      this.logger.warn(`JWT verification failed: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.warn(`JWT verification failed: ${message}`);
       throw new UnauthorizedException('Invalid or expired token');
     }
   }

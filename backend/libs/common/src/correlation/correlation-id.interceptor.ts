@@ -4,7 +4,6 @@ import {
   ExecutionContext,
   CallHandler,
   Logger,
-  createParamDecorator,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -48,16 +47,3 @@ export class CorrelationIdInterceptor implements NestInterceptor {
     return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
   }
 }
-
-/**
- * Decorator to inject the correlation ID from the request.
- * Usage: @CorrelationId() correlationId: string
- */
-export const CorrelationId = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext) => {
-    const gqlCtx = GqlExecutionContext.create(ctx);
-    const req = gqlCtx.getContext().req;
-    return req['correlationId'];
-  },
-);
-

@@ -10,7 +10,7 @@ import { InboxStorage, InboxEntry } from './inbox-storage.js';
 @Injectable()
 export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RabbitMqConsumer.name);
-  private connection: amqplib.Connection | null = null;
+  private connection: amqplib.ChannelModel | null = null;
   private channel: amqplib.Channel | null = null;
 
   constructor(private readonly inboxStorage: InboxStorage) {}
@@ -21,8 +21,9 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
       this.connection = await amqplib.connect(url);
       this.channel = await this.connection.createChannel();
       this.logger.log('RabbitMQ consumer connected');
-    } catch (err) {
-      this.logger.error(`Failed to connect to RabbitMQ: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Failed to connect to RabbitMQ: ${message}`);
     }
   }
 
@@ -30,8 +31,9 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
     try {
       await this.channel?.close();
       await this.connection?.close();
-    } catch (err) {
-      this.logger.error(`Error closing RabbitMQ connection: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Error closing RabbitMQ connection: ${message}`);
     }
   }
 
@@ -69,8 +71,9 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
         let event: any;
         try {
           event = JSON.parse(msg.content.toString());
-        } catch (err) {
-          this.logger.error(`Failed to parse event: ${err.message}`);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.logger.error(`Failed to parse event: ${message}`);
           this.channel?.ack(msg);
           return;
         }
@@ -103,8 +106,9 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
 
           this.channel?.ack(msg);
           this.logger.debug(`Processed event ${event.id}`);
-        } catch (err) {
-          this.logger.error(`Handler failed for event ${event.id}: ${err.message}`);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err);
+          this.logger.error(`Handler failed for event ${event.id}: ${message}`);
           // Nack without requeue to send to dead-letter queue
           this.channel?.nack(msg, false, false);
         }

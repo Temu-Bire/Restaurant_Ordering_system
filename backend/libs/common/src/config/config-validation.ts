@@ -20,7 +20,7 @@ export const REQUIRED_ENV_VARS = [
 export class ConfigValidationService {
   private readonly logger = new Logger(ConfigValidationService.name);
 
-  validate(requiredVars: string[] = REQUIRED_ENV_VARS as string[]): void {
+  validate(requiredVars: readonly string[] = REQUIRED_ENV_VARS): void {
     const missing: string[] = [];
 
     for (const varName of requiredVars) {

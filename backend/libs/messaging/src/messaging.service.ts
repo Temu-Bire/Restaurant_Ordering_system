@@ -51,7 +51,7 @@ export class MessagingService {
    * Call within a Prisma transaction for atomicity.
    */
   async saveToOutbox(
-    event: { id?: string; type: string; version?: number; data: unknown; occurredAt?: string; correlationId: string; branchId?: string | null },
+    event: { id?: string; type: string; version: number; data: unknown; occurredAt: string; correlationId: string; branchId: string | null },
     tx?: unknown,
   ): Promise<string> {
     return this.outbox.save(event, tx);

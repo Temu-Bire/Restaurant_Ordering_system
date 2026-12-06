@@ -122,7 +122,7 @@ export class InMemoryBus {
     return this.inboxEntries.some((e) => e.eventId === eventId);
   }
 
-  async markProcessed(entry: {
+  async markInboxProcessed(entry: {
     eventId: string;
     eventType: string;
     consumerService: string;

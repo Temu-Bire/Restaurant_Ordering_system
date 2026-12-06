@@ -1,4 +1,4 @@
-import { Injectable, LoggerService, LogLevel } from '@nestjs/common';
+import { Injectable, LoggerService as NestLoggerService, LogLevel } from '@nestjs/common';
 
 /**
  * Structured Logging Service.
@@ -6,7 +6,7 @@ import { Injectable, LoggerService, LogLevel } from '@nestjs/common';
  * Compatible with most log aggregation systems.
  */
 @Injectable()
-export class LoggerService implements LoggerService {
+export class StructuredLoggerService implements NestLoggerService {
   private readonly context: string;
 
   constructor(context?: string) {

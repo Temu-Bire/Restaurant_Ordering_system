@@ -25,6 +25,7 @@ export const EVENT_NAMES = {
   // User events (identity-service)
   USER_REGISTERED: 'user.registered',
   USER_UPDATED: 'user.updated',
+  USER_DISABLED: 'user.disabled',
   USER_BRANCH_MEMBERSHIP_CHANGED: 'user.branch-membership-changed',
 
   // Branch events (catalog-service)
@@ -59,6 +60,7 @@ export const EVENT_NAMES = {
   STOCK_REJECTED: 'stock.rejected',
   STOCK_ITEM_OUT: 'stock.item-out',
   STOCK_ITEM_RESTORED: 'stock.item-restored',
+  STOCK_LOW: 'stock.low',
 
   // Payment events (payment-service)
   PAYMENT_REQUESTED: 'payment.requested',
@@ -112,6 +114,12 @@ export interface UserUpdatedPayload {
   fullName?: string;
   phone?: string;
   avatarUrl?: string;
+}
+
+export interface UserDisabledPayload {
+  userId: string;
+  disabledBy: string;
+  disabledAt: string;
 }
 
 export interface UserBranchMembershipChangedPayload {
@@ -339,6 +347,15 @@ export interface StockItemRestoredPayload {
   previousStock: string; // decimal string
   newStock: string; // decimal string
   reason: string;
+  occurredAt: string;
+}
+
+export interface StockItemLowPayload {
+  ingredientId: string;
+  ingredientName: string;
+  branchId: string;
+  currentStock: string; // decimal string
+  minimumStock: string; // decimal string
   occurredAt: string;
 }
 

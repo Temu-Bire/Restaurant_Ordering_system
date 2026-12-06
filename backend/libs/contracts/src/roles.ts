@@ -10,16 +10,6 @@ export enum LegacyRole {
 }
 
 /**
- * Mapping from legacy monolith roles to new microservices roles.
- * ADMIN -> SUPER_ADMIN, STAFF -> CASHIER, CUSTOMER -> CUSTOMER.
- */
-export const LEGACY_TO_NEW_ROLE: Record<LegacyRole, Role> = {
-  [LegacyRole.ADMIN]: Role.SUPER_ADMIN,
-  [LegacyRole.STAFF]: Role.CASHIER,
-  [LegacyRole.CUSTOMER]: Role.CUSTOMER,
-};
-
-/**
  * Granular roles for the microservices architecture.
  * Each service verifies the JWT and checks role/branch itself.
  * Never trust user headers from the gateway.
@@ -34,6 +24,16 @@ export enum Role {
   INVENTORY_CLERK = 'INVENTORY_CLERK', // Can manage inventory
   CUSTOMER = 'CUSTOMER',              // Can place orders, view own data
 }
+
+/**
+ * Mapping from legacy monolith roles to new microservices roles.
+ * ADMIN -> SUPER_ADMIN, STAFF -> CASHIER, CUSTOMER -> CUSTOMER.
+ */
+export const LEGACY_TO_NEW_ROLE: Record<LegacyRole, Role> = {
+  [LegacyRole.ADMIN]: Role.SUPER_ADMIN,
+  [LegacyRole.STAFF]: Role.CASHIER,
+  [LegacyRole.CUSTOMER]: Role.CUSTOMER,
+};
 
 /**
  * Branch membership for a user.

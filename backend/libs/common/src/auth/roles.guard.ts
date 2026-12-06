@@ -7,7 +7,11 @@ import {
 import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { Request } from 'express';
-import { Role } from '@app/contracts';
+import { Role, JwtPayload } from '@app/contracts';
+
+interface AuthenticatedRequest extends Request {
+  user: JwtPayload;
+}
 
 /**
  * Role Guard.
@@ -30,8 +34,8 @@ export class RolesGuard {
     }
 
     const ctx = GqlExecutionContext.create(context);
-    const req = ctx.getContext().req as Request;
-    const user = req['user'] as { globalRole?: Role; branchMemberships?: Array<{ role: Role; branchId: string }> };
+    const req = ctx.getContext().req as AuthenticatedRequest;
+    const user = req.user;
 
     if (!user) {
       this.logger.warn('No user attached to request');
@@ -80,11 +84,8 @@ export class BranchRoleGuard {
     }
 
     const ctx = GqlExecutionContext.create(context);
-    const req = ctx.getContext().req as Request;
-    const user = req['user'] as {
-      globalRole?: Role;
-      branchMemberships?: Array<{ role: Role; branchId: string; isDefault: boolean }>;
-    };
+    const req = ctx.getContext().req as AuthenticatedRequest;
+    const user = req.user;
 
     if (!user) {
       this.logger.warn('No user attached to request');

@@ -3,7 +3,9 @@
   "compilerOptions": {
     "declaration": true,
     "rootDir": "../..",
-    "outDir": "../../dist/libs/messaging"
+    "outDir": "../../dist/libs/messaging",
+    "emitDecoratorMetadata": false,
+    "isolatedModules": false
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]

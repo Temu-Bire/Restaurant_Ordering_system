@@ -10,7 +10,7 @@ import { OutboxStorage, OutboxEntry } from './outbox-storage.js';
 @Injectable()
 export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RabbitMqPublisher.name);
-  private connection: amqplib.Connection | null = null;
+  private connection: amqplib.ChannelModel | null = null;
   private channel: amqplib.Channel | null = null;
 
   constructor(private readonly outboxStorage: OutboxStorage) {}
@@ -27,8 +27,9 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
       await this.channel.bindQueue('dlq', 'dlx', 'dead-letter');
 
       this.logger.log('RabbitMQ publisher connected');
-    } catch (err) {
-      this.logger.error(`Failed to connect to RabbitMQ: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Failed to connect to RabbitMQ: ${message}`);
     }
   }
 
@@ -36,8 +37,9 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
     try {
       await this.channel?.close();
       await this.connection?.close();
-    } catch (err) {
-      this.logger.error(`Error closing RabbitMQ connection: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Error closing RabbitMQ connection: ${message}`);
     }
   }
 
@@ -96,14 +98,15 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
 
         await this.outboxStorage.markProcessed(entry.id);
         this.logger.debug(`Published outbox entry ${entry.id}`);
-      } catch (err) {
-        await this.outboxStorage.incrementRetry(entry.id, err.message);
-        this.logger.error(`Failed to publish outbox entry ${entry.id}: ${err.message}`);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        await this.outboxStorage.incrementRetry(entry.id, message);
+        this.logger.error(`Failed to publish outbox entry ${entry.id}: ${message}`);
 
         // If too many retries, send to dead-letter queue
         if (entry.retryCount >= 3) {
           this.logger.warn(`Outbox entry ${entry.id} moved to dead-letter queue`);
-          await this.publishToDeadLetter(entry, err.message);
+          await this.publishToDeadLetter(entry, message);
         }
       }
     }
@@ -116,7 +119,7 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
       'dead-letter',
       Buffer.from(
         JSON.stringify({
-          ...entry.payload,
+          ...(entry.payload as Record<string, unknown>),
           _failedAt: new Date().toISOString(),
           _error: errorMessage,
           _outboxId: entry.id,

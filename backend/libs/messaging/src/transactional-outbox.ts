@@ -29,8 +29,9 @@ export class TransactionalOutbox {
     event: Omit<DomainEvent<T>, 'id'> & { id?: string },
     tx?: unknown,
   ): Promise<string> {
+    const data = event.data as Record<string, any> | undefined;
     const entry: Omit<OutboxEntry, 'id' | 'createdAt' | 'updatedAt'> = {
-      aggregateId: (event.data as any)?.aggregateId ?? event.data?.orderId ?? event.data?.userId ?? 'unknown',
+      aggregateId: data?.aggregateId ?? data?.orderId ?? data?.userId ?? 'unknown',
       aggregateType: event.type.split('.')[0],
       eventType: event.type,
       eventVersion: event.version,
