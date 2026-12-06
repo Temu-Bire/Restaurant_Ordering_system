@@ -15,8 +15,8 @@ describe('WorkforceServiceController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(workforceServiceController.getHello()).toBe('Hello World!');
+    it('should return service message', () => {
+      expect(workforceServiceController.getHello()).toBe('Workforce Service is running');
     });
   });
 });
