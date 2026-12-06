@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HOME_BY_ROLE } from "../app/paths";
+import { HOME_BY_ROLE, Role } from "../app/paths";
 import PublicFooter from "../shared/components/layout/PublicFooter";
 import PublicNavbar from "../shared/components/layout/PublicNavbar";
 import { useAuth } from "../features/auth/hooks/useAuth";
@@ -74,7 +74,7 @@ export default function LandingPage() {
     if (!user) {
       navigate("/register", { state: { from: "/customer/menu" } });
     } else {
-      navigate(user.role === "customer" ? "/customer/menu" : HOME_BY_ROLE[user.role]);
+      navigate(user.role === Role.CUSTOMER ? "/customer/menu" : HOME_BY_ROLE[user.role]);
     }
   };
 

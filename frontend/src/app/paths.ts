@@ -1,5 +1,6 @@
 import { generatePath } from "react-router-dom";
 import type { Role, User } from "../shared/types/user";
+import { Role as RoleEnum, hasRole, ROLE_HIERARCHY } from "../shared/types/user";
 
 export const PATHS = {
   home: "/",
@@ -12,53 +13,102 @@ export const PATHS = {
     menu: "/customer/menu",
     cart: "/customer/cart",
     orders: "/customer/orders",
-    track: "/customer/orders/:id/track", // pattern, use trackPath(id) to link
-    receipt: "/customer/orders/:id/receipt", // pattern, use receiptPath(id) to link
+    track: "/customer/orders/:id/track",
+    receipt: "/customer/orders/:id/receipt",
     profile: "/customer/profile",
   },
 
-  staff: {
-    root: "/staff",
-    dashboard: "/staff/dashboard",
-    orders: "/staff/orders",
-    menu: "/staff/menu",
-    tables: "/staff/tables",
-    inventory: "/staff/inventory",
-    payments: "/staff/payments",
-    profile: "/staff/profile",
+  cashier: {
+    root: "/cashier",
+    dashboard: "/cashier/dashboard",
+    orders: "/cashier/orders",
+    menu: "/cashier/menu",
+    tables: "/cashier/tables",
+    payments: "/cashier/payments",
+    profile: "/cashier/profile",
   },
 
-  admin: {
-    root: "/admin",
-    dashboard: "/admin/dashboard",
-    orders: "/admin/orders",
-    menu: "/admin/menu",
-    reviews: "/admin/reviews",
-    tables: "/admin/tables",
-    inventory: "/admin/inventory",
-    payments: "/admin/payments",
-    reports: "/admin/reports",
-    users: "/admin/users",
-    settings: "/admin/settings",
-    profile: "/admin/profile",
+  waiter: {
+    root: "/waiter",
+    dashboard: "/waiter/dashboard",
+    orders: "/waiter/orders",
+    tables: "/waiter/tables",
+    menu: "/waiter/menu",
+    profile: "/waiter/profile",
+  },
+
+  chef: {
+    root: "/chef",
+    dashboard: "/chef/dashboard",
+    tickets: "/chef/tickets",
+    profile: "/chef/profile",
+  },
+
+  inventoryClerk: {
+    root: "/inventory-clerk",
+    dashboard: "/inventory-clerk/dashboard",
+    inventory: "/inventory-clerk/inventory",
+    alerts: "/inventory-clerk/alerts",
+    profile: "/inventory-clerk/profile",
+  },
+
+  branchManager: {
+    root: "/branch-manager",
+    dashboard: "/branch-manager/dashboard",
+    orders: "/branch-manager/orders",
+    menu: "/branch-manager/menu",
+    tables: "/branch-manager/tables",
+    inventory: "/branch-manager/inventory",
+    staff: "/branch-manager/staff",
+    shifts: "/branch-manager/shifts",
+    reports: "/branch-manager/reports",
+    profile: "/branch-manager/profile",
+  },
+
+  hqManager: {
+    root: "/hq-manager",
+    dashboard: "/hq-manager/dashboard",
+    branches: "/hq-manager/branches",
+    menu: "/hq-manager/menu",
+    staff: "/hq-manager/staff",
+    reports: "/hq-manager/reports",
+    profile: "/hq-manager/profile",
+  },
+
+  superAdmin: {
+    root: "/super-admin",
+    dashboard: "/super-admin/dashboard",
+    branches: "/super-admin/branches",
+    users: "/super-admin/users",
+    settings: "/super-admin/settings",
+    reports: "/super-admin/reports",
+    profile: "/super-admin/profile",
   },
 } as const;
 
-// Builders for routes with parameters
 export const trackPath = (id: string) =>
   generatePath(PATHS.customer.track, { id });
 export const receiptPath = (id: string) =>
   generatePath(PATHS.customer.receipt, { id });
 
 export const HOME_BY_ROLE: Record<Role, string> = {
-  customer: PATHS.customer.home,
-  staff: PATHS.staff.dashboard,
-  admin: PATHS.admin.dashboard,
+  [RoleEnum.CUSTOMER]: PATHS.customer.home,
+  [RoleEnum.CASHIER]: PATHS.cashier.dashboard,
+  [RoleEnum.WAITER]: PATHS.waiter.dashboard,
+  [RoleEnum.CHEF]: PATHS.chef.dashboard,
+  [RoleEnum.INVENTORY_CLERK]: PATHS.inventoryClerk.dashboard,
+  [RoleEnum.BRANCH_MANAGER]: PATHS.branchManager.dashboard,
+  [RoleEnum.HQ_MANAGER]: PATHS.hqManager.dashboard,
+  [RoleEnum.SUPER_ADMIN]: PATHS.superAdmin.dashboard,
 };
 
-// After login: go back to the page the user was trying to open,
-// but only if it belongs to their own area. Otherwise go to their home.
 export function landingPath(user: User, from?: string) {
-  if (from && from.startsWith(`/${user.role}`)) return from;
-  return HOME_BY_ROLE[user.role];
+  const rolePath = HOME_BY_ROLE[user.role];
+  if (from) {
+    const rolePrefix = `/${user.role.toLowerCase()}`;
+    if (from.startsWith(rolePrefix)) return from;
+  }
+  return rolePath;
 }
+
+export { RoleEnum as Role, hasRole, ROLE_HIERARCHY };

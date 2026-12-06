@@ -1,6 +1,6 @@
 import { api } from "../../../lib/apiClient";
 import type { Session } from "../../../lib/session";
-import type { Role, User } from "../../../shared/types/user";
+import { Role, type User } from "../../../shared/types/user";
 
 export interface RegisterInput {
   name: string;
@@ -9,7 +9,6 @@ export interface RegisterInput {
   password: string;
 }
 
-/* ---- Shape the NestJS backend returns. Adjust here if yours differs ---- */
 interface ApiUser {
   id: string | number;
   fullName?: string;
@@ -18,6 +17,8 @@ interface ApiUser {
   role: string;
   isActive?: boolean;
   avatarUrl?: string | null;
+  branchId?: string | null;
+  branchMemberships?: Array<{ branchId: string; role: string; isDefault: boolean }>;
 }
 
 interface LoginResponse {
@@ -26,9 +27,9 @@ interface LoginResponse {
 }
 
 export function toUser(u: ApiUser): User {
-  const role = u.role.toLowerCase();
+  const role = u.role.toUpperCase() as Role;
 
-  if (!["customer", "staff", "admin"].includes(role)) {
+  if (!Object.values(Role).includes(role)) {
     throw new Error(`Unknown role from server: ${u.role}`);
   }
 
@@ -36,14 +37,20 @@ export function toUser(u: ApiUser): User {
     id: String(u.id),
     name: u.fullName ?? u.name ?? u.email,
     email: u.email,
-    role: role as Role,
+    role,
     active: u.isActive ?? true,
     avatarUrl: u.avatarUrl ?? null,
+    branchId: u.branchId ?? null,
+    branchMemberships: u.branchMemberships?.map((m) => ({
+      branchId: m.branchId,
+      role: m.role.toUpperCase() as Role,
+      isDefault: m.isDefault,
+    })),
   };
 }
 
 export async function login(email: string, password: string): Promise<Session> {
-  const res = await api.post<LoginResponse>(
+  const res = await api.identity.post<LoginResponse>(
     "/auth/login",
     { email: email.trim(), password },
     { auth: false }
@@ -53,7 +60,7 @@ export async function login(email: string, password: string): Promise<Session> {
 }
 
 export async function register(input: RegisterInput): Promise<void> {
-  await api.post(
+  await api.identity.post(
     "/auth/register",
     {
       fullName: input.name,
@@ -65,10 +72,9 @@ export async function register(input: RegisterInput): Promise<void> {
   );
 }
 
-// Best effort: the user is logged out locally even if this call fails
 export async function logout(): Promise<void> {
   try {
-    await api.post("/auth/logout");
+    await api.identity.post("/auth/logout");
   } catch {
     /* ignore */
   }

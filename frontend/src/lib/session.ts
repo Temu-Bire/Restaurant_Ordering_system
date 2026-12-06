@@ -1,4 +1,5 @@
 import type { User } from "../shared/types/user";
+import { Role } from "../shared/types/user";
 
 export interface Session {
   user: User;
@@ -6,7 +7,6 @@ export interface Session {
 }
 
 const KEY = "restrogo-session";
-const ROLES = ["customer", "staff", "admin"];
 
 export const UNAUTHORIZED_EVENT = "auth:unauthorized";
 
@@ -16,11 +16,11 @@ export function readSession(): Session | null {
     if (!raw) return null;
 
     const session = JSON.parse(raw) as Session;
-    return session?.token && session?.user && ROLES.includes(session.user.role)
+    return session?.token && session?.user && Object.values(Role).includes(session.user.role as Role)
       ? session
       : null;
   } catch {
-    return null; // corrupted or blocked storage: treat as logged out
+    return null;
   }
 }
 
@@ -30,3 +30,15 @@ export const saveSession = (session: Session) =>
 export const clearSession = () => localStorage.removeItem(KEY);
 
 export const getToken = () => readSession()?.token ?? null;
+
+export function getUserRole(): Role | null {
+  return readSession()?.user?.role ?? null;
+}
+
+export function getUserBranchId(): string | null {
+  return readSession()?.user?.branchId ?? null;
+}
+
+export function getUserId(): string | null {
+  return readSession()?.user?.id ?? null;
+}

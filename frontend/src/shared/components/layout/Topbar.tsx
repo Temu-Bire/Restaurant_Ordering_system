@@ -1,6 +1,7 @@
 import { useAuth } from "../../../features/auth/hooks/useAuth";
 import ThemeSwitcher from "../ui/ThemeSwitcher";
 import LanguageSwitcher from "../ui/LanguageSwitcher";
+import NotificationCenter from "../../../features/notifications/components/NotificationCenter";
 import { useTranslation } from "../../hooks/useTranslation";
 import { resolveAvatarUrl } from "../../utils/resolveAvatarUrl";
 
@@ -28,6 +29,7 @@ export default function Topbar({ search }: { search?: SearchProps }) {
       )}
       <LanguageSwitcher />
       <ThemeSwitcher />
+      {user && <NotificationCenter />}
       <div
         title={user?.name ?? "User"}
         className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-xs font-bold text-primary overflow-hidden border border-border/50"

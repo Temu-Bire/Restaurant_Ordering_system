@@ -7,9 +7,10 @@ import {
   UNAUTHORIZED_EVENT,
   type Session,
 } from "../../../lib/session";
-import type { User } from "../../../shared/types/user";
+import type { User, Role } from "../../../shared/types/user";
 import * as authApi from "../api/authApi";
 import type { RegisterInput } from "../api/authApi";
+import { hasRole, isStaffRole, isAdminRole, isBranchManagerOrAbove } from "../../../shared/types/user";
 
 interface AuthContextType {
   user: User | null;
@@ -17,6 +18,10 @@ interface AuthContextType {
   register: (input: RegisterInput) => Promise<void>;
   logout: () => void;
   replaceUser: (user: User) => void;
+  hasRole: (role: Role) => boolean;
+  isStaff: () => boolean;
+  isAdmin: () => boolean;
+  isBranchManagerOrAbove: () => boolean;
 }
 
 export const AuthContext = createContext<AuthContextType | null>(null);
@@ -24,7 +29,6 @@ export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(readSession);
 
-  // apiClient fires this when the server rejects our token
   useEffect(() => {
     const onUnauthorized = () => setSession(null);
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -39,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
-    void authApi.logout(); // sends the token before we clear it on the next line
+    void authApi.logout();
     clearSession();
     setSession(null);
   }
@@ -53,6 +57,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const hasRoleFn = useCallback((requiredRole: Role) => {
+    if (!session?.user) return false;
+    return hasRole(session.user.role, requiredRole);
+  }, [session]);
+
+  const isStaffFn = useCallback(() => {
+    if (!session?.user) return false;
+    return isStaffRole(session.user.role);
+  }, [session]);
+
+  const isAdminFn = useCallback(() => {
+    if (!session?.user) return false;
+    return isAdminRole(session.user.role);
+  }, [session]);
+
+  const isBranchManagerOrAboveFn = useCallback(() => {
+    if (!session?.user) return false;
+    return isBranchManagerOrAbove(session.user.role);
+  }, [session]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -61,6 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register: authApi.register,
         logout,
         replaceUser,
+        hasRole: hasRoleFn,
+        isStaff: isStaffFn,
+        isAdmin: isAdminFn,
+        isBranchManagerOrAbove: isBranchManagerOrAboveFn,
       }}
     >
       {children}

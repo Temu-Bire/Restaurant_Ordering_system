@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, X, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { HOME_BY_ROLE } from "../../../app/paths";
+import { HOME_BY_ROLE, Role } from "../../../app/paths";
 import ArifLogo from "../../../shared/components/ui/ArifLogo";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/ui/Input";
@@ -118,7 +118,7 @@ export default function AuthModal({
       } else {
         if (redirectTo) {
           navigate(redirectTo);
-        } else if (loggedUser.role === "admin" || loggedUser.role === "staff") {
+        } else if (loggedUser.role === Role.SUPER_ADMIN || loggedUser.role === Role.HQ_MANAGER || loggedUser.role === Role.BRANCH_MANAGER || loggedUser.role === Role.CASHIER || loggedUser.role === Role.WAITER || loggedUser.role === Role.CHEF || loggedUser.role === Role.INVENTORY_CLERK) {
           navigate(HOME_BY_ROLE[loggedUser.role]);
         } else {
           // Customer default destination when logging in
@@ -166,7 +166,7 @@ export default function AuthModal({
           onSuccess();
         } else if (redirectTo) {
           navigate(redirectTo);
-        } else if (loggedUser.role === "admin" || loggedUser.role === "staff") {
+        } else if (loggedUser.role === Role.SUPER_ADMIN || loggedUser.role === Role.HQ_MANAGER || loggedUser.role === Role.BRANCH_MANAGER || loggedUser.role === Role.CASHIER || loggedUser.role === Role.WAITER || loggedUser.role === Role.CHEF || loggedUser.role === Role.INVENTORY_CLERK) {
           navigate(HOME_BY_ROLE[loggedUser.role]);
         } else {
           navigate("/customer/menu");

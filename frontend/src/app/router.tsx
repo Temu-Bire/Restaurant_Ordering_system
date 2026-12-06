@@ -22,14 +22,11 @@ const OrderTrackingPage = lazy(() => import("../features/orders/pages/OrderTrack
 const ReceiptPage = lazy(() => import("../features/payments/pages/ReceiptPage"));
 const ChapaCheckoutPage = lazy(() => import("../features/payments/pages/ChapaCheckoutPage"));
 
-// Lazy-loaded staff pages
+// Lazy-loaded existing staff/admin pages (reused for multiple roles)
 const StaffDashboardPage = lazy(() => import("../features/reports/pages/StaffDashboardPage"));
 const StaffMenuPage = lazy(() => import("../features/menu/pages/StaffMenuPage"));
-
-// Lazy-loaded admin pages
 const AdminDashboardPage = lazy(() => import("../features/reports/pages/AdminDashboardPage"));
 const MenuManagementPage = lazy(() => import("../features/menu/pages/MenuManagementPage"));
-const AdminReviewsPage = lazy(() => import("../features/reviews/pages/AdminReviewsPage"));
 const ReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
 const UsersPage = lazy(() => import("../features/users/pages/UsersPage"));
 const SettingsPage = lazy(() => import("../features/settings/pages/SettingsPage"));
@@ -43,7 +40,7 @@ const PaymentsPage = lazy(() => import("../features/payments/pages/PaymentsPage"
 import GuestRoute from "./guards/GuestRoute";
 import ProtectedRoute from "./guards/ProtectedRoute";
 import RoleRoute from "./guards/RoleRoute";
-import { PATHS } from "./paths";
+import { PATHS, Role } from "./paths";
 
 function LazyRoute({ children }: { children: React.ReactNode }) {
   return (
@@ -59,7 +56,7 @@ function LazyRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* ---------- Sidebar menus (the customer menu lives in CustomerLayout) ---------- */
+/* ---------- Sidebar menus ---------- */
 
 const customerNav: NavItem[] = [
   { label: "Home", to: PATHS.customer.home },
@@ -69,28 +66,64 @@ const customerNav: NavItem[] = [
   { label: "Cart", to: PATHS.customer.cart },
 ];
 
-const staffNav: NavItem[] = [
-  { label: "Dashboard", to: PATHS.staff.dashboard },
-  { label: "Orders", to: PATHS.staff.orders },
-  { label: "Menu & Availability", to: PATHS.staff.menu },
-  { label: "Tables", to: PATHS.staff.tables },
-  { label: "Inventory", to: PATHS.staff.inventory },
-  { label: "Payments", to: PATHS.staff.payments },
-  { label: "Profile", to: PATHS.staff.profile },
+const cashierNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.cashier.dashboard },
+  { label: "Orders", to: PATHS.cashier.orders },
+  { label: "Menu", to: PATHS.cashier.menu },
+  { label: "Tables", to: PATHS.cashier.tables },
+  { label: "Payments", to: PATHS.cashier.payments },
+  { label: "Profile", to: PATHS.cashier.profile },
 ];
 
-const adminNav: NavItem[] = [
-  { label: "Dashboard", to: PATHS.admin.dashboard },
-  { label: "Orders", to: PATHS.admin.orders },
-  { label: "Menu", to: PATHS.admin.menu },
-  { label: "Reviews", to: PATHS.admin.reviews },
-  { label: "Tables", to: PATHS.admin.tables },
-  { label: "Inventory", to: PATHS.admin.inventory },
-  { label: "Payments", to: PATHS.admin.payments },
-  { label: "Reports", to: PATHS.admin.reports },
-  { label: "Users", to: PATHS.admin.users },
-  { label: "Settings", to: PATHS.admin.settings },
-  { label: "Profile", to: PATHS.admin.profile },
+const waiterNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.waiter.dashboard },
+  { label: "Orders", to: PATHS.waiter.orders },
+  { label: "Tables", to: PATHS.waiter.tables },
+  { label: "Menu", to: PATHS.waiter.menu },
+  { label: "Profile", to: PATHS.waiter.profile },
+];
+
+const chefNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.chef.dashboard },
+  { label: "Kitchen Tickets", to: PATHS.chef.tickets },
+  { label: "Profile", to: PATHS.chef.profile },
+];
+
+const inventoryClerkNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.inventoryClerk.dashboard },
+  { label: "Inventory", to: PATHS.inventoryClerk.inventory },
+  { label: "Alerts", to: PATHS.inventoryClerk.alerts },
+  { label: "Profile", to: PATHS.inventoryClerk.profile },
+];
+
+const branchManagerNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.branchManager.dashboard },
+  { label: "Orders", to: PATHS.branchManager.orders },
+  { label: "Menu", to: PATHS.branchManager.menu },
+  { label: "Tables", to: PATHS.branchManager.tables },
+  { label: "Inventory", to: PATHS.branchManager.inventory },
+  { label: "Staff", to: PATHS.branchManager.staff },
+  { label: "Shifts", to: PATHS.branchManager.shifts },
+  { label: "Reports", to: PATHS.branchManager.reports },
+  { label: "Profile", to: PATHS.branchManager.profile },
+];
+
+const hqManagerNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.hqManager.dashboard },
+  { label: "Branches", to: PATHS.hqManager.branches },
+  { label: "Menu", to: PATHS.hqManager.menu },
+  { label: "Staff", to: PATHS.hqManager.staff },
+  { label: "Reports", to: PATHS.hqManager.reports },
+  { label: "Profile", to: PATHS.hqManager.profile },
+];
+
+const superAdminNav: NavItem[] = [
+  { label: "Dashboard", to: PATHS.superAdmin.dashboard },
+  { label: "Branches", to: PATHS.superAdmin.branches },
+  { label: "Users", to: PATHS.superAdmin.users },
+  { label: "Settings", to: PATHS.superAdmin.settings },
+  { label: "Reports", to: PATHS.superAdmin.reports },
+  { label: "Profile", to: PATHS.superAdmin.profile },
 ];
 
 /* ---------- Route table ---------- */
@@ -117,8 +150,10 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       { path: "/chapa-checkout/:txRef", element: <LazyRoute><ChapaCheckoutPage /></LazyRoute> },
+
+      // Customer
       {
-        element: <RoleRoute role="customer" />,
+        element: <RoleRoute role={Role.CUSTOMER} />,
         children: [
           {
             path: PATHS.customer.root,
@@ -137,45 +172,138 @@ export const router = createBrowserRouter([
         ],
       },
 
+      // Cashier - uses shared pages
       {
-        element: <RoleRoute role="staff" />,
+        element: <RoleRoute role={Role.CASHIER} />,
         children: [
           {
-            path: PATHS.staff.root,
-            element: <DashboardLayout navItems={staffNav} />,
+            path: PATHS.cashier.root,
+            element: <DashboardLayout navItems={cashierNav} />,
             children: [
-              { index: true, element: <Navigate to={PATHS.staff.dashboard} replace /> },
-              { path: PATHS.staff.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
-              { path: PATHS.staff.orders, element: <LazyRoute><OrdersPage role="staff" /></LazyRoute> },
-              { path: PATHS.staff.menu, element: <LazyRoute><StaffMenuPage /></LazyRoute> },
-              { path: PATHS.staff.tables, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
-              { path: PATHS.staff.inventory, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
-              { path: PATHS.staff.payments, element: <LazyRoute><PaymentsPage role="staff" /></LazyRoute> },
-              { path: PATHS.staff.profile, element: <ProfilePage /> },
+              { index: true, element: <Navigate to={PATHS.cashier.dashboard} replace /> },
+              { path: PATHS.cashier.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
+              { path: PATHS.cashier.orders, element: <LazyRoute><OrdersPage role="staff" /></LazyRoute> },
+              { path: PATHS.cashier.menu, element: <LazyRoute><StaffMenuPage /></LazyRoute> },
+              { path: PATHS.cashier.tables, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
+              { path: PATHS.cashier.payments, element: <LazyRoute><PaymentsPage role="staff" /></LazyRoute> },
+              { path: PATHS.cashier.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
+      // Waiter - uses shared pages
       {
-        element: <RoleRoute role="admin" />,
+        element: <RoleRoute role={Role.WAITER} />,
         children: [
           {
-            path: PATHS.admin.root,
-            element: <DashboardLayout navItems={adminNav} />,
+            path: PATHS.waiter.root,
+            element: <DashboardLayout navItems={waiterNav} />,
             children: [
-              { index: true, element: <Navigate to={PATHS.admin.dashboard} replace /> },
-              { path: PATHS.admin.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
-              { path: PATHS.admin.orders, element: <LazyRoute><OrdersPage role="admin" /></LazyRoute> },
-              { path: PATHS.admin.menu, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
-              { path: PATHS.admin.reviews, element: <LazyRoute><AdminReviewsPage /></LazyRoute> },
-              { path: PATHS.admin.tables, element: <LazyRoute><TablesPage role="admin" /></LazyRoute> },
-              { path: PATHS.admin.inventory, element: <LazyRoute><InventoryPage role="admin" /></LazyRoute> },
-              { path: PATHS.admin.payments, element: <LazyRoute><PaymentsPage role="admin" /></LazyRoute> },
-              { path: PATHS.admin.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
-              { path: PATHS.admin.users, element: <LazyRoute><UsersPage /></LazyRoute> },
-              { path: PATHS.admin.settings, element: <LazyRoute><SettingsPage /></LazyRoute> },
-              { path: PATHS.admin.profile, element: <ProfilePage /> },
+              { index: true, element: <Navigate to={PATHS.waiter.dashboard} replace /> },
+              { path: PATHS.waiter.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
+              { path: PATHS.waiter.orders, element: <LazyRoute><OrdersPage role="staff" /></LazyRoute> },
+              { path: PATHS.waiter.tables, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
+              { path: PATHS.waiter.menu, element: <LazyRoute><StaffMenuPage /></LazyRoute> },
+              { path: PATHS.waiter.profile, element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
+
+      // Chef - uses shared pages
+      {
+        element: <RoleRoute role={Role.CHEF} />,
+        children: [
+          {
+            path: PATHS.chef.root,
+            element: <DashboardLayout navItems={chefNav} />,
+            children: [
+              { index: true, element: <Navigate to={PATHS.chef.dashboard} replace /> },
+              { path: PATHS.chef.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
+              { path: PATHS.chef.tickets, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
+              { path: PATHS.chef.profile, element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
+
+      // Inventory Clerk - uses shared pages
+      {
+        element: <RoleRoute role={Role.INVENTORY_CLERK} />,
+        children: [
+          {
+            path: PATHS.inventoryClerk.root,
+            element: <DashboardLayout navItems={inventoryClerkNav} />,
+            children: [
+              { index: true, element: <Navigate to={PATHS.inventoryClerk.dashboard} replace /> },
+              { path: PATHS.inventoryClerk.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
+              { path: PATHS.inventoryClerk.inventory, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
+              { path: PATHS.inventoryClerk.alerts, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
+              { path: PATHS.inventoryClerk.profile, element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
+
+      // Branch Manager - uses shared pages
+      {
+        element: <RoleRoute role={Role.BRANCH_MANAGER} />,
+        children: [
+          {
+            path: PATHS.branchManager.root,
+            element: <DashboardLayout navItems={branchManagerNav} />,
+            children: [
+              { index: true, element: <Navigate to={PATHS.branchManager.dashboard} replace /> },
+              { path: PATHS.branchManager.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
+              { path: PATHS.branchManager.orders, element: <LazyRoute><OrdersPage role="admin" /></LazyRoute> },
+              { path: PATHS.branchManager.menu, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
+              { path: PATHS.branchManager.tables, element: <LazyRoute><TablesPage role="admin" /></LazyRoute> },
+              { path: PATHS.branchManager.inventory, element: <LazyRoute><InventoryPage role="admin" /></LazyRoute> },
+              { path: PATHS.branchManager.staff, element: <LazyRoute><UsersPage /></LazyRoute> },
+              { path: PATHS.branchManager.shifts, element: <LazyRoute><TablesPage role="admin" /></LazyRoute> },
+              { path: PATHS.branchManager.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
+              { path: PATHS.branchManager.profile, element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
+
+      // HQ Manager - uses shared pages
+      {
+        element: <RoleRoute role={Role.HQ_MANAGER} />,
+        children: [
+          {
+            path: PATHS.hqManager.root,
+            element: <DashboardLayout navItems={hqManagerNav} />,
+            children: [
+              { index: true, element: <Navigate to={PATHS.hqManager.dashboard} replace /> },
+              { path: PATHS.hqManager.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
+              { path: PATHS.hqManager.branches, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
+              { path: PATHS.hqManager.menu, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
+              { path: PATHS.hqManager.staff, element: <LazyRoute><UsersPage /></LazyRoute> },
+              { path: PATHS.hqManager.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
+              { path: PATHS.hqManager.profile, element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
+
+      // Super Admin - uses shared pages
+      {
+        element: <RoleRoute role={Role.SUPER_ADMIN} />,
+        children: [
+          {
+            path: PATHS.superAdmin.root,
+            element: <DashboardLayout navItems={superAdminNav} />,
+            children: [
+              { index: true, element: <Navigate to={PATHS.superAdmin.dashboard} replace /> },
+              { path: PATHS.superAdmin.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
+              { path: PATHS.superAdmin.branches, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
+              { path: PATHS.superAdmin.users, element: <LazyRoute><UsersPage /></LazyRoute> },
+              { path: PATHS.superAdmin.settings, element: <LazyRoute><SettingsPage /></LazyRoute> },
+              { path: PATHS.superAdmin.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
+              { path: PATHS.superAdmin.profile, element: <ProfilePage /> },
             ],
           },
         ],
