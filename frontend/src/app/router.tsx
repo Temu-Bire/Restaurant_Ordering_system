@@ -31,11 +31,44 @@ const ReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
 const UsersPage = lazy(() => import("../features/users/pages/UsersPage"));
 const SettingsPage = lazy(() => import("../features/settings/pages/SettingsPage"));
 
+// Lazy-loaded role-specific dashboard pages
+const CashierDashboardPage = lazy(() => import("../features/reports/pages/CashierDashboardPage"));
+const WaiterDashboardPage = lazy(() => import("../features/reports/pages/WaiterDashboardPage"));
+const ChefDashboardPage = lazy(() => import("../features/reports/pages/ChefDashboardPage"));
+const ChefTicketsPage = lazy(() => import("../features/reports/pages/ChefTicketsPage"));
+const InventoryClerkDashboardPage = lazy(() => import("../features/reports/pages/InventoryClerkDashboardPage"));
+const InventoryClerkAlertsPage = lazy(() => import("../features/reports/pages/InventoryClerkAlertsPage"));
+const BranchManagerDashboardPage = lazy(() => import("../features/reports/pages/BranchManagerDashboardPage"));
+const BranchManagerStaffPage = lazy(() => import("../features/reports/pages/BranchManagerStaffPage"));
+const BranchManagerShiftsPage = lazy(() => import("../features/reports/pages/BranchManagerShiftsPage"));
+const BranchManagerReportsPage = lazy(() => import("../features/reports/pages/BranchManagerReportsPage"));
+const HQManagerDashboardPage = lazy(() => import("../features/reports/pages/HQManagerDashboardPage"));
+const HQManagerStaffPage = lazy(() => import("../features/reports/pages/HQManagerStaffPage"));
+const HQManagerReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
+const SuperAdminDashboardPage = lazy(() => import("../features/reports/pages/SuperAdminDashboardPage"));
+const SuperAdminReportsPage = lazy(() => import("../features/reports/pages/SuperAdminReportsPage"));
+const SuperAdminSettingsPage = lazy(() => import("../features/reports/pages/SuperAdminSettingsPage"));
+
 // Lazy-loaded shared operational pages
 const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const TablesPage = lazy(() => import("../features/tables/pages/TablesPage"));
 const InventoryPage = lazy(() => import("../features/inventory/pages/InventoryPage"));
 const PaymentsPage = lazy(() => import("../features/payments/pages/PaymentsPage"));
+
+// Lazy-loaded role-specific operational pages
+const CashierOrdersPage = lazy(() => import("../features/orders/pages/CashierOrdersPage"));
+const WaiterOrdersPage = lazy(() => import("../features/orders/pages/WaiterOrdersPage"));
+const BranchManagerOrdersPage = lazy(() => import("../features/orders/pages/BranchManagerOrdersPage"));
+const CashierTablesPage = lazy(() => import("../features/tables/pages/CashierTablesPage"));
+const WaiterTablesPage = lazy(() => import("../features/tables/pages/WaiterTablesPage"));
+const BranchManagerTablesPage = lazy(() => import("../features/tables/pages/BranchManagerTablesPage"));
+const InventoryClerkInventoryPage = lazy(() => import("../features/inventory/pages/InventoryClerkInventoryPage"));
+const BranchManagerInventoryPage = lazy(() => import("../features/inventory/pages/BranchManagerInventoryPage"));
+const CashierPaymentsPage = lazy(() => import("../features/payments/pages/CashierPaymentsPage"));
+const CashierMenuPage = lazy(() => import("../features/menu/pages/CashierMenuPage"));
+const WaiterMenuPage = lazy(() => import("../features/menu/pages/WaiterMenuPage"));
+const BranchManagerMenuPage = lazy(() => import("../features/menu/pages/BranchManagerMenuPage"));
+const HQManagerMenuPage = lazy(() => import("../features/menu/pages/HQManagerMenuPage"));
 
 import GuestRoute from "./guards/GuestRoute";
 import ProtectedRoute from "./guards/ProtectedRoute";
@@ -172,7 +205,7 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Cashier - uses shared pages
+      // Cashier - uses role-specific pages
       {
         element: <RoleRoute role={Role.CASHIER} />,
         children: [
@@ -181,18 +214,18 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={cashierNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.cashier.dashboard} replace /> },
-              { path: PATHS.cashier.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
-              { path: PATHS.cashier.orders, element: <LazyRoute><OrdersPage role="staff" /></LazyRoute> },
-              { path: PATHS.cashier.menu, element: <LazyRoute><StaffMenuPage /></LazyRoute> },
-              { path: PATHS.cashier.tables, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
-              { path: PATHS.cashier.payments, element: <LazyRoute><PaymentsPage role="staff" /></LazyRoute> },
+              { path: PATHS.cashier.dashboard, element: <LazyRoute><CashierDashboardPage /></LazyRoute> },
+              { path: PATHS.cashier.orders, element: <LazyRoute><CashierOrdersPage /></LazyRoute> },
+              { path: PATHS.cashier.menu, element: <LazyRoute><CashierMenuPage /></LazyRoute> },
+              { path: PATHS.cashier.tables, element: <LazyRoute><CashierTablesPage /></LazyRoute> },
+              { path: PATHS.cashier.payments, element: <LazyRoute><CashierPaymentsPage /></LazyRoute> },
               { path: PATHS.cashier.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
-      // Waiter - uses shared pages
+      // Waiter - uses role-specific pages
       {
         element: <RoleRoute role={Role.WAITER} />,
         children: [
@@ -201,17 +234,17 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={waiterNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.waiter.dashboard} replace /> },
-              { path: PATHS.waiter.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
-              { path: PATHS.waiter.orders, element: <LazyRoute><OrdersPage role="staff" /></LazyRoute> },
-              { path: PATHS.waiter.tables, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
-              { path: PATHS.waiter.menu, element: <LazyRoute><StaffMenuPage /></LazyRoute> },
+              { path: PATHS.waiter.dashboard, element: <LazyRoute><WaiterDashboardPage /></LazyRoute> },
+              { path: PATHS.waiter.orders, element: <LazyRoute><WaiterOrdersPage /></LazyRoute> },
+              { path: PATHS.waiter.tables, element: <LazyRoute><WaiterTablesPage /></LazyRoute> },
+              { path: PATHS.waiter.menu, element: <LazyRoute><WaiterMenuPage /></LazyRoute> },
               { path: PATHS.waiter.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
-      // Chef - uses shared pages
+      // Chef - uses role-specific pages
       {
         element: <RoleRoute role={Role.CHEF} />,
         children: [
@@ -220,15 +253,15 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={chefNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.chef.dashboard} replace /> },
-              { path: PATHS.chef.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
-              { path: PATHS.chef.tickets, element: <LazyRoute><TablesPage role="staff" /></LazyRoute> },
+              { path: PATHS.chef.dashboard, element: <LazyRoute><ChefDashboardPage /></LazyRoute> },
+              { path: PATHS.chef.tickets, element: <LazyRoute><ChefTicketsPage /></LazyRoute> },
               { path: PATHS.chef.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
-      // Inventory Clerk - uses shared pages
+      // Inventory Clerk - uses role-specific pages
       {
         element: <RoleRoute role={Role.INVENTORY_CLERK} />,
         children: [
@@ -237,16 +270,16 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={inventoryClerkNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.inventoryClerk.dashboard} replace /> },
-              { path: PATHS.inventoryClerk.dashboard, element: <LazyRoute><StaffDashboardPage /></LazyRoute> },
-              { path: PATHS.inventoryClerk.inventory, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
-              { path: PATHS.inventoryClerk.alerts, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
+              { path: PATHS.inventoryClerk.dashboard, element: <LazyRoute><InventoryClerkDashboardPage /></LazyRoute> },
+              { path: PATHS.inventoryClerk.inventory, element: <LazyRoute><InventoryClerkInventoryPage /></LazyRoute> },
+              { path: PATHS.inventoryClerk.alerts, element: <LazyRoute><InventoryClerkAlertsPage /></LazyRoute> },
               { path: PATHS.inventoryClerk.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
-      // Branch Manager - uses shared pages
+      // Branch Manager - uses role-specific pages
       {
         element: <RoleRoute role={Role.BRANCH_MANAGER} />,
         children: [
@@ -255,21 +288,21 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={branchManagerNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.branchManager.dashboard} replace /> },
-              { path: PATHS.branchManager.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
-              { path: PATHS.branchManager.orders, element: <LazyRoute><OrdersPage role="admin" /></LazyRoute> },
-              { path: PATHS.branchManager.menu, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
-              { path: PATHS.branchManager.tables, element: <LazyRoute><TablesPage role="admin" /></LazyRoute> },
-              { path: PATHS.branchManager.inventory, element: <LazyRoute><InventoryPage role="admin" /></LazyRoute> },
-              { path: PATHS.branchManager.staff, element: <LazyRoute><UsersPage /></LazyRoute> },
-              { path: PATHS.branchManager.shifts, element: <LazyRoute><TablesPage role="admin" /></LazyRoute> },
-              { path: PATHS.branchManager.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
+              { path: PATHS.branchManager.dashboard, element: <LazyRoute><BranchManagerDashboardPage /></LazyRoute> },
+              { path: PATHS.branchManager.orders, element: <LazyRoute><BranchManagerOrdersPage /></LazyRoute> },
+              { path: PATHS.branchManager.menu, element: <LazyRoute><BranchManagerMenuPage /></LazyRoute> },
+              { path: PATHS.branchManager.tables, element: <LazyRoute><BranchManagerTablesPage /></LazyRoute> },
+              { path: PATHS.branchManager.inventory, element: <LazyRoute><BranchManagerInventoryPage /></LazyRoute> },
+              { path: PATHS.branchManager.staff, element: <LazyRoute><BranchManagerStaffPage /></LazyRoute> },
+              { path: PATHS.branchManager.shifts, element: <LazyRoute><BranchManagerShiftsPage /></LazyRoute> },
+              { path: PATHS.branchManager.reports, element: <LazyRoute><BranchManagerReportsPage /></LazyRoute> },
               { path: PATHS.branchManager.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
-      // HQ Manager - uses shared pages
+      // HQ Manager - uses role-specific pages
       {
         element: <RoleRoute role={Role.HQ_MANAGER} />,
         children: [
@@ -278,18 +311,18 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={hqManagerNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.hqManager.dashboard} replace /> },
-              { path: PATHS.hqManager.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
-              { path: PATHS.hqManager.branches, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
-              { path: PATHS.hqManager.menu, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
-              { path: PATHS.hqManager.staff, element: <LazyRoute><UsersPage /></LazyRoute> },
-              { path: PATHS.hqManager.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
+              { path: PATHS.hqManager.dashboard, element: <LazyRoute><HQManagerDashboardPage /></LazyRoute> },
+              { path: PATHS.hqManager.branches, element: <LazyRoute><HQManagerMenuPage /></LazyRoute> },
+              { path: PATHS.hqManager.menu, element: <LazyRoute><HQManagerMenuPage /></LazyRoute> },
+              { path: PATHS.hqManager.staff, element: <LazyRoute><HQManagerStaffPage /></LazyRoute> },
+              { path: PATHS.hqManager.reports, element: <LazyRoute><HQManagerReportsPage /></LazyRoute> },
               { path: PATHS.hqManager.profile, element: <ProfilePage /> },
             ],
           },
         ],
       },
 
-      // Super Admin - uses shared pages
+      // Super Admin - uses role-specific pages
       {
         element: <RoleRoute role={Role.SUPER_ADMIN} />,
         children: [
@@ -298,11 +331,11 @@ export const router = createBrowserRouter([
             element: <DashboardLayout navItems={superAdminNav} />,
             children: [
               { index: true, element: <Navigate to={PATHS.superAdmin.dashboard} replace /> },
-              { path: PATHS.superAdmin.dashboard, element: <LazyRoute><AdminDashboardPage /></LazyRoute> },
-              { path: PATHS.superAdmin.branches, element: <LazyRoute><MenuManagementPage /></LazyRoute> },
+              { path: PATHS.superAdmin.dashboard, element: <LazyRoute><SuperAdminDashboardPage /></LazyRoute> },
+              { path: PATHS.superAdmin.branches, element: <LazyRoute><HQManagerMenuPage /></LazyRoute> },
               { path: PATHS.superAdmin.users, element: <LazyRoute><UsersPage /></LazyRoute> },
-              { path: PATHS.superAdmin.settings, element: <LazyRoute><SettingsPage /></LazyRoute> },
-              { path: PATHS.superAdmin.reports, element: <LazyRoute><ReportsPage /></LazyRoute> },
+              { path: PATHS.superAdmin.settings, element: <LazyRoute><SuperAdminSettingsPage /></LazyRoute> },
+              { path: PATHS.superAdmin.reports, element: <LazyRoute><SuperAdminReportsPage /></LazyRoute> },
               { path: PATHS.superAdmin.profile, element: <ProfilePage /> },
             ],
           },
