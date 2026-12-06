@@ -15,13 +15,13 @@ export class HealthController {
         timestamp: new Date().toISOString(),
         database: 'connected',
       };
-    } catch (err) {
+    } catch (err: unknown) {
       return {
         status: 'error',
         service: 'identity-service',
         timestamp: new Date().toISOString(),
         database: 'disconnected',
-        error: err.message,
+        error: err instanceof Error ? err.message : 'Unknown error',
       };
     }
   }

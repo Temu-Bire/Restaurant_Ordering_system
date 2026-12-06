@@ -14,6 +14,7 @@ import { Role, type JwtPayload } from '@app/contracts/roles.js';
 import {
   EVENT_NAMES,
   DomainEvent,
+  UserDisabledPayload,
 } from '@app/contracts/events.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -312,17 +313,17 @@ export class AuthService {
         data: { isActive: false },
       });
 
-      const event: DomainEvent = {
+      const event: DomainEvent<UserDisabledPayload> = {
         id: crypto.randomUUID(),
-        type: EVENT_NAMES.USER_UPDATED,
+        type: EVENT_NAMES.USER_DISABLED,
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: crypto.randomUUID(),
         branchId: null,
         data: {
           userId,
-          disabled: true,
           disabledBy: actorId,
+          disabledAt: new Date().toISOString(),
         },
       };
 

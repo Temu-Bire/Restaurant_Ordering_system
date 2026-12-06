@@ -11,6 +11,7 @@ import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import {
   EVENT_NAMES,
   DomainEvent,
+  UserDisabledPayload,
 } from '@app/contracts/events.js';
 import { Role } from '@app/contracts/roles.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -39,7 +40,7 @@ export class UsersService {
 
     if (
       dto.globalRole &&
-      !this.canAssignRole(actor.globalRole, dto.globalRole)
+      !this.canAssignRole(actor.globalRole as Role, dto.globalRole)
     ) {
       throw new ForbiddenException(
         `Cannot assign role ${dto.globalRole} - insufficient authority`,
@@ -184,7 +185,7 @@ export class UsersService {
 
     if (
       dto.globalRole &&
-      !this.canAssignRole(actor.globalRole, dto.globalRole)
+      !this.canAssignRole(actor.globalRole as Role, dto.globalRole)
     ) {
       throw new ForbiddenException(
         `Cannot assign role ${dto.globalRole} - insufficient authority`,
@@ -259,17 +260,17 @@ export class UsersService {
         data: { isActive: false },
       });
 
-      const event: DomainEvent = {
+      const event: DomainEvent<UserDisabledPayload> = {
         id: crypto.randomUUID(),
-        type: EVENT_NAMES.USER_UPDATED,
+        type: EVENT_NAMES.USER_DISABLED,
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: crypto.randomUUID(),
         branchId: null,
         data: {
           userId: id,
-          disabled: true,
           disabledBy: actorId,
+          disabledAt: new Date().toISOString(),
         },
       };
 
@@ -327,7 +328,7 @@ export class UsersService {
     }
 
     const role = dto.role as Role;
-    if (!this.canAssignRole(actor.globalRole, role)) {
+    if (!this.canAssignRole(actor.globalRole as Role, role)) {
       throw new ForbiddenException(
         `Cannot assign role ${dto.role} - insufficient authority`,
       );

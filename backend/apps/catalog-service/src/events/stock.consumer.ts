@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { MessagingService } from '../messaging/messaging.module.js';
+import { MessagingService } from '@app/messaging/messaging.service.js';
 import { MenuService } from '../menu/menu.service.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 

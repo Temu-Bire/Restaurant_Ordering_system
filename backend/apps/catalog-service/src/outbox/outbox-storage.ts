@@ -82,9 +82,9 @@ export class CatalogOutboxStorage implements OutboxStorage {
       correlationId: e.correlationId,
       branchId: e.branchId,
       processed: e.processed,
-      processedAt: e.processedAt,
+      processedAt: e.processedAt ?? undefined,
       retryCount: e.retryCount,
-      errorMessage: e.errorMessage,
+      errorMessage: e.errorMessage ?? undefined,
       createdAt: e.createdAt,
       updatedAt: e.updatedAt,
     }));

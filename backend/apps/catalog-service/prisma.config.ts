@@ -26,9 +26,9 @@ function migrateUrl(): string {
 }
 
 export default defineConfig({
-  schema: 'apps/catalog-service/prisma/schema.prisma',
+  schema: 'prisma/schema.prisma',
   migrations: {
-    path: 'apps/catalog-service/prisma/migrations',
+    path: 'prisma/migrations',
   },
   datasource: {
     url: migrateUrl(),

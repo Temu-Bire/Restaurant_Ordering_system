@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiBody, ApiTags } from '@nestjs/swagger';
 import type { Role, JwtPayload } from '@app/contracts/roles.js';
 import { Role as RoleEnum } from '@app/contracts/roles.js';
+import 'multer';
 import { Public } from '@app/common/auth/public.decorator.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
 import { BranchRole } from '@app/common/auth/roles.decorator.js';

@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
 import { HealthController } from './health/health.controller.js';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
   imports: [
@@ -18,6 +19,10 @@ import { HealthController } from './health/health.controller.js';
     AuthModule,
     UsersModule,
     AddressesModule,
+    ThrottlerModule.forRoot([{
+      ttl: Number(process.env.THROTTLE_TTL) ?? 60000,
+      limit: Number(process.env.THROTTLE_LIMIT) ?? 100,
+    }]),
   ],
   controllers: [IdentityServiceController, HealthController],
   providers: [IdentityServiceService],

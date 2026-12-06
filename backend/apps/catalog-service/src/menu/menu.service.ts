@@ -75,7 +75,7 @@ export class MenuService {
       const override = branchId ? food.overrides?.[0] : null;
       return toMenuItemResponse(food, this.appUrl, override
         ? {
-            price: override.price?.toNumber?.() ?? null,
+            price: override.price?.toNumber?.() ?? undefined,
             isManuallyAvailable: override.isManuallyAvailable,
             isStockOut: override.isStockOut,
           }
@@ -106,7 +106,7 @@ export class MenuService {
     const override = branchId ? food.overrides?.[0] : null;
     return toMenuItemResponse(food, this.appUrl, override
       ? {
-          price: override.price?.toNumber?.() ?? null,
+          price: override.price?.toNumber?.() ?? undefined,
           isManuallyAvailable: override.isManuallyAvailable,
           isStockOut: override.isStockOut,
         }
@@ -269,7 +269,7 @@ export class MenuService {
     dto: UpdateManualAvailabilityDto,
     actorId: string,
   ) {
-    const existing = await this.prisma.food.findUnique({ where: { id } });
+    let existing = await this.prisma.food.findUnique({ where: { id }, include: { category: true } });
     if (!existing) throw new NotFoundException('Menu item not found');
 
     let override: any;
@@ -286,17 +286,17 @@ export class MenuService {
         },
       });
     } else {
-      const updated = await this.prisma.food.update({
+      let existingFood = await this.prisma.food.update({
         where: { id },
         data: { isAvailable: dto.isManuallyAvailable },
         include: { category: true },
       });
       override = {
-        price: updated.price.toNumber(),
+        price: existingFood.price.toNumber(),
         isManuallyAvailable: dto.isManuallyAvailable,
         isStockOut: false,
       };
-      existing = updated;
+      existing = existingFood;
     }
 
     await this.outbox.save({
@@ -372,7 +372,7 @@ export class MenuService {
     });
 
     return toMenuItemResponse(foodWithCategory!, this.appUrl, {
-      price: override.price?.toNumber?.() ?? null,
+      price: override.price?.toNumber?.() ?? undefined,
       isManuallyAvailable: override.isManuallyAvailable,
       isStockOut: override.isStockOut,
     });

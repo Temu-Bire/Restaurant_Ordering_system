@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import 'multer';
 
 /**
  * Image Storage Abstraction.

@@ -5,7 +5,6 @@ import { AddressesController } from './addresses.controller.js';
 import { AddressesService } from './addresses.service.js';
 
 @Module({
-  controllers: [AddressesController],
   imports: [PrismaModule, CommonModule],
   controllers: [AddressesController],
   providers: [AddressesService],

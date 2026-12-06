@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+  output = "../node_modules/@prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Order Service schema (order-service owns its own database)
+// Cross-service references are plain IDs only - no relations to other services.
+// ============================================================================
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+  SERVED
+  PICKED_UP
+  OUT_FOR_DELIVERY
+  DELIVERED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum TableStatus {
+  FREE
+  OCCUPIED
+  RESERVED
+  AVAILABLE
+  CLEANING
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+model Order {
+  id                  String           @id @default(uuid())
+  number              Int              @unique @default(autoincrement())
+  idempotencyKey      String?          @unique
+  branchId            String
+  customerId          String?
+  customerName        String
+  customerPhone       String?
+  type                OrderType
+  status              OrderStatus      @default(PENDING)
+  paymentStatus       PaymentStatus    @default(PENDING)
+  tableId             String?
+  tableLabel          String?
+  partySize           Int?
+  prepTimeMinutes     Int?
+  heldUntil           DateTime?
+  subtotal            Decimal          @db.Decimal(10, 2)
+  deliveryFee         Decimal          @default(0) @db.Decimal(10, 2)
+  tax                 Decimal          @default(0) @db.Decimal(10, 2)
+  total               Decimal          @db.Decimal(10, 2)
+  addressId           String?
+  deliveryAddressText String?
+  deliveryDistanceKm  Decimal?         @db.Decimal(5, 2)
+  pickupInstructions  String?
+  handoverAt          DateTime?
+  handoverNotes       String?
+  handoverStaffId     String?
+  paymentId           String?          @unique
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  items               OrderItem[]
+  table               RestaurantTable? @relation(fields: [tableId], references: [id])
+
+  @@index([branchId])
+  @@index([customerId])
+  @@index([number])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  foodId    String
+  name      String
+  unitPrice Decimal @db.Decimal(10, 2)
+  quantity  Int
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([foodId])
+}
+
+model RestaurantTable {
+  id            String      @id @default(uuid())
+  branchId      String
+  name          String
+  seats         Int
+  status        TableStatus @default(AVAILABLE)
+  section       String?
+  activeOrderId String?
+  heldUntil     DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  orders        Order[]
+
+  @@index([branchId])
+  @@unique([branchId, name])
+}
+
+model Reservation {
+  id               String   @id @default(uuid())
+  branchId         String
+  tableId          String
+  customerId       String
+  customerName     String
+  customerPhone    String?
+  partySize        Int
+  reservationAt    DateTime
+  durationMinutes  Int      @default(60)
+  status           ReservationStatus @default(PENDING)
+  orderId          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([branchId])
+  @@index([tableId])
+  @@index([status])
+}
+
+model DeliveryTier {
+  id          String   @id @default(uuid())
+  branchId    String
+  minDistance Decimal  @db.Decimal(5, 2)
+  maxDistance Decimal  @db.Decimal(5, 2)
+  fee         Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([branchId])
+}
+
+model DeliveryConfig {
+  id                   String   @id @default(uuid())
+  branchId             String   @unique
+  deliveryEnabled      Boolean  @default(true)
+  restaurantAddress    String   @default("Bole, Addis Ababa")
+  restaurantLat        Decimal? @db.Decimal(10, 7)
+  restaurantLng        Decimal? @db.Decimal(10, 7)
+  maxDeliveryDistanceKm Decimal @default(15) @db.Decimal(5, 2)
+  minDeliveryOrderAmount Decimal @default(0) @db.Decimal(10, 2)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([branchId])
+}
+
+// ============================================================================
+// Outbox - transactional outbox (one per service)
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id             String   @id @default(uuid())
+  eventId        String   @unique
+  eventType      String
+  processedAt    DateTime @default(now())
+  consumerService String
+  createdAt      DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}
