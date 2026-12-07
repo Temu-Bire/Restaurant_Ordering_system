@@ -16,9 +16,9 @@ export interface OutboxEntry {
   correlationId: string;
   branchId: string | null;
   processed: boolean;
-  processedAt?: Date;
+  processedAt?: Date | null;
   retryCount: number;
-  errorMessage?: string;
+  errorMessage?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

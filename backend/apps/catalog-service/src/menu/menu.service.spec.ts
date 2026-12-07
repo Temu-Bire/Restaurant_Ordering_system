@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { IMAGE_STORAGE } from '../image/image-storage.interface.js';
 import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client-catalog';
 
 const mockPrisma = {
   food: {
@@ -155,13 +155,13 @@ describe('MenuService', () => {
         category: { id: 'c1', name: 'Food' },
       });
 
-      const result = await service.update('f1', { name: 'New' }, actorId);
+      const result = await service.update('f1', { name: 'New' }, actorId());
       expect(result.name).toBe('New');
     });
 
     it('should throw NotFoundException for missing item', async () => {
       mockPrisma.food.findUnique.mockResolvedValue(null);
-      await expect(service.update('missing', {}, actorId)).rejects.toThrow(
+      await expect(service.update('missing', {}, actorId())).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -189,7 +189,7 @@ describe('MenuService', () => {
 
       const result = await service.setManualAvailability('f1', 'b1', {
         isManuallyAvailable: false,
-      }, actorId);
+      }, actorId());
 
       expect(mockPrisma.branchFoodOverride.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -261,7 +261,7 @@ describe('MenuService', () => {
       });
       mockPrisma.food.delete.mockResolvedValue({});
 
-      await service.remove('f1', actorId);
+      await service.remove('f1', actorId());
       expect(mockPrisma.food.delete).toHaveBeenCalledWith({ where: { id: 'f1' } });
     });
   });

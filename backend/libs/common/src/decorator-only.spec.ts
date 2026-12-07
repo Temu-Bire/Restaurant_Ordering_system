@@ -12,6 +12,8 @@ describe('local decorator', () => {
 // Additional test with multiple decorators to prove decorator support
 @Injectable()
 class DecoratedService {
+  name: string;
+
   constructor() {
     this.name = 'DecoratedService';
   }

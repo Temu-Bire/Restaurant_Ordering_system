@@ -42,7 +42,7 @@ describe('RolesGuard', () => {
   });
 
   it('should forbid when user lacks required role', () => {
-    reflector.get = vi.fn().mockReturnValue([Role.ADMIN]);
+    reflector.get = vi.fn().mockReturnValue([Role.SUPER_ADMIN]);
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,

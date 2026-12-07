@@ -15,7 +15,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 function getHttpRequest(context: ExecutionContext): AuthenticatedRequest {
-  if (typeof context.getType === 'function' && context.getType() === 'graphql') {
+  if (typeof context.getType === 'function' && (context.getType() as string) === 'graphql') {
     return GqlExecutionContext.create(context).getContext().req as AuthenticatedRequest;
   }
   return context.switchToHttp().getRequest<AuthenticatedRequest>();

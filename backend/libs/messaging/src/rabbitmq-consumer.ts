@@ -58,7 +58,8 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
     if (!this.channel) {
       throw new Error('RabbitMQ channel not initialized');
     }
-    if (!this.inboxStorage) {
+    const inboxStorage = this.inboxStorage;
+    if (!inboxStorage) {
       throw new Error('No INBOX_STORAGE bound; cannot subscribe with duplicate protection');
     }
 
@@ -85,7 +86,7 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
         }
 
         // Duplicate protection via inbox
-        const isDup = await this.inboxStorage.isDuplicate(event.id);
+        const isDup = await inboxStorage.isDuplicate(event.id);
         if (isDup) {
           this.logger.debug(`Duplicate event ${event.id}, skipping`);
           this.channel?.ack(msg);
@@ -104,7 +105,7 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
             { consumerService },
           );
 
-          await this.inboxStorage.markProcessed({
+          await inboxStorage.markProcessed({
             eventId: event.id,
             eventType: event.type,
             consumerService,

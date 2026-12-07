@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { isPrismaError } from '../common/prisma-errors.js';
-import { ImageStorage, IMAGE_STORAGE } from '../image/image-storage.interface.js';
+import { IMAGE_STORAGE, type ImageStorage } from '../image/image-storage.interface.js';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto.js';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto.js';
 import { UpdateManualAvailabilityDto } from './dto/update-availability.dto.js';

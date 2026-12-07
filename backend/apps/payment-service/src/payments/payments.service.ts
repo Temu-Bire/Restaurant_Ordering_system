@@ -13,7 +13,7 @@ import {
 } from '@prisma/client-payment';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
-import { OutboxStorage } from '@app/messaging/outbox-storage.js';
+import { type OutboxStorage } from '@app/messaging/outbox-storage.js';
 import { EVENT_NAMES, DomainEvent } from '@app/contracts/events.js';
 import { RecordPaymentDto } from './dto/record-payment.dto.js';
 import { VerifyPaymentDto, PaymentVerificationOutcome } from './dto/verify-payment.dto.js';
