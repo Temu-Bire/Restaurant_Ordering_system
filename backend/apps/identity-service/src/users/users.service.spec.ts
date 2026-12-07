@@ -34,7 +34,9 @@ describe('UsersService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    mockPrisma.$transaction.mockImplementation(async (fn: any) => fn(mockPrisma));
+    mockOutbox.save.mockResolvedValue('outbox-id-123');
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -132,6 +134,12 @@ describe('UsersService', () => {
         isActive: true,
         branchMemberships: [],
       });
+      prisma.branchMembership.create.mockResolvedValue({
+        userId: 'user-1',
+        branchId: 'branch-1',
+        role: Role.CASHIER,
+        isDefault: true,
+      });
 
       await service.create(createDto, actor.id);
 
@@ -148,16 +156,14 @@ describe('UsersService', () => {
       { id: 'user-2', email: 'user2@example.com', fullName: 'User 2', globalRole: Role.CASHIER, isActive: true, branchMemberships: [] },
     ];
 
-    it('should return paginated users', async () => {
+    it('should return all users as an array', async () => {
       prisma.user.findUnique.mockResolvedValue(actor);
       prisma.user.findMany.mockResolvedValue(users);
-      prisma.user.count.mockResolvedValue(2);
 
       const result = await service.list({ page: 1, limit: 10 }, actor.id);
 
-      expect(result.data).toHaveLength(2);
-      expect(result.meta.total).toBe(2);
-      expect(result.meta.page).toBe(1);
+      expect(result).toHaveLength(2);
+      expect(result[0].email).toBe('user1@example.com');
     });
 
     it('should filter by search term', async () => {

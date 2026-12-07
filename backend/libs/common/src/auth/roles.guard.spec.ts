@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { RolesGuard } from './roles.guard.js';
 import { BranchRoleGuard } from './roles.guard.js';
@@ -10,19 +11,19 @@ describe('RolesGuard', () => {
 
   beforeEach(() => {
     reflector = {
-      get: jest.fn(),
+      get: vi.fn(),
     } as any;
     guard = new RolesGuard(reflector);
   });
 
   it('should allow when no roles required', () => {
-    reflector.get = jest.fn().mockReturnValue([]);
+    reflector.get = vi.fn().mockReturnValue([]);
     const context = createMockContext({});
     expect(guard.canActivate(context)).toBe(true);
   });
 
   it('should allow when user has matching global role', () => {
-    reflector.get = jest.fn().mockReturnValue([Role.SUPER_ADMIN]);
+    reflector.get = vi.fn().mockReturnValue([Role.SUPER_ADMIN]);
     const context = createMockContext({
       user: { globalRole: Role.SUPER_ADMIN, branchMemberships: [] },
     });
@@ -30,7 +31,7 @@ describe('RolesGuard', () => {
   });
 
   it('should allow when user has matching branch role', () => {
-    reflector.get = jest.fn().mockReturnValue([Role.CASHIER]);
+    reflector.get = vi.fn().mockReturnValue([Role.CASHIER]);
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,
@@ -41,7 +42,7 @@ describe('RolesGuard', () => {
   });
 
   it('should forbid when user lacks required role', () => {
-    reflector.get = jest.fn().mockReturnValue([Role.ADMIN]);
+    reflector.get = vi.fn().mockReturnValue([Role.ADMIN]);
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,
@@ -52,7 +53,7 @@ describe('RolesGuard', () => {
   });
 
   it('should forbid when no user attached', () => {
-    reflector.get = jest.fn().mockReturnValue([Role.CASHIER]);
+    reflector.get = vi.fn().mockReturnValue([Role.CASHIER]);
     const context = createMockContext({});
     expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
   });
@@ -64,13 +65,13 @@ describe('BranchRoleGuard', () => {
 
   beforeEach(() => {
     reflector = {
-      get: jest.fn(),
+      get: vi.fn(),
     } as any;
     guard = new BranchRoleGuard(reflector);
   });
 
   it('should allow SUPER_ADMIN any branch', () => {
-    reflector.get = jest.fn().mockReturnValue({
+    reflector.get = vi.fn().mockReturnValue({
       roles: [Role.CASHIER],
       branchIdParam: 'branchId',
     });
@@ -82,7 +83,7 @@ describe('BranchRoleGuard', () => {
   });
 
   it('should allow HQ_MANAGER any branch', () => {
-    reflector.get = jest.fn().mockReturnValue({
+    reflector.get = vi.fn().mockReturnValue({
       roles: [Role.CASHIER],
       branchIdParam: 'branchId',
     });
@@ -94,7 +95,7 @@ describe('BranchRoleGuard', () => {
   });
 
   it('should allow user with matching role at branch', () => {
-    reflector.get = jest.fn().mockReturnValue({
+    reflector.get = vi.fn().mockReturnValue({
       roles: [Role.CASHIER],
       branchIdParam: 'branchId',
     });
@@ -109,7 +110,7 @@ describe('BranchRoleGuard', () => {
   });
 
   it('should forbid wrong branch', () => {
-    reflector.get = jest.fn().mockReturnValue({
+    reflector.get = vi.fn().mockReturnValue({
       roles: [Role.CASHIER],
       branchIdParam: 'branchId',
     });
@@ -124,7 +125,7 @@ describe('BranchRoleGuard', () => {
   });
 
   it('should forbid wrong role at branch', () => {
-    reflector.get = jest.fn().mockReturnValue({
+    reflector.get = vi.fn().mockReturnValue({
       roles: [Role.CASHIER],
       branchIdParam: 'branchId',
     });
@@ -139,7 +140,7 @@ describe('BranchRoleGuard', () => {
   });
 
   it('should forbid no branch membership', () => {
-    reflector.get = jest.fn().mockReturnValue({
+    reflector.get = vi.fn().mockReturnValue({
       roles: [Role.CASHIER],
       branchIdParam: 'branchId',
     });

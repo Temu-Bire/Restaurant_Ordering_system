@@ -1,6 +1,7 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
 import * as amqplib from 'amqplib';
-import { OutboxStorage, OutboxEntry } from './outbox-storage.js';
+import { OUTBOX_STORAGE } from './outbox-storage.js';
+import type { OutboxStorage, OutboxEntry } from './outbox-storage.js';
 
 /**
  * RabbitMQ Publisher.
@@ -13,7 +14,9 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
   private connection: amqplib.ChannelModel | null = null;
   private channel: amqplib.Channel | null = null;
 
-  constructor(private readonly outboxStorage: OutboxStorage) {}
+  constructor(
+    @Optional() @Inject(OUTBOX_STORAGE) private readonly outboxStorage?: OutboxStorage,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     const url = process.env.RABBITMQ_URL ?? 'amqp://localhost:5672';
@@ -84,6 +87,10 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
    * Called periodically by the outbox processor.
    */
   async publishPendingOutbox(exchange: string): Promise<void> {
+    if (!this.outboxStorage) {
+      this.logger.warn('No OUTBOX_STORAGE bound; skipping outbox drain');
+      return;
+    }
     const entries = await this.outboxStorage.getUnprocessed(50);
 
     for (const entry of entries) {

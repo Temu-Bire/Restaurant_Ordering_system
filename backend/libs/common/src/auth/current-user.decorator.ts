@@ -1,6 +1,7 @@
-import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import { createParamDecorator } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { JwtPayload } from '@app/contracts';
+import type { JwtPayload } from '@app/contracts';
 
 /**
  * Decorator to inject the current authenticated user from the JWT.

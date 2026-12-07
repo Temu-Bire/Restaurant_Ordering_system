@@ -3,6 +3,8 @@
  * Each service implements this using its own Prisma client and database.
  * libs/messaging does NOT depend on any service's Prisma client.
  */
+export const OUTBOX_STORAGE = Symbol('OUTBOX_STORAGE');
+
 export interface OutboxEntry {
   id: string;
   aggregateId: string;

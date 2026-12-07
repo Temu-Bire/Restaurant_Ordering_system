@@ -11,7 +11,7 @@ import {
 import { AddressesService } from './addresses.service.js';
 import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
-import { JwtPayload } from '@app/contracts/roles.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 
 @Controller('addresses')
 export class AddressesController {

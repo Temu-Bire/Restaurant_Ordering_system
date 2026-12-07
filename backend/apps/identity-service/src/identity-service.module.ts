@@ -1,4 +1,7 @@
-import { Module, OnModuleInit, Logger } from '@nestjs/common';
+import { Module, Logger } from '@nestjs/common';
+import type { OnModuleInit } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { CommonModule } from '@app/common/common.module.js';
@@ -9,7 +12,6 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
 import { HealthController } from './health/health.controller.js';
-import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
   imports: [
@@ -25,7 +27,10 @@ import { ThrottlerModule } from '@nestjs/throttler';
     }]),
   ],
   controllers: [IdentityServiceController, HealthController],
-  providers: [IdentityServiceService],
+  providers: [
+    IdentityServiceService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class IdentityServiceModule implements OnModuleInit {
   private readonly logger = new Logger(IdentityServiceModule.name);

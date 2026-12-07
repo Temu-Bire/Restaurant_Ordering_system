@@ -7,23 +7,28 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { unlink } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { Role, type JwtPayload } from '@app/contracts/roles.js';
-import {
-  EVENT_NAMES,
-  DomainEvent,
-  UserDisabledPayload,
-} from '@app/contracts/events.js';
+import { EVENT_NAMES } from '@app/contracts/events.js';
+import type { DomainEvent, UserDisabledPayload } from '@app/contracts/events.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { toPublicUser, type PublicUser } from '../users/public-user.js';
+import { AVATAR_UPLOAD_DIR } from '../users/avatar-upload.options.js';
 
 const SALT_ROUNDS = 12;
+
+interface AvatarFile {
+  filename: string;
+}
 
 @Injectable()
 export class AuthService {
@@ -36,9 +41,9 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<{
-    userId: string;
-    email: string;
+    accessToken: string;
     token: string;
+    user: PublicUser;
   }> {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -85,25 +90,23 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
-      globalRole: (user as any).globalRole,
+      globalRole: user.globalRole,
       branchMemberships: [],
     };
     const token = this.jwtService.sign(payload);
 
     this.logger.log(`User registered: ${user.id}`);
-    return { userId: user.id, email: user.email, token };
+    return {
+      accessToken: token,
+      token,
+      user: toPublicUser({ ...user, branchMemberships: [] }),
+    };
   }
 
   async login(dto: LoginDto): Promise<{
-    userId: string;
-    email: string;
-    globalRole: string;
-    branchMemberships: Array<{
-      branchId: string;
-      role: string;
-      isDefault: boolean;
-    }>;
+    accessToken: string;
     token: string;
+    user: PublicUser;
   }> {
     const user: any = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -115,7 +118,7 @@ export class AuthService {
     }
 
     if (!user.isActive) {
-      throw new ForbiddenException('Account is disabled');
+      throw new ForbiddenException('This account is disabled. Please contact the restaurant.');
     }
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.password);
@@ -137,32 +140,11 @@ export class AuthService {
     const token = this.jwtService.sign(payload);
     this.logger.log(`User logged in: ${user.id}`);
 
-    return {
-      userId: user.id,
-      email: user.email,
-      globalRole: user.globalRole,
-      branchMemberships: payload.branchMemberships,
-      token,
-    };
+    return { accessToken: token, token, user: toPublicUser(user) };
   }
 
-  async getProfile(userId: string): Promise<{
-    id: string;
-    email: string;
-    fullName: string;
-    phone: string | null;
-    globalRole: string;
-    isActive: boolean;
-    avatarUrl: string | null;
-    createdAt: Date;
-    updatedAt: Date;
-    branchMemberships: Array<{
-      branchId: string;
-      role: string;
-      isDefault: boolean;
-    }>;
-  }> {
-    const user: any = await this.prisma.user.findUnique({
+  async getProfile(userId: string): Promise<PublicUser> {
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { branchMemberships: true },
     });
@@ -171,28 +153,10 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      phone: user.phone,
-      globalRole: user.globalRole,
-      isActive: user.isActive,
-      avatarUrl: user.avatarUrl,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-      branchMemberships: (user.branchMemberships ?? []).map((m: any) => ({
-        branchId: m.branchId,
-        role: m.role,
-        isDefault: m.isDefault,
-      })),
-    };
+    return toPublicUser(user);
   }
 
-  async updateProfile(
-    userId: string,
-    dto: UpdateProfileDto,
-  ): Promise<{ id: string; email: string; fullName: string; phone: string | null }> {
+  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -215,9 +179,11 @@ export class AuthService {
         where: { id: userId },
         data: {
           fullName: dto.fullName ?? user.fullName,
-          phone: dto.phone ?? user.phone,
+          phone: dto.phone?.trim() ? dto.phone.trim() : null,
+          address: dto.address?.trim() ? dto.address.trim() : null,
           email: dto.email ?? user.email,
         },
+        include: { branchMemberships: true },
       });
 
       const event: DomainEvent = {
@@ -241,18 +207,10 @@ export class AuthService {
     });
 
     this.logger.log(`User profile updated: ${userId}`);
-    return {
-      id: updated.id,
-      email: updated.email,
-      fullName: updated.fullName,
-      phone: updated.phone,
-    };
+    return toPublicUser(updated);
   }
 
-  async changePassword(
-    userId: string,
-    dto: ChangePasswordDto,
-  ): Promise<void> {
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -277,6 +235,52 @@ export class AuthService {
     });
 
     this.logger.log(`Password changed for user: ${userId}`);
+  }
+
+  async setAvatar(userId: string, file: AvatarFile): Promise<PublicUser> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const avatarUrl = `/uploads/avatars/${file.filename}`;
+    const previousAvatar = user.avatarUrl;
+
+    try {
+      const updated = await this.prisma.user.update({
+        where: { id: userId },
+        data: { avatarUrl },
+        include: { branchMemberships: true },
+      });
+
+      if (previousAvatar && previousAvatar !== avatarUrl) {
+        await this.deleteAvatarFile(previousAvatar);
+      }
+
+      return toPublicUser(updated);
+    } catch (error) {
+      await this.deleteAvatarFile(avatarUrl);
+      throw error;
+    }
+  }
+
+  async removeAvatar(userId: string): Promise<PublicUser> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.avatarUrl) {
+      await this.deleteAvatarFile(user.avatarUrl);
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl: null },
+      include: { branchMemberships: true },
+    });
+
+    return toPublicUser(updated);
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<void> {
@@ -351,5 +355,19 @@ export class AuthService {
     }
 
     return { userId: user.id, email: user.email };
+  }
+
+  private async deleteAvatarFile(avatarUrl: string | null): Promise<void> {
+    if (!avatarUrl) {
+      return;
+    }
+
+    try {
+      await unlink(join(AVATAR_UPLOAD_DIR, basename(avatarUrl)));
+    } catch (error: any) {
+      if (error?.code !== 'ENOENT') {
+        this.logger.warn(`Could not delete avatar file: ${avatarUrl}`);
+      }
+    }
   }
 }

@@ -78,9 +78,17 @@ export class InMemoryBus {
     return id;
   }
 
-  async markProcessed(id: string): Promise<void> {
+  async markProcessed(
+    idOrEntry:
+      | string
+      | { eventId: string; eventType: string; consumerService: string },
+  ): Promise<void> {
+    if (typeof idOrEntry !== 'string') {
+      await this.markInboxProcessed(idOrEntry);
+      return;
+    }
     for (let i = 0; i < this.outboxEntries.length; i++) {
-      if (this.outboxEntries[i].id === id) {
+      if (this.outboxEntries[i].id === idOrEntry) {
         this.outboxEntries[i].processed = true;
         this.outboxEntries[i].processedAt = new Date();
         this.outboxEntries[i].updatedAt = new Date();

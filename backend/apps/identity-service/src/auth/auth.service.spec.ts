@@ -26,7 +26,9 @@ describe('AuthService', () => {
   let prisma: typeof mockPrisma;
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    mockPrisma.$transaction.mockImplementation(async (fn: any) => fn(mockPrisma));
+    mockOutbox.save.mockResolvedValue('outbox-id-123');
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -60,8 +62,9 @@ describe('AuthService', () => {
 
       const result = await service.register(registerDto);
 
-      expect(result.userId).toBe('user-1');
-      expect(result.email).toBe('test@example.com');
+      expect(result.user.id).toBe('user-1');
+      expect(result.user.email).toBe('test@example.com');
+      expect(result.accessToken).toBe('mock-token');
       expect(result.token).toBe('mock-token');
       expect(prisma.user.create).toHaveBeenCalled();
       expect(mockOutbox.save).toHaveBeenCalled();
@@ -110,7 +113,8 @@ describe('AuthService', () => {
         password: 'Password123!',
       });
 
-      expect(result.userId).toBe('user-1');
+      expect(result.user.id).toBe('user-1');
+      expect(result.accessToken).toBe('mock-token');
       expect(result.token).toBe('mock-token');
     });
 

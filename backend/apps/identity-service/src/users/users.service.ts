@@ -8,15 +8,13 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
-import {
-  EVENT_NAMES,
-  DomainEvent,
-  UserDisabledPayload,
-} from '@app/contracts/events.js';
+import { EVENT_NAMES } from '@app/contracts/events.js';
+import type { DomainEvent, UserDisabledPayload } from '@app/contracts/events.js';
 import { Role } from '@app/contracts/roles.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserQueryDto } from './dto/user-query.dto.js';
+import { toPublicUser, type PublicUser } from './public-user.js';
 import * as bcrypt from 'bcryptjs';
 
 const SALT_ROUNDS = 12;
@@ -30,7 +28,7 @@ export class UsersService {
     private readonly outbox: TransactionalOutbox,
   ) {}
 
-  async create(dto: CreateUserDto, actorId: string): Promise<any> {
+  async create(dto: CreateUserDto, actorId: string): Promise<PublicUser> {
     const actor = await this.prisma.user.findUnique({
       where: { id: actorId },
     });
@@ -38,12 +36,11 @@ export class UsersService {
       throw new NotFoundException('Actor not found');
     }
 
-    if (
-      dto.globalRole &&
-      !this.canAssignRole(actor.globalRole as Role, dto.globalRole)
-    ) {
+    const globalRole = dto.role ?? dto.globalRole ?? Role.CUSTOMER;
+
+    if (!this.canAssignRole(actor.globalRole as Role, globalRole)) {
       throw new ForbiddenException(
-        `Cannot assign role ${dto.globalRole} - insufficient authority`,
+        `Cannot assign role ${globalRole} - insufficient authority`,
       );
     }
 
@@ -55,28 +52,34 @@ export class UsersService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
-    const globalRole = dto.globalRole ?? Role.CUSTOMER;
 
     const user = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
+      const created: any = await tx.user.create({
         data: {
           email: dto.email,
           password: passwordHash,
           fullName: dto.fullName,
           phone: dto.phone,
           globalRole,
-          isActive: true,
+          isActive: dto.isActive ?? true,
         },
       });
 
+      const memberships: Array<{ branchId: string; role: Role; isDefault: boolean }> = [];
+
       if (dto.branchId && dto.branchRole) {
-        await tx.branchMembership.create({
+        const membership = await tx.branchMembership.create({
           data: {
             userId: created.id,
             branchId: dto.branchId,
             role: dto.branchRole,
             isDefault: true,
           },
+        });
+        memberships.push({
+          branchId: membership.branchId,
+          role: membership.role as Role,
+          isDefault: membership.isDefault,
         });
       }
 
@@ -92,28 +95,19 @@ export class UsersService {
           email: created.email,
           fullName: created.fullName,
           globalRole: created.globalRole,
-          branchMemberships: dto.branchId
-            ? [{ branchId: dto.branchId, role: dto.branchRole, isDefault: true }]
-            : [],
+          branchMemberships: memberships,
         },
       };
 
       await this.outbox.save(event, tx);
-      return created;
+      return { ...created, branchMemberships: memberships };
     });
 
     this.logger.log(`User created: ${user.id} by ${actorId}`);
-    return this.formatUser(user);
+    return toPublicUser(user);
   }
 
-  async list(query: UserQueryDto, actorId: string): Promise<any> {
-    const actor = await this.prisma.user.findUnique({
-      where: { id: actorId },
-    });
-    if (!actor) {
-      throw new NotFoundException('Actor not found');
-    }
-
+  async list(query: UserQueryDto, _actorId: string): Promise<PublicUser[]> {
     const where: any = {};
 
     if (query.search) {
@@ -131,33 +125,16 @@ export class UsersService {
       where.isActive = query.isActive === 'true';
     }
 
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
-    const skip = (page - 1) * limit;
+    const users = await this.prisma.user.findMany({
+      where,
+      include: { branchMemberships: true },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    const [users, total] = await this.prisma.$transaction([
-      this.prisma.user.findMany({
-        where,
-        include: { branchMemberships: true },
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.user.count({ where }),
-    ]);
-
-    return {
-      data: users.map((u) => this.formatUser(u)),
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return users.map((user) => toPublicUser(user));
   }
 
-  async findById(id: string, actorId: string): Promise<any> {
+  async findById(id: string, _actorId: string): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({
       where: { id },
       include: { branchMemberships: true },
@@ -165,10 +142,10 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    return this.formatUser(user);
+    return toPublicUser(user);
   }
 
-  async update(id: string, dto: UpdateUserDto, actorId: string): Promise<any> {
+  async update(id: string, dto: UpdateUserDto, actorId: string): Promise<PublicUser> {
     const actor = await this.prisma.user.findUnique({
       where: { id: actorId },
     });
@@ -183,17 +160,29 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    if (
-      dto.globalRole &&
-      !this.canAssignRole(actor.globalRole as Role, dto.globalRole)
-    ) {
+    const nextRole = dto.role ?? dto.globalRole;
+
+    if (nextRole && !this.canAssignRole(actor.globalRole as Role, nextRole)) {
       throw new ForbiddenException(
-        `Cannot assign role ${dto.globalRole} - insufficient authority`,
+        `Cannot assign role ${nextRole} - insufficient authority`,
       );
     }
 
-    if (dto.isActive === false && id === actorId) {
+    if (actorId === id && nextRole && nextRole !== user.globalRole) {
+      throw new BadRequestException('You cannot change your own role');
+    }
+
+    if (actorId === id && dto.isActive === false) {
       throw new BadRequestException('Cannot disable your own account');
+    }
+
+    if (dto.email && dto.email !== user.email) {
+      const existing = await this.prisma.user.findUnique({
+        where: { email: dto.email },
+      });
+      if (existing) {
+        throw new ConflictException('Email already in use');
+      }
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -201,10 +190,12 @@ export class UsersService {
         where: { id },
         data: {
           fullName: dto.fullName ?? user.fullName,
+          email: dto.email ?? user.email,
           phone: dto.phone ?? user.phone,
-          globalRole: dto.globalRole ?? user.globalRole,
+          globalRole: nextRole ?? user.globalRole,
           isActive: dto.isActive ?? user.isActive,
         },
+        include: { branchMemberships: true },
       });
 
       const event: DomainEvent = {
@@ -228,7 +219,29 @@ export class UsersService {
     });
 
     this.logger.log(`User updated: ${id} by ${actorId}`);
-    return this.formatUser(updated);
+    return toPublicUser(updated);
+  }
+
+  async remove(id: string, actorId: string): Promise<{ id: string; deleted: true }> {
+    if (actorId === id) {
+      throw new BadRequestException('You cannot delete your own account');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.globalRole === Role.SUPER_ADMIN) {
+      throw new BadRequestException('Super administrator accounts cannot be deleted');
+    }
+
+    await this.prisma.user.delete({ where: { id } });
+
+    this.logger.log(`User deleted: ${id} by ${actorId}`);
+    return { id, deleted: true };
   }
 
   async disable(id: string, actorId: string): Promise<void> {
@@ -280,7 +293,7 @@ export class UsersService {
     this.logger.log(`User disabled: ${id} by ${actorId}`);
   }
 
-  async enable(id: string, actorId: string): Promise<any> {
+  async enable(id: string, actorId: string): Promise<PublicUser> {
     const actor = await this.prisma.user.findUnique({
       where: { id: actorId },
     });
@@ -291,13 +304,14 @@ export class UsersService {
     const updated = await this.prisma.user.update({
       where: { id },
       data: { isActive: true },
+      include: { branchMemberships: true },
     });
 
     this.logger.log(`User enabled: ${id} by ${actorId}`);
-    return this.formatUser(updated);
+    return toPublicUser(updated);
   }
 
-  async getBranchMemberships(userId: string, actorId: string): Promise<any> {
+  async getBranchMemberships(userId: string, _actorId: string) {
     const memberships = await this.prisma.branchMembership.findMany({
       where: { userId },
     });
@@ -312,7 +326,7 @@ export class UsersService {
     userId: string,
     dto: { branchId: string; role: string; isDefault?: boolean },
     actorId: string,
-  ): Promise<any> {
+  ) {
     const actor = await this.prisma.user.findUnique({
       where: { id: actorId },
     });
@@ -414,24 +428,5 @@ export class UsersService {
       [Role.CUSTOMER]: 1,
     };
     return roleHierarchy[actorRole] >= roleHierarchy[targetRole];
-  }
-
-  private formatUser(user: any): any {
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      phone: user.phone,
-      globalRole: user.globalRole,
-      isActive: user.isActive,
-      avatarUrl: user.avatarUrl,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-      branchMemberships: (user.branchMemberships ?? []).map((m: any) => ({
-        branchId: m.branchId,
-        role: m.role,
-        isDefault: m.isDefault,
-      })),
-    };
   }
 }

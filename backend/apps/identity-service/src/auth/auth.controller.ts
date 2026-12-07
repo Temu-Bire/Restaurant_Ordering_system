@@ -3,12 +3,18 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Body,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthService } from './auth.service.js';
+import { avatarUploadOptions } from '../users/avatar-upload.options.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
@@ -18,7 +24,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
 import { Public } from '@app/common/auth/public.decorator.js';
-import { JwtPayload } from '@app/contracts/roles.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 
 @Controller('auth')
 export class AuthController {
@@ -57,6 +63,26 @@ export class AuthController {
     @Body() dto: UpdateProfileDto,
   ) {
     return this.authService.updateProfile(user.sub, dto);
+  }
+
+  @Post('me/avatar')
+  @Patch('me/avatar')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor('avatar', avatarUploadOptions))
+  async uploadAvatar(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Attach an image file in the "avatar" field');
+    }
+    return this.authService.setAvatar(user.sub, file);
+  }
+
+  @Delete('me/avatar')
+  @UseGuards(JwtAuthGuard)
+  async removeAvatar(@CurrentUser() user: JwtPayload) {
+    return this.authService.removeAvatar(user.sub);
   }
 
   @Post('password')

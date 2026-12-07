@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { InboxStorage, InboxEntry } from '@app/messaging/inbox-storage.js';
+import type { InboxStorage, InboxEntry } from '@app/messaging/inbox-storage.js';
 
 /**
  * Prisma-based InboxStorage implementation for Identity Service.

@@ -1,17 +1,24 @@
 import {
-  ExecutionContext,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { Request } from 'express';
-import { JwtPayload } from '@app/contracts';
+import type { Request } from 'express';
+import type { JwtPayload } from '@app/contracts';
 
 interface AuthenticatedRequest extends Request {
   user: JwtPayload;
+}
+
+function getHttpRequest(context: ExecutionContext): AuthenticatedRequest {
+  if (typeof context.getType === 'function' && context.getType() === 'graphql') {
+    return GqlExecutionContext.create(context).getContext().req as AuthenticatedRequest;
+  }
+  return context.switchToHttp().getRequest<AuthenticatedRequest>();
 }
 
 /**
@@ -37,8 +44,7 @@ export class JwtAuthGuard {
       return true;
     }
 
-    const ctx = GqlExecutionContext.create(context);
-    const req = ctx.getContext().req as AuthenticatedRequest;
+    const req = getHttpRequest(context);
 
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {

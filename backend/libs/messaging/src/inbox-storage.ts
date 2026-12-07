@@ -3,6 +3,8 @@
  * Provides duplicate protection for event consumers.
  * Each service implements this using its own Prisma client and database.
  */
+export const INBOX_STORAGE = Symbol('INBOX_STORAGE');
+
 export interface InboxEntry {
   id: string;
   eventId: string;

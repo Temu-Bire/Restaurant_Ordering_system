@@ -13,6 +13,8 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
+    "compile:identity": "node scripts/build-service.mjs identity-service",
+    "dev:identity": "npm run compile:identity && node .run/identity-service/apps/identity-service/src/main.js",
     "start:prod": "node dist/apps/api-gateway/main.js",
     "lint": "oxlint --type-aware apps/ libs/",
     "test": "vitest run",

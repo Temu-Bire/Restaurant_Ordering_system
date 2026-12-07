@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { OutboxStorage, OutboxEntry } from './outbox-storage.js';
-import { DomainEvent } from '@app/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { OUTBOX_STORAGE } from './outbox-storage.js';
+import type { OutboxStorage, OutboxEntry } from './outbox-storage.js';
+import type { DomainEvent } from '@app/contracts';
 
 /**
  * Transactional Outbox.
@@ -15,7 +16,7 @@ import { DomainEvent } from '@app/contracts';
 export class TransactionalOutbox {
   private readonly logger = new Logger(TransactionalOutbox.name);
 
-  constructor(private readonly outboxStorage: OutboxStorage) {}
+  constructor(@Inject(OUTBOX_STORAGE) private readonly outboxStorage: OutboxStorage) {}
 
   /**
    * Save an event to the outbox.

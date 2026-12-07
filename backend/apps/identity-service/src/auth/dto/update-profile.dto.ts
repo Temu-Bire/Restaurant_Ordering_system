@@ -9,6 +9,10 @@ export class UpdateProfileDto {
   @IsOptional()
   phone?: string;
 
+  @IsString()
+  @IsOptional()
+  address?: string;
+
   @IsEmail()
   @IsOptional()
   email?: string;

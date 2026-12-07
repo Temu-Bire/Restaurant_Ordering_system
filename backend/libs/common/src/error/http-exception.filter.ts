@@ -1,14 +1,12 @@
 import {
-  ExceptionFilter,
   Catch,
-  ArgumentsHost,
   HttpException,
   HttpStatus,
   Logger,
-  ExecutionContext,
 } from '@nestjs/common';
+import type { ExceptionFilter, ArgumentsHost, ExecutionContext } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { Request } from 'express';
+import type { Request } from 'express';
 
 /**
  * Global Error Filter.

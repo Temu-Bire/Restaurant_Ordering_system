@@ -1,14 +1,12 @@
 import {
   Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
   Logger,
 } from '@nestjs/common';
+import type { NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { Request } from 'express';
+import type { Request } from 'express';
 
 /**
  * Correlation ID Interceptor.

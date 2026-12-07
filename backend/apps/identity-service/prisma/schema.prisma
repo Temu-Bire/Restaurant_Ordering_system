@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../../../node_modules/@prisma/client-identity"
 }
 
 datasource db {
@@ -11,6 +12,7 @@ model User {
   fullName          String
   email             String            @unique
   phone             String?
+  address           String?
   password          String
   globalRole        Role              @default(CUSTOMER)
   isActive          Boolean           @default(true)

@@ -1,6 +1,7 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
 import * as amqplib from 'amqplib';
-import { InboxStorage, InboxEntry } from './inbox-storage.js';
+import { INBOX_STORAGE } from './inbox-storage.js';
+import type { InboxStorage } from './inbox-storage.js';
 
 /**
  * RabbitMQ Consumer.
@@ -13,7 +14,9 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
   private connection: amqplib.ChannelModel | null = null;
   private channel: amqplib.Channel | null = null;
 
-  constructor(private readonly inboxStorage: InboxStorage) {}
+  constructor(
+    @Optional() @Inject(INBOX_STORAGE) private readonly inboxStorage?: InboxStorage,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     const url = process.env.RABBITMQ_URL ?? 'amqp://localhost:5672';
@@ -54,6 +57,9 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     if (!this.channel) {
       throw new Error('RabbitMQ channel not initialized');
+    }
+    if (!this.inboxStorage) {
+      throw new Error('No INBOX_STORAGE bound; cannot subscribe with duplicate protection');
     }
 
     await this.channel.assertExchange(exchange, 'topic', { durable: true });

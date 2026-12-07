@@ -19,7 +19,7 @@ import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
 import { Role } from '@app/contracts/roles.js';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
-import { JwtPayload } from '@app/contracts/roles.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 
 @Controller('users')
 export class UsersController {
@@ -59,6 +59,14 @@ export class UsersController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.usersService.update(id, dto, user.sub);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @HttpCode(HttpStatus.OK)
+  async remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.usersService.remove(id, user.sub);
   }
 
   @Patch(':id/disable')
