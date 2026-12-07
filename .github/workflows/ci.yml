@@ -1,4 +1,4 @@
-name: Arif Food CI Pipeline
+name: CI Pipeline
 
 on:
   push:
@@ -14,8 +14,8 @@ jobs:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/arif_food?schema=public
-      DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/arif_food?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/restaurant_ordering?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/restaurant_ordering?schema=public
       JWT_SECRET: ci_test_secret_key_minimum_32_characters_long
 
     steps:
@@ -32,8 +32,13 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
-      - name: Generate Prisma Client
-        run: npx prisma generate
+      - name: Generate Prisma Clients
+        run: |
+          for d in apps/*/; do
+            if [ -f "${d}prisma/schema.prisma" ]; then
+              (cd "$d" && npx prisma generate)
+            fi
+          done
 
       - name: Run Unit Tests
         run: npm run test

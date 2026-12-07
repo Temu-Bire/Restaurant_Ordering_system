@@ -290,10 +290,22 @@ Based on the requirements, the following models need to be added:
 
 ## Database Architecture
 
-One PostgreSQL instance with a separate database and user per service. This provides logical isolation while sharing infrastructure resources. Each service:
-- Has its own database schema
-- Has its own database user with restricted permissions
-- Can scale independently within the shared PostgreSQL instance
+All services share one PostgreSQL database (`restaurant_ordering`). Each service owns a dedicated PostgreSQL schema inside it, selected through the `schema` parameter of its `DATABASE_URL` (e.g. `postgresql://.../restaurant_ordering?schema=orders`). Each service's tables and its `_prisma_migrations` bookkeeping live in its own schema, so schemas evolve independently.
+
+| Service | PostgreSQL schema |
+|---------|-------------------|
+| identity-service | `identity` |
+| catalog-service | `catalog` |
+| order-service | `orders` |
+| inventory-service | `inventory` |
+| kitchen-service | `kitchen` |
+| payment-service | `payment` |
+| workforce-service | `workforce` |
+| engagement-service | `engagement` |
+| notification-service | `notification` |
+| reporting-service | `reporting` |
+
+Keeping each service in a separate schema avoids collisions between same-named models (`Outbox`, `Inbox`) and enums (`PaymentStatus`, `OrderType`, `PaymentMethod`) while still running everything on a single database instance.
 
 ## File Storage
 

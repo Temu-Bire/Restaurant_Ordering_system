@@ -1,6 +1,6 @@
 # API Route Mapping
 
-This document maps every route from the monolith (apps/backend) to its new owning service in the microservices architecture. The API Gateway will route requests to the appropriate service.
+This document maps every route from the original monolith (now removed; see git history) to its owning service in the microservices architecture. The API Gateway routes requests to the appropriate service.
 
 ## Auth Routes
 
