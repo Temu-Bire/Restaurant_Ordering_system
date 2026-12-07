@@ -3,6 +3,11 @@
 /node_modules
 /build
 
+# In-place TypeScript output in libs (builds go to /dist)
+/libs/**/*.js
+/libs/**/*.js.map
+/libs/**/*.d.ts
+
 # TypeScript build cache
 *.tsbuildinfo
 
