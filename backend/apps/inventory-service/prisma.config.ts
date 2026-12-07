@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
 
 const FALLBACK_URL =
-  'postgresql://postgres:postgres@localhost:5432/inventory_service?schema=public';
+  'postgresql://postgres:devpostgres@localhost:5433/restaurant_ordering?schema=inventory';
 
 function migrateUrl(): string {
   const raw =
