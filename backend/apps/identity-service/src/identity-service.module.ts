@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
 import { HealthController } from './health/health.controller.js';
+import { isDemoSeedingEnabled, seedDemoUsers } from './users/demo-users.seed.js';
 
 @Module({
   imports: [
@@ -68,6 +69,10 @@ export class IdentityServiceModule implements OnModuleInit {
       this.logger.warn(
         'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD not set - skipping SUPER_ADMIN seed',
       );
+    }
+
+    if (isDemoSeedingEnabled()) {
+      await seedDemoUsers(this.prisma, this.logger);
     }
   }
 }
