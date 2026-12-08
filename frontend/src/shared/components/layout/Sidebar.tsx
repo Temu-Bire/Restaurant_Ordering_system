@@ -15,6 +15,7 @@ import {
   LogOut,
   X,
   Star,
+  Building2,
 } from "lucide-react";
 import { cn } from "../../../lib/cn";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -48,6 +49,7 @@ export const navTranslationMap: Record<string, TranslationKey> = {
   Payments: "navPayments",
   Reports: "navReports",
   Users: "navUsers",
+  Branches: "navBranches",
   Settings: "navSettings",
   Reviews: "navReviews",
   "Menu & Availability": "navMenuAvailability",
@@ -68,6 +70,7 @@ const navIconMap: Record<string, React.ComponentType<{ className?: string }>> = 
   Reports: BarChart3,
   Reviews: Star,
   Users,
+  Branches: Building2,
   Settings,
 };
 

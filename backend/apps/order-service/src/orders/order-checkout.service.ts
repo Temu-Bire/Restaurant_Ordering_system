@@ -16,7 +16,7 @@ import { CatalogClient } from '../clients/catalog-client.js';
 import { IdentityClient } from '../clients/identity-client.js';
 import { TablesService } from '../tables/tables.service.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
-import { OutboxStorage } from '@app/messaging/outbox-storage.js';
+import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES, OrderPlacedPayload } from '@app/contracts/events.js';
 import { mergeItems, calculatePrepTimeMinutes } from './helpers/order-items.helper.js';
 import { toOrderResponse, orderInclude, OrderResponse } from './dto/order-response.js';
@@ -41,7 +41,7 @@ export class OrderCheckoutService {
     private readonly identity: IdentityClient,
     private readonly tables: TablesService,
     private readonly delivery: DeliveryService,
-    private readonly outbox: OutboxStorage,
+    private readonly outbox: TransactionalOutbox,
   ) {}
 
   async create(ctx: CreateOrderContext): Promise<OrderResponse> {

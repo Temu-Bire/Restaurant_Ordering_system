@@ -69,6 +69,8 @@ const CashierMenuPage = lazy(() => import("../features/menu/pages/CashierMenuPag
 const WaiterMenuPage = lazy(() => import("../features/menu/pages/WaiterMenuPage"));
 const BranchManagerMenuPage = lazy(() => import("../features/menu/pages/BranchManagerMenuPage"));
 const HQManagerMenuPage = lazy(() => import("../features/menu/pages/HQManagerMenuPage"));
+const BranchesPage = lazy(() => import("../features/branches/pages/BranchesPage"));
+const BranchSettingsPage = lazy(() => import("../features/settings/pages/BranchSettingsPage"));
 
 import GuestRoute from "./guards/GuestRoute";
 import ProtectedRoute from "./guards/ProtectedRoute";
@@ -138,6 +140,7 @@ const branchManagerNav: NavItem[] = [
   { label: "Staff", to: PATHS.branchManager.staff },
   { label: "Shifts", to: PATHS.branchManager.shifts },
   { label: "Reports", to: PATHS.branchManager.reports },
+  { label: "Settings", to: PATHS.branchManager.settings },
   { label: "Profile", to: PATHS.branchManager.profile },
 ];
 
@@ -147,6 +150,7 @@ const hqManagerNav: NavItem[] = [
   { label: "Menu", to: PATHS.hqManager.menu },
   { label: "Staff", to: PATHS.hqManager.staff },
   { label: "Reports", to: PATHS.hqManager.reports },
+  { label: "Settings", to: PATHS.hqManager.settings },
   { label: "Profile", to: PATHS.hqManager.profile },
 ];
 
@@ -296,6 +300,7 @@ export const router = createBrowserRouter([
               { path: PATHS.branchManager.staff, element: <LazyRoute><BranchManagerStaffPage /></LazyRoute> },
               { path: PATHS.branchManager.shifts, element: <LazyRoute><BranchManagerShiftsPage /></LazyRoute> },
               { path: PATHS.branchManager.reports, element: <LazyRoute><BranchManagerReportsPage /></LazyRoute> },
+              { path: PATHS.branchManager.settings, element: <LazyRoute><BranchSettingsPage /></LazyRoute> },
               { path: PATHS.branchManager.profile, element: <ProfilePage /> },
             ],
           },
@@ -312,10 +317,11 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <Navigate to={PATHS.hqManager.dashboard} replace /> },
               { path: PATHS.hqManager.dashboard, element: <LazyRoute><HQManagerDashboardPage /></LazyRoute> },
-              { path: PATHS.hqManager.branches, element: <LazyRoute><HQManagerMenuPage /></LazyRoute> },
+              { path: PATHS.hqManager.branches, element: <LazyRoute><BranchesPage /></LazyRoute> },
               { path: PATHS.hqManager.menu, element: <LazyRoute><HQManagerMenuPage /></LazyRoute> },
               { path: PATHS.hqManager.staff, element: <LazyRoute><HQManagerStaffPage /></LazyRoute> },
               { path: PATHS.hqManager.reports, element: <LazyRoute><HQManagerReportsPage /></LazyRoute> },
+              { path: PATHS.hqManager.settings, element: <LazyRoute><SettingsPage /></LazyRoute> },
               { path: PATHS.hqManager.profile, element: <ProfilePage /> },
             ],
           },
@@ -332,7 +338,7 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <Navigate to={PATHS.superAdmin.dashboard} replace /> },
               { path: PATHS.superAdmin.dashboard, element: <LazyRoute><SuperAdminDashboardPage /></LazyRoute> },
-              { path: PATHS.superAdmin.branches, element: <LazyRoute><HQManagerMenuPage /></LazyRoute> },
+              { path: PATHS.superAdmin.branches, element: <LazyRoute><BranchesPage /></LazyRoute> },
               { path: PATHS.superAdmin.users, element: <LazyRoute><UsersPage /></LazyRoute> },
               { path: PATHS.superAdmin.settings, element: <LazyRoute><SuperAdminSettingsPage /></LazyRoute> },
               { path: PATHS.superAdmin.reports, element: <LazyRoute><SuperAdminReportsPage /></LazyRoute> },

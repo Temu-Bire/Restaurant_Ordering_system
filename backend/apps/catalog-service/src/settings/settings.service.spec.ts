@@ -4,7 +4,7 @@ import { SettingsService } from './settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client-catalog';
 
 const mockPrisma = {
   settings: {

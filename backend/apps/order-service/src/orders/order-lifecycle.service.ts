@@ -13,7 +13,7 @@ import {
   TableStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { OutboxStorage } from '@app/messaging/outbox-storage.js';
+import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { CUSTOMER_CANCELLABLE_STATUSES } from './helpers/order-items.helper.js';
 import {
@@ -28,7 +28,8 @@ import { HandoverOrderDto } from './dto/handover-order.dto.js';
 export interface Actor {
   id: string;
   role: string;
-  branchMemberships?: Array<{ branchId: string; role: string }>;
+  globalRole?: string;
+  branchMemberships?: Array<{ branchId: string; role: string; isDefault?: boolean }>;
 }
 
 export const PERMITTED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -60,7 +61,7 @@ export class OrderLifecycleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orderQuery: OrderQueryService,
-    private readonly outbox: OutboxStorage,
+    private readonly outbox: TransactionalOutbox,
     @Optional() private readonly notifications?: any,
   ) {}
 
@@ -119,6 +120,70 @@ export class OrderLifecycleService {
     }, order);
   }
 
+  async assignTable(
+    id: string,
+    tableId: string,
+    actor: Actor,
+  ): Promise<OrderResponse> {
+    const order = await this.orderQuery.findRecord(id, actor);
+    if (order.type !== OrderType.DINE_IN) {
+      throw new BadRequestException('Tables can only be assigned to dine-in orders');
+    }
+
+    const table = await this.prisma.restaurantTable.findFirst({
+      where: { id: tableId, branchId: order.branchId },
+    });
+    if (!table) {
+      throw new NotFoundException('Table not found at this branch');
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (order.tableId && order.tableId !== table.id) {
+        await tx.restaurantTable.updateMany({
+          where: { id: order.tableId, activeOrderId: order.id },
+          data: { status: TableStatus.AVAILABLE, activeOrderId: null, heldUntil: null },
+        });
+      }
+
+      await tx.restaurantTable.update({
+        where: { id: table.id },
+        data: {
+          status: TableStatus.OCCUPIED,
+          activeOrderId: order.id,
+          heldUntil: null,
+        },
+      });
+
+      return tx.order.update({
+        where: { id: order.id },
+        data: {
+          tableId: table.id,
+          tableLabel: table.name,
+        },
+        include: orderInclude,
+      });
+    });
+
+    return toOrderResponse(updated);
+  }
+
+  async cleanupExpiredHolds(branchId?: string): Promise<{ releasedTables: number }> {
+    const now = new Date();
+    const res = await this.prisma.restaurantTable.updateMany({
+      where: {
+        ...(branchId ? { branchId } : {}),
+        status: TableStatus.RESERVED,
+        heldUntil: { lt: now },
+        activeOrderId: null,
+      },
+      data: {
+        status: TableStatus.AVAILABLE,
+        heldUntil: null,
+      },
+    });
+    return { releasedTables: res.count };
+  }
+
   async changeStatus(
     id: string,
     targetStatus: OrderStatus,
@@ -127,10 +192,11 @@ export class OrderLifecycleService {
     extraData?: Record<string, any>,
   ): Promise<OrderResponse> {
     const order = current ?? (await this.orderQuery.findRecord(id, actor));
+    const resolvedId = order.id;
 
     if (order.status === targetStatus) {
       const refreshed = await this.prisma.order.findUnique({
-        where: { id },
+        where: { id: resolvedId },
         include: orderInclude,
       });
       return toOrderResponse(refreshed!);
@@ -144,7 +210,7 @@ export class OrderLifecycleService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const latest = await tx.order.findUnique({ where: { id }, include: orderInclude });
+      const latest = await tx.order.findUnique({ where: { id: resolvedId }, include: orderInclude });
       if (!latest) throw new NotFoundException('Order not found');
       if (latest.status === targetStatus) {
         return toOrderResponse(latest);
@@ -176,7 +242,7 @@ export class OrderLifecycleService {
       }
 
       const txUpdated = await tx.order.update({
-        where: { id },
+        where: { id: resolvedId },
         data,
         include: orderInclude,
       });

@@ -1,8 +1,14 @@
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
+
+config({ path: resolve(process.cwd(), 'apps/order-service/.env') });
+
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { OrderServiceModule } from './order-service.module.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
+import { configureHttpApp, listenHttpApp } from '@app/common/bootstrap/http-app.js';
+
+const { OrderServiceModule } = await import('./order-service.module.js');
 
 async function bootstrap() {
   const app = await NestFactory.create(OrderServiceModule);
@@ -16,9 +22,8 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  const config = app.get(ConfigService);
-  const port = config.get<number>('port') ?? 3003;
-
-  await app.listen(port);
+  configureHttpApp(app, { serveUploads: true });
+  await listenHttpApp(app, 3014);
 }
-await bootstrap();
+
+void bootstrap();

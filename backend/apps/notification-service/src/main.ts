@@ -1,8 +1,10 @@
-import { NestFactory } from '@nestjs/core';
-import { NotificationServiceModule } from './notification-service.module.js';
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
 
-async function bootstrap() {
-  const app = await NestFactory.create(NotificationServiceModule);
-  await app.listen(process.env.PORT ?? 3009);
-}
-await bootstrap();
+config({ path: resolve(process.cwd(), 'apps/notification-service/.env') });
+
+import { startHttpService } from '@app/common/bootstrap/http-app.js';
+
+const { NotificationServiceModule } = await import('./notification-service.module.js');
+
+void startHttpService(NotificationServiceModule, { port: 3019 });

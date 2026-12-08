@@ -19,11 +19,11 @@ export default () => ({
     exchange: 'order.events',
   },
   catalog: {
-    url: process.env.CATALOG_SERVICE_URL || 'http://localhost:3002',
+    url: process.env.CATALOG_SERVICE_URL || 'http://localhost:3012/api',
     timeoutMs: parseInt(process.env.CATALOG_SERVICE_TIMEOUT_MS ?? '2000', 10),
   },
   identity: {
-    url: process.env.IDENTITY_SERVICE_URL || 'http://localhost:3001',
+    url: process.env.IDENTITY_SERVICE_URL || 'http://localhost:3011/api',
     timeoutMs: parseInt(process.env.IDENTITY_SERVICE_TIMEOUT_MS ?? '2000', 10),
   },
   // Automatic cancellation window for unconfirmed orders (minutes).

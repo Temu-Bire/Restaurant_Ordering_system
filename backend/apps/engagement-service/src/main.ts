@@ -1,8 +1,10 @@
-import { NestFactory } from '@nestjs/core';
-import { EngagementServiceModule } from './engagement-service.module.js';
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
 
-async function bootstrap() {
-  const app = await NestFactory.create(EngagementServiceModule);
-  await app.listen(process.env.PORT ?? 3008);
-}
-await bootstrap();
+config({ path: resolve(process.cwd(), 'apps/engagement-service/.env') });
+
+import { startHttpService } from '@app/common/bootstrap/http-app.js';
+
+const { EngagementServiceModule } = await import('./engagement-service.module.js');
+
+void startHttpService(EngagementServiceModule, { port: 3018 });

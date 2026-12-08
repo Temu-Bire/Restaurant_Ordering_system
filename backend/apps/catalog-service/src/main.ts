@@ -1,8 +1,14 @@
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
+
+config({ path: resolve(process.cwd(), 'apps/catalog-service/.env') });
+
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { CatalogServiceModule } from './catalog-service.module.js';
 import { HttpExceptionFilter } from '@app/common/error/http-exception.filter.js';
+import { configureHttpApp, listenHttpApp } from '@app/common/bootstrap/http-app.js';
+
+const { CatalogServiceModule } = await import('./catalog-service.module.js');
 
 async function bootstrap() {
   const app = await NestFactory.create(CatalogServiceModule);
@@ -16,9 +22,8 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  const config = app.get(ConfigService);
-  const port = config.get<number>('port') ?? 3002;
-
-  await app.listen(port);
+  configureHttpApp(app, { serveUploads: true });
+  await listenHttpApp(app, 3012);
 }
-await bootstrap();
+
+void bootstrap();

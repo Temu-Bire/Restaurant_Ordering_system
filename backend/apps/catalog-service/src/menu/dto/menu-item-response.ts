@@ -1,4 +1,4 @@
-import { Category, Food } from '@prisma/client';
+import type { Category, Food } from '@prisma/client-catalog';
 
 export type FoodWithCategory = Food & { category: Category };
 

@@ -3,6 +3,7 @@ import { OrderConfigModule } from './config/config.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { TablesModule } from './tables/tables.module.js';
 import { ReservationsModule } from './reservations/reservations.module.js';
@@ -16,6 +17,7 @@ import { OrderServiceService } from './order-service.service.js';
     PrismaModule,
     OutboxModule,
     MessagingModule,
+    AuthModule,
     OrdersModule,
     TablesModule,
     ReservationsModule,

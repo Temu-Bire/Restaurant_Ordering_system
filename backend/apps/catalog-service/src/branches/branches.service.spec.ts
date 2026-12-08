@@ -4,7 +4,7 @@ import { BranchesService } from './branches.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { NotFoundException, ConflictException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client-catalog';
 
 const mockPrisma = {
   branch: {

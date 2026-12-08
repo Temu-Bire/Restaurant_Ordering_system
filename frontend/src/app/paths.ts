@@ -62,6 +62,7 @@ export const PATHS = {
     staff: "/branch-manager/staff",
     shifts: "/branch-manager/shifts",
     reports: "/branch-manager/reports",
+    settings: "/branch-manager/settings",
     profile: "/branch-manager/profile",
   },
 
@@ -72,6 +73,7 @@ export const PATHS = {
     menu: "/hq-manager/menu",
     staff: "/hq-manager/staff",
     reports: "/hq-manager/reports",
+    settings: "/hq-manager/settings",
     profile: "/hq-manager/profile",
   },
 

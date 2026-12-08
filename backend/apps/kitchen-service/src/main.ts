@@ -1,8 +1,10 @@
-import { NestFactory } from '@nestjs/core';
-import { KitchenServiceModule } from './kitchen-service.module.js';
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
 
-async function bootstrap() {
-  const app = await NestFactory.create(KitchenServiceModule);
-  await app.listen(process.env.PORT ?? 3006);
-}
-await bootstrap();
+config({ path: resolve(process.cwd(), 'apps/kitchen-service/.env') });
+
+import { startHttpService } from '@app/common/bootstrap/http-app.js';
+
+const { KitchenServiceModule } = await import('./kitchen-service.module.js');
+
+void startHttpService(KitchenServiceModule, { port: 3016 });

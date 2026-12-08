@@ -1,8 +1,10 @@
-import { NestFactory } from '@nestjs/core';
-import { ApiGatewayModule } from './api-gateway.module.js';
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
 
-async function bootstrap() {
-  const app = await NestFactory.create(ApiGatewayModule);
-  await app.listen(process.env.PORT ?? 3000);
-}
-await bootstrap();
+config({ path: resolve(process.cwd(), 'apps/api-gateway/.env') });
+
+import { startHttpService } from '@app/common/bootstrap/http-app.js';
+
+const { ApiGatewayModule } = await import('./api-gateway.module.js');
+
+void startHttpService(ApiGatewayModule, { port: 3000 });

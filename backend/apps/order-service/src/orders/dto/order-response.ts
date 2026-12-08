@@ -1,34 +1,20 @@
 import {
   Order,
   OrderItem,
-  Payment,
   RestaurantTable,
-  User,
-  Address,
   Prisma,
+  OrderStatus,
+  OrderType,
 } from '@prisma/client';
-import { OrderStatus, OrderType } from '@prisma/client';
 
 export type OrderRecord = Order & {
-  items: (OrderItem & {})[];
-  payment: Payment | null;
+  items: OrderItem[];
   table: RestaurantTable | null;
-  customer?: Partial<User> | null;
-  address?: Address | null;
-  handoverStaff?: Partial<User> | null;
 };
 
 export const orderInclude = {
   items: true,
-  payment: true,
   table: true,
-  customer: {
-    select: { id: true, fullName: true, phone: true, email: true },
-  },
-  address: true,
-  handoverStaff: {
-    select: { id: true, fullName: true },
-  },
 } as const;
 
 export interface OrderItemLineResponse {
@@ -97,10 +83,12 @@ export const toApiOrderType = (type: OrderType) => {
 export const toApiOrderStatus = (status: OrderStatus) => status.toLowerCase();
 
 export const toOrderResponse = (order: OrderRecord): OrderResponse => {
-  const subtotal = order.subtotal?.toString?.() ?? order.subtotal ?? '0';
-  const deliveryFee = order.deliveryFee?.toString?.() ?? order.deliveryFee ?? '0';
-  const tax = order.tax?.toString?.() ?? order.tax ?? '0';
-  const total = order.total?.toString?.() ?? order.total ?? '0';
+  const subtotal = order.subtotal?.toString?.() ?? String(order.subtotal ?? '0');
+  const deliveryFee =
+    order.deliveryFee?.toString?.() ?? String(order.deliveryFee ?? '0');
+  const tax = order.tax?.toString?.() ?? String(order.tax ?? '0');
+  const total = order.total?.toString?.() ?? String(order.total ?? '0');
+  const normalizedPaymentStatus = String(order.paymentStatus ?? 'PENDING').toLowerCase();
 
   return {
     id: orderCode(order.number),
@@ -133,27 +121,23 @@ export const toOrderResponse = (order: OrderRecord): OrderResponse => {
       foodId: item.foodId,
       name: item.name,
       quantity: item.quantity,
-      unitPrice: item.unitPrice?.toString?.() ?? item.unitPrice ?? '0',
+      unitPrice: item.unitPrice?.toString?.() ?? String(item.unitPrice ?? '0'),
       lineTotal: item.unitPrice
         ? new Prisma.Decimal(item.unitPrice).mul(item.quantity).toString()
         : '0',
     })),
     handover: order.handoverAt
       ? {
-          staffName: order.handoverStaff?.fullName ?? 'Staff',
+          staffName: order.handoverStaffId ?? 'Staff',
           at: order.handoverAt.toISOString(),
           notes: order.handoverNotes ?? undefined,
         }
       : undefined,
     payment: {
-      id: order.payment?.id,
-      method: order.payment?.method ?? 'mobile',
-      status: order.payment?.status ?? 'unpaid',
-      paid: order.payment?.paid ?? false,
-      provider: order.payment?.provider ?? undefined,
-      transactionId: order.payment?.transactionId ?? undefined,
-      txRef: order.payment?.txRef ?? undefined,
-      checkoutUrl: order.payment?.checkoutUrl ?? order.payment?.paymentUrl ?? undefined,
+      id: order.paymentId ?? undefined,
+      method: 'mobile',
+      status: normalizedPaymentStatus,
+      paid: normalizedPaymentStatus === 'paid',
     },
   };
 };

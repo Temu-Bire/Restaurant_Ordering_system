@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client-catalog';
 
 // P2002 = unique value already exists
 // P2003 = foreign key problem (missing parent, or still in use)

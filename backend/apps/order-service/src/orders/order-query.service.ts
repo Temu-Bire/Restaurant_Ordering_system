@@ -88,10 +88,18 @@ export class OrderQueryService {
     return toOrderResponse(order);
   }
 
+  private buildIdFilter(id: string): Prisma.OrderWhereInput {
+    const codeMatch = /^ORD-(\d+)$/i.exec(id.trim());
+    if (codeMatch) {
+      return { number: parseInt(codeMatch[1], 10) };
+    }
+    return { id };
+  }
+
   async findRecord(id: string, actor: Actor): Promise<OrderRecord> {
     const order = await this.prisma.order.findFirst({
       where: {
-        id,
+        ...this.buildIdFilter(id),
         ...(actor.role === 'CUSTOMER' ? { customerId: actor.id } : {}),
         ...(this.branchFilter(actor) ? { branchId: this.branchFilter(actor)! } : {}),
       },
@@ -103,7 +111,10 @@ export class OrderQueryService {
 
   async findRecordForCustomer(id: string, customerId: string): Promise<OrderRecord> {
     const order = await this.prisma.order.findFirst({
-      where: { id, customerId },
+      where: {
+        ...this.buildIdFilter(id),
+        customerId,
+      },
       include: orderInclude,
     });
     if (!order) throw new NotFoundException('Order not found');
