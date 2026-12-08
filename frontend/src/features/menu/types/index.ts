@@ -4,10 +4,13 @@ export interface FoodItem {
   id: string;
   name: string;
   price: number;
+  globalPrice?: number;
   category: Category;
   description?: string;
   gradient?: string;
   available: boolean;
+  isManuallyAvailable?: boolean;
+  isStockOut?: boolean;
   imageUrl?: string | null;
   rating?: number;
   reviewCount?: number;

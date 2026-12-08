@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
-import { X, CheckCircle, XCircle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { X, CheckCircle, XCircle, Building2 } from "lucide-react";
 import Input from "../../../shared/components/ui/Input";
 import FilterTabs from "../../../shared/components/ui/FilterTabs";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
+import { useBranch } from "../../branches/hooks/useBranch";
 import {
   listFoods,
   listCategories,
@@ -20,6 +21,8 @@ interface StaffAvailabilityControlsProps {
 
 export default function StaffAvailabilityControls({ compact = false }: StaffAvailabilityControlsProps) {
   const { t } = useTranslation();
+  const { branches, selectedBranchId, selectedBranch, setSelectedBranchId, canSwitchBranch } =
+    useBranch();
   const [items, setItems] = useState<FoodItem[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [filter, setFilter] = useState("all");
@@ -29,10 +32,13 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [foods, cats] = await Promise.all([listFoods(), listCategories()]);
+      const [foods, cats] = await Promise.all([
+        listFoods({ branchId: selectedBranchId ?? undefined }),
+        listCategories(),
+      ]);
       setItems(foods.map(mapApiFoodToFoodItem));
       setCategories(cats);
     } catch (err) {
@@ -40,28 +46,49 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
     } finally {
       setLoading(false);
     }
-  }
+  }, [selectedBranchId]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   async function toggleAvailability(food: FoodItem) {
-    const next = !food.available;
+    if (!selectedBranchId) {
+      setBanner("No branch selected. Please select a branch first.");
+      return;
+    }
+
+    const next = !(food.isManuallyAvailable ?? food.available);
     setUpdatingId(food.id);
     // Optimistic update
     setItems((prev) =>
-      prev.map((item) => (item.id === food.id ? { ...item, available: next } : item))
+      prev.map((item) =>
+        item.id === food.id
+          ? {
+              ...item,
+              isManuallyAvailable: next,
+              available: next && !item.isStockOut,
+            }
+          : item
+      )
     );
 
     try {
-      await updateFoodAvailability(food.id, next);
+      await updateFoodAvailability(food.id, next, selectedBranchId);
       setBanner(`"${food.name}" is now marked as ${next ? "Available" : "Unavailable"}.`);
       setTimeout(() => setBanner(null), 3000);
     } catch (err) {
       // Revert on error
       setItems((prev) =>
-        prev.map((item) => (item.id === food.id ? { ...item, available: !next } : item))
+        prev.map((item) =>
+          item.id === food.id
+            ? {
+                ...item,
+                isManuallyAvailable: !next,
+                available: !next && !item.isStockOut,
+              }
+            : item
+        )
       );
       setBanner(err instanceof Error ? err.message : "Failed to update availability");
     } finally {
@@ -96,6 +123,32 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
           <button onClick={() => setBanner(null)} className="hover:opacity-75">
             <X className="size-3.5" />
           </button>
+        </div>
+      )}
+
+      {branches.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-muted">
+            <Building2 className="size-3.5 text-primary" />
+            <span>Branch:</span>
+            <strong className="text-foreground">
+              {selectedBranch?.name ?? "Select branch"}
+            </strong>
+          </span>
+          {canSwitchBranch && branches.length > 1 && (
+            <select
+              aria-label="Select Branch"
+              value={selectedBranchId ?? ""}
+              onChange={(e) => setSelectedBranchId(e.target.value || null)}
+              className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1 text-xs font-semibold text-foreground outline-none"
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       )}
 

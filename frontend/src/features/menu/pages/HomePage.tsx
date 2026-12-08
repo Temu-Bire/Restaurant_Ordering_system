@@ -10,6 +10,7 @@ import type { FoodItem } from "../types";
 import type { Order } from "../../orders/types";
 import { useCart } from "../../cart/hooks/useCart";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { useBranch } from "../../branches/hooks/useBranch";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { listFoods, listCategories, mapApiFoodToFoodItem, type ApiCategory } from "../api/menuApi";
 import { listMyOrders } from "../../orders/api/ordersApi";
@@ -20,22 +21,25 @@ export default function HomePage() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const { addItem, count, subtotal } = useCart();
+  const { selectedBranchId } = useBranch();
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
 
   useEffect(() => {
-    listFoods()
+    listFoods({ branchId: selectedBranchId ?? undefined })
       .then((items) => setFoods(items.map(mapApiFoodToFoodItem)))
       .catch(console.error);
 
-    listCategories().then(setCategories).catch(console.error);
+    listCategories()
+      .then((cats) => setCategories(cats.filter((c) => c.isActive !== false)))
+      .catch(console.error);
 
     listMyOrders()
       .then((orders) => setRecentOrders(orders.slice(0, 3)))
       .catch(console.error);
-  }, []);
+  }, [selectedBranchId]);
 
   const popular = foods.slice(0, 4);
   const firstName = user?.name ? user.name.split(" ")[0] : "Friend";

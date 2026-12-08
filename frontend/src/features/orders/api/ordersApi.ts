@@ -1,15 +1,40 @@
 import { api } from "../../../lib/apiClient";
-import type { Order, OrderStatus, OrderType, PaymentMethod, PaymentStatus } from "../types";
+import { getUserBranchId } from "../../../lib/session";
+import type {
+  Order,
+  OrderLine,
+  OrderStatus,
+  OrderType,
+  PaymentMethod,
+  PaymentStatus,
+} from "../types";
 
 export interface CreateOrderInput {
   type: OrderType;
+  branchId?: string;
   table?: string;
   partySize?: number;
   addressId?: string;
   pickupInstructions?: string;
   paymentMethod: PaymentMethod;
   paymentProvider?: string;
+  idempotencyKey?: string;
   items: { foodId: string; quantity: number }[];
+}
+
+export interface ListOrdersParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  branchId?: string;
+}
+
+export interface PaginatedOrdersResponse {
+  items: Order[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface VerifyPaymentResponse {
@@ -31,49 +56,289 @@ export interface VerifyPaymentResponse {
   };
 }
 
-export async function listOrders(): Promise<Order[]> {
-  return api.order.get<Order[]>("/orders");
+interface RawOrderLine {
+  id?: string;
+  foodId?: string;
+  name: string;
+  quantity: number;
+  price?: number | string;
+  unitPrice?: number | string;
+  review?: OrderLine["review"];
+}
+
+interface RawOrder {
+  id: string;
+  uuid?: string;
+  date: string;
+  branchId?: string;
+  type: string;
+  status: string;
+  paymentStatus?: string;
+  partySize?: number;
+  prepTimeMinutes?: number;
+  table?: string;
+  tableCapacity?: number;
+  customerName?: string;
+  customerPhone?: string;
+  deliveryAddress?: string;
+  deliveryAddressText?: string;
+  deliveryDistanceKm?: number | string;
+  pickupInstructions?: string;
+  subtotal?: number | string;
+  deliveryFee?: number | string;
+  tax?: number | string;
+  total: number | string;
+  lines?: RawOrderLine[];
+  handover?: Order["handover"];
+  payment?: {
+    id?: string;
+    method?: string;
+    status?: string;
+    paid?: boolean;
+    provider?: string;
+    transactionId?: string;
+    txRef?: string;
+    checkoutUrl?: string;
+  };
+}
+
+function toNumber(value: unknown, fallback = 0): number {
+  if (typeof value === "number" && !Number.isNaN(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+function normalizeOrderType(rawType: string): OrderType {
+  const normalized = rawType.trim().toLowerCase().replace(/_/g, "-");
+  if (normalized === "takeaway") return "takeaway";
+  if (normalized === "delivery") return "delivery";
+  return "dine-in";
+}
+
+function normalizeOrderStatus(rawStatus: string): OrderStatus {
+  return rawStatus.trim().toLowerCase().replace(/-/g, "_") as OrderStatus;
+}
+
+function normalizePaymentStatus(rawStatus?: string): PaymentStatus | undefined {
+  if (!rawStatus) return undefined;
+  return rawStatus.trim().toLowerCase() as PaymentStatus;
+}
+
+function normalizePaymentMethod(rawMethod?: string): PaymentMethod {
+  const m = (rawMethod ?? "mobile").trim().toLowerCase();
+  if (m === "cash" || m === "card" || m === "mobile") return m;
+  return "mobile";
+}
+
+export function mapApiOrderToOrder(raw: RawOrder): Order {
+  const paymentStatus = normalizePaymentStatus(
+    raw.payment?.status ?? raw.paymentStatus
+  );
+  const paid = raw.payment?.paid ?? paymentStatus === "paid";
+
+  return {
+    id: raw.id,
+    uuid: raw.uuid,
+    date: raw.date,
+    type: normalizeOrderType(raw.type),
+    status: normalizeOrderStatus(raw.status),
+    paymentStatus,
+    partySize: raw.partySize,
+    prepTimeMinutes: raw.prepTimeMinutes,
+    table: raw.table,
+    tableCapacity: raw.tableCapacity,
+    customerName: raw.customerName,
+    customerPhone: raw.customerPhone,
+    deliveryAddress: raw.deliveryAddress ?? raw.deliveryAddressText,
+    deliveryDistanceKm:
+      raw.deliveryDistanceKm !== undefined
+        ? toNumber(raw.deliveryDistanceKm)
+        : undefined,
+    pickupInstructions: raw.pickupInstructions,
+    subtotal: raw.subtotal !== undefined ? toNumber(raw.subtotal) : undefined,
+    deliveryFee:
+      raw.deliveryFee !== undefined ? toNumber(raw.deliveryFee) : undefined,
+    tax: raw.tax !== undefined ? toNumber(raw.tax) : undefined,
+    total: toNumber(raw.total),
+    lines: (raw.lines ?? []).map((line) => ({
+      id: line.id,
+      foodId: line.foodId,
+      name: line.name,
+      quantity: line.quantity,
+      price: toNumber(line.price ?? line.unitPrice),
+      review: line.review,
+    })),
+    handover: raw.handover,
+    payment: {
+      id: raw.payment?.id,
+      method: normalizePaymentMethod(raw.payment?.method),
+      status: paymentStatus ?? (paid ? "paid" : "unpaid"),
+      paid,
+      provider: raw.payment?.provider,
+      transactionId: raw.payment?.transactionId,
+      txRef: raw.payment?.txRef,
+      checkoutUrl: raw.payment?.checkoutUrl,
+    },
+  };
+}
+
+function toBackendOrderType(type: OrderType): "DINE_IN" | "TAKEAWAY" | "DELIVERY" {
+  if (type === "takeaway") return "TAKEAWAY";
+  if (type === "delivery") return "DELIVERY";
+  return "DINE_IN";
+}
+
+export async function listOrdersPaginated(
+  params?: ListOrdersParams
+): Promise<PaginatedOrdersResponse> {
+  const resolvedBranchId = params?.branchId ?? getUserBranchId() ?? undefined;
+  const query = new URLSearchParams();
+  if (params?.page !== undefined) query.set("page", String(params.page));
+  if (params?.limit !== undefined) query.set("limit", String(params.limit));
+  if (params?.status && params.status !== "all") {
+    query.set("status", params.status);
+  }
+  if (resolvedBranchId) query.set("branchId", resolvedBranchId);
+
+  const qs = query.toString();
+  const res = await api.order.get<
+    { items: RawOrder[]; total: number; page: number; pageSize: number; totalPages: number } | RawOrder[]
+  >(`/orders${qs ? `?${qs}` : ""}`, { branchId: resolvedBranchId });
+
+  if (Array.isArray(res)) {
+    return {
+      items: res.map(mapApiOrderToOrder),
+      total: res.length,
+      page: 1,
+      pageSize: res.length || 20,
+      totalPages: 1,
+    };
+  }
+
+  return {
+    items: (res.items ?? []).map(mapApiOrderToOrder),
+    total: res.total ?? 0,
+    page: res.page ?? 1,
+    pageSize: res.pageSize ?? 20,
+    totalPages: res.totalPages ?? 1,
+  };
+}
+
+export async function listOrders(params?: ListOrdersParams): Promise<Order[]> {
+  const res = await listOrdersPaginated({ limit: 100, ...params });
+  return res.items;
 }
 
 export async function listMyOrders(): Promise<Order[]> {
-  return api.order.get<Order[]>("/orders/mine");
+  const res = await api.order.get<RawOrder[]>("/orders/mine");
+  return (res ?? []).map(mapApiOrderToOrder);
 }
 
 export async function getOrder(id: string): Promise<Order> {
-  return api.order.get<Order>(`/orders/${id}`);
+  const res = await api.order.get<RawOrder>(`/orders/${id}`);
+  return mapApiOrderToOrder(res);
 }
 
 export async function createOrder(body: CreateOrderInput): Promise<Order> {
-  return api.order.post<Order>("/orders", body);
+  const resolvedBranchId = body.branchId ?? getUserBranchId() ?? undefined;
+  const payload = {
+    type: toBackendOrderType(body.type),
+    ...(resolvedBranchId ? { branchId: resolvedBranchId } : {}),
+    ...(body.partySize !== undefined ? { partySize: body.partySize } : {}),
+    ...(body.addressId ? { addressId: body.addressId } : {}),
+    ...(body.pickupInstructions
+      ? { pickupInstructions: body.pickupInstructions }
+      : {}),
+    ...(body.paymentMethod ? { paymentMethod: body.paymentMethod } : {}),
+    ...(body.paymentProvider ? { paymentProvider: body.paymentProvider } : {}),
+    ...(body.idempotencyKey ? { idempotencyKey: body.idempotencyKey } : {}),
+    items: body.items,
+  };
+
+  const res = await api.order.post<RawOrder>("/orders", payload, {
+    branchId: resolvedBranchId,
+  });
+  return mapApiOrderToOrder(res);
 }
 
-export async function updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
-  return api.order.patch<Order>(`/orders/${id}/status`, { status });
+export async function updateOrderStatus(
+  id: string,
+  status: OrderStatus,
+  branchId?: string
+): Promise<Order> {
+  const resolvedBranchId = branchId ?? getUserBranchId() ?? undefined;
+  const res = await api.order.patch<RawOrder>(
+    `/orders/${id}/status`,
+    { status },
+    { branchId: resolvedBranchId }
+  );
+  return mapApiOrderToOrder(res);
 }
 
-export async function handoverOrder(id: string, notes?: string): Promise<Order> {
-  return api.order.patch<Order>(`/orders/${id}/handover`, { notes });
+export async function handoverOrder(
+  id: string,
+  notes?: string,
+  branchId?: string
+): Promise<Order> {
+  const resolvedBranchId = branchId ?? getUserBranchId() ?? undefined;
+  const res = await api.order.patch<RawOrder>(
+    `/orders/${id}/handover`,
+    { notes },
+    { branchId: resolvedBranchId }
+  );
+  return mapApiOrderToOrder(res);
 }
 
 export async function cancelOrder(id: string): Promise<Order> {
-  return api.order.post<Order>(`/orders/${id}/cancel`);
+  const res = await api.order.post<RawOrder>(`/orders/${id}/cancel`);
+  return mapApiOrderToOrder(res);
 }
 
-export async function assignTable(id: string, tableId: string): Promise<Order> {
-  return api.order.patch<Order>(`/orders/${id}/table`, { tableId });
+export async function assignTable(
+  id: string,
+  tableId: string,
+  branchId?: string
+): Promise<Order> {
+  const resolvedBranchId = branchId ?? getUserBranchId() ?? undefined;
+  const res = await api.order.patch<RawOrder>(
+    `/orders/${id}/table`,
+    { tableId },
+    { branchId: resolvedBranchId }
+  );
+  return mapApiOrderToOrder(res);
 }
 
-export async function initiatePayment(orderId: string, provider: string = "Telebirr") {
+export async function cleanupExpiredHolds(
+  branchId?: string
+): Promise<{ releasedTables: number }> {
+  const resolvedBranchId = branchId ?? getUserBranchId() ?? undefined;
+  return api.order.post<{ releasedTables: number }>(
+    "/orders/cleanup-holds",
+    undefined,
+    { branchId: resolvedBranchId }
+  );
+}
+
+export async function initiatePayment(
+  orderId: string,
+  provider: string = "Telebirr"
+) {
   return api.payment.post(`/payments/order/${orderId}/initiate`, { provider });
 }
 
 export async function verifyPayment(
   paymentIdOrOrderId: string,
   outcome: "SUCCESS" | "FAILED" | "CANCELLED" | "EXPIRED",
-  transactionRef?: string,
+  transactionRef?: string
 ): Promise<VerifyPaymentResponse> {
-  return api.payment.post<VerifyPaymentResponse>(`/payments/${paymentIdOrOrderId}/verify`, {
-    outcome,
-    transactionRef,
-  });
+  return api.payment.post<VerifyPaymentResponse>(
+    `/payments/${paymentIdOrOrderId}/verify`,
+    {
+      outcome,
+      transactionRef,
+    }
+  );
 }

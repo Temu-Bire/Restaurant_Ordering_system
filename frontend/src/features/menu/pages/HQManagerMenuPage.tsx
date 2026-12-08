@@ -1,14 +1,10 @@
-import PageHeader from "../../../shared/components/layout/PageHeader";
 import MenuManagementPage from "./MenuManagementPage";
 
 export default function HQManagerMenuPage() {
   return (
-    <>
-      <PageHeader
-        title="Global Menu Management"
-        description="Manage menu across all branches"
-      />
-      <MenuManagementPage />
-    </>
+    <MenuManagementPage
+      title="Global Menu Management"
+      description="Manage menu items, categories, and per-branch overrides across all branches"
+    />
   );
 }
