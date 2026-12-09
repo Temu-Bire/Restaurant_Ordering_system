@@ -6,6 +6,7 @@ export const PATHS = {
   home: "/",
   login: "/login",
   register: "/register",
+  notifications: "/notifications",
 
   customer: {
     root: "/customer",
@@ -16,6 +17,8 @@ export const PATHS = {
     track: "/customer/orders/:id/track",
     receipt: "/customer/orders/:id/receipt",
     profile: "/customer/profile",
+    addresses: "/customer/addresses",
+    reservations: "/customer/reservations",
   },
 
   cashier: {

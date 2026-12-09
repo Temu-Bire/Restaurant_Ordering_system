@@ -21,13 +21,10 @@ const MyOrdersPage = lazy(() => import("../features/orders/pages/MyOrdersPage"))
 const OrderTrackingPage = lazy(() => import("../features/orders/pages/OrderTrackingPage"));
 const ReceiptPage = lazy(() => import("../features/payments/pages/ReceiptPage"));
 const ChapaCheckoutPage = lazy(() => import("../features/payments/pages/ChapaCheckoutPage"));
+const AddressesPage = lazy(() => import("../features/addresses/pages/AddressesPage"));
+const ReservationsPage = lazy(() => import("../features/orders/pages/ReservationsPage"));
 
 // Lazy-loaded existing staff/admin pages (reused for multiple roles)
-const StaffDashboardPage = lazy(() => import("../features/reports/pages/StaffDashboardPage"));
-const StaffMenuPage = lazy(() => import("../features/menu/pages/StaffMenuPage"));
-const AdminDashboardPage = lazy(() => import("../features/reports/pages/AdminDashboardPage"));
-const MenuManagementPage = lazy(() => import("../features/menu/pages/MenuManagementPage"));
-const ReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
 const UsersPage = lazy(() => import("../features/users/pages/UsersPage"));
 const SettingsPage = lazy(() => import("../features/settings/pages/SettingsPage"));
 
@@ -50,12 +47,6 @@ const SuperAdminReportsPage = lazy(() => import("../features/reports/pages/Super
 const SuperAdminSettingsPage = lazy(() => import("../features/reports/pages/SuperAdminSettingsPage"));
 
 // Lazy-loaded shared operational pages
-const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
-const TablesPage = lazy(() => import("../features/tables/pages/TablesPage"));
-const InventoryPage = lazy(() => import("../features/inventory/pages/InventoryPage"));
-const PaymentsPage = lazy(() => import("../features/payments/pages/PaymentsPage"));
-
-// Lazy-loaded role-specific operational pages
 const CashierOrdersPage = lazy(() => import("../features/orders/pages/CashierOrdersPage"));
 const WaiterOrdersPage = lazy(() => import("../features/orders/pages/WaiterOrdersPage"));
 const BranchManagerOrdersPage = lazy(() => import("../features/orders/pages/BranchManagerOrdersPage"));
@@ -71,6 +62,9 @@ const BranchManagerMenuPage = lazy(() => import("../features/menu/pages/BranchMa
 const HQManagerMenuPage = lazy(() => import("../features/menu/pages/HQManagerMenuPage"));
 const BranchesPage = lazy(() => import("../features/branches/pages/BranchesPage"));
 const BranchSettingsPage = lazy(() => import("../features/settings/pages/BranchSettingsPage"));
+
+// Lazy-loaded shared pages accessible to all roles
+const NotificationsPage = lazy(() => import("../features/notifications/pages/NotificationsPage"));
 
 import GuestRoute from "./guards/GuestRoute";
 import ProtectedRoute from "./guards/ProtectedRoute";
@@ -97,8 +91,11 @@ const customerNav: NavItem[] = [
   { label: "Home", to: PATHS.customer.home },
   { label: "Menu", to: PATHS.customer.menu },
   { label: "My Orders", to: PATHS.customer.orders },
-  { label: "Profile", to: PATHS.customer.profile },
   { label: "Cart", to: PATHS.customer.cart },
+  { label: "Addresses", to: PATHS.customer.addresses },
+  { label: "Reservations", to: PATHS.customer.reservations },
+  { label: "Notifications", to: PATHS.notifications },
+  { label: "Profile", to: PATHS.customer.profile },
 ];
 
 const cashierNav: NavItem[] = [
@@ -107,6 +104,7 @@ const cashierNav: NavItem[] = [
   { label: "Menu", to: PATHS.cashier.menu },
   { label: "Tables", to: PATHS.cashier.tables },
   { label: "Payments", to: PATHS.cashier.payments },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Profile", to: PATHS.cashier.profile },
 ];
 
@@ -115,12 +113,14 @@ const waiterNav: NavItem[] = [
   { label: "Orders", to: PATHS.waiter.orders },
   { label: "Tables", to: PATHS.waiter.tables },
   { label: "Menu", to: PATHS.waiter.menu },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Profile", to: PATHS.waiter.profile },
 ];
 
 const chefNav: NavItem[] = [
   { label: "Dashboard", to: PATHS.chef.dashboard },
   { label: "Kitchen Tickets", to: PATHS.chef.tickets },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Profile", to: PATHS.chef.profile },
 ];
 
@@ -128,6 +128,7 @@ const inventoryClerkNav: NavItem[] = [
   { label: "Dashboard", to: PATHS.inventoryClerk.dashboard },
   { label: "Inventory", to: PATHS.inventoryClerk.inventory },
   { label: "Alerts", to: PATHS.inventoryClerk.alerts },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Profile", to: PATHS.inventoryClerk.profile },
 ];
 
@@ -140,6 +141,7 @@ const branchManagerNav: NavItem[] = [
   { label: "Staff", to: PATHS.branchManager.staff },
   { label: "Shifts", to: PATHS.branchManager.shifts },
   { label: "Reports", to: PATHS.branchManager.reports },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Settings", to: PATHS.branchManager.settings },
   { label: "Profile", to: PATHS.branchManager.profile },
 ];
@@ -150,6 +152,7 @@ const hqManagerNav: NavItem[] = [
   { label: "Menu", to: PATHS.hqManager.menu },
   { label: "Staff", to: PATHS.hqManager.staff },
   { label: "Reports", to: PATHS.hqManager.reports },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Settings", to: PATHS.hqManager.settings },
   { label: "Profile", to: PATHS.hqManager.profile },
 ];
@@ -160,6 +163,7 @@ const superAdminNav: NavItem[] = [
   { label: "Users", to: PATHS.superAdmin.users },
   { label: "Settings", to: PATHS.superAdmin.settings },
   { label: "Reports", to: PATHS.superAdmin.reports },
+  { label: "Notifications", to: PATHS.notifications },
   { label: "Profile", to: PATHS.superAdmin.profile },
 ];
 
@@ -187,6 +191,7 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       { path: "/chapa-checkout/:txRef", element: <LazyRoute><ChapaCheckoutPage /></LazyRoute> },
+      { path: PATHS.notifications, element: <LazyRoute><NotificationsPage /></LazyRoute> },
 
       // Customer
       {
@@ -204,6 +209,8 @@ export const router = createBrowserRouter([
               { path: PATHS.customer.track, element: <LazyRoute><OrderTrackingPage /></LazyRoute> },
               { path: PATHS.customer.receipt, element: <LazyRoute><ReceiptPage /></LazyRoute> },
               { path: PATHS.customer.profile, element: <ProfilePage /> },
+              { path: PATHS.customer.addresses, element: <LazyRoute><AddressesPage /></LazyRoute> },
+              { path: PATHS.customer.reservations, element: <LazyRoute><ReservationsPage /></LazyRoute> },
             ],
           },
         ],

@@ -16,6 +16,9 @@ import {
   X,
   Star,
   Building2,
+  Bell,
+  Calendar,
+  MapPin,
 } from "lucide-react";
 import { cn } from "../../../lib/cn";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -53,6 +56,9 @@ export const navTranslationMap: Record<string, TranslationKey> = {
   Settings: "navSettings",
   Reviews: "navReviews",
   "Menu & Availability": "navMenuAvailability",
+  Notifications: "navNotifications",
+  Addresses: "navAddresses",
+  Reservations: "navReservations",
 };
 
 const navIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -72,6 +78,9 @@ const navIconMap: Record<string, React.ComponentType<{ className?: string }>> = 
   Users,
   Branches: Building2,
   Settings,
+  Notifications: Bell,
+  Addresses: MapPin,
+  Reservations: Calendar,
 };
 
 export default function Sidebar({
