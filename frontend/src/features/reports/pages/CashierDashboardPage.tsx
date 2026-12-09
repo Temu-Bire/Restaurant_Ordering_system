@@ -1,11 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Zap, Receipt, CreditCard, Banknote, Utensils, Truck, CheckCircle2, AlertTriangle, Users, Package } from "lucide-react";
+import { Zap, Receipt, CreditCard, Banknote, Utensils, Truck, CheckCircle2, AlertTriangle, Users } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Card from "../../../shared/components/ui/Card";
-import Badge from "../../../shared/components/ui/Badge";
-import Button from "../../../shared/components/ui/Button";
 import StatCard from "../../../shared/components/ui/StatCard";
 import OrderRow from "../../orders/components/OrderRow";
 import OrderDetailsModal from "../../orders/components/OrderDetailsModal";

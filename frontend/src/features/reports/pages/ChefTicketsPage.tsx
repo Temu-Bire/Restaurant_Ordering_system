@@ -1,20 +1,15 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
 import {
-  Zap,
   Flame,
   CheckCircle2,
   Truck,
   Utensils,
-  X,
   Check,
   Package,
   RefreshCw,
   Bell,
   ChefHat,
   Timer,
-  AlertTriangle,
-  XCircle,
 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
@@ -25,7 +20,6 @@ import OrderDetailsModal from "../../orders/components/OrderDetailsModal";
 import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
 import { updateOrderStatus } from "../../orders/api/ordersApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 import type { Order, OrderStatus } from "../../orders/types";
 
 type KitchenStatus = "preparing" | "ready" | "outForDelivery" | "all";
@@ -248,23 +242,23 @@ export default function ChefTicketsPage() {
                       <Badge
                         variant={
                           ticket.kitchenStatus === "preparing"
-                            ? "processing"
+                            ? "preparing"
                             : ticket.kitchenStatus === "ready"
-                            ? "ok"
-                            : "info"
+                            ? "ready"
+                            : "neutral"
                         }
                         className="text-xs font-bold"
                       >
                         {ticket.kitchenStatus}
                       </Badge>
                       {ticket.order.type === "delivery" && (
-                        <Badge variant="info" className="text-[10px] font-bold">
+                        <Badge variant="neutral" className="text-[10px] font-bold">
                           <Truck className="size-2.5 mr-0.5" />
                           Delivery
                         </Badge>
                       )}
                       {ticket.order.type === "takeaway" && (
-                        <Badge variant="secondary" className="text-[10px] font-bold">
+                        <Badge variant="neutral" className="text-[10px] font-bold">
                           <Package className="size-2.5 mr-0.5" />
                           Takeaway
                         </Badge>
@@ -285,12 +279,12 @@ export default function ChefTicketsPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {ticket.kitchenStatus === "preparing" && (
                       <>
-                        <Button
-                          size="sm"
-                          variant="success"
-                          onClick={() => handleUpdateStatus(ticket.order.id, "ready")}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
+                         <Button
+                           size="sm"
+                           variant="primary"
+                           onClick={() => handleUpdateStatus(ticket.order.id, "ready")}
+                           className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                         >
                           <Check className="size-3.5" />
                           <span>Mark Ready</span>
                         </Button>
@@ -314,7 +308,7 @@ export default function ChefTicketsPage() {
                         <Button
                           size="sm"
                           variant="primary"
-                          onClick={() => handleUpdateStatus(ticket.order.id, "outForDelivery")}
+                          onClick={() => handleUpdateStatus(ticket.order.id, "out_for_delivery")}
                           className="inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <Truck className="size-3.5" />
@@ -326,7 +320,7 @@ export default function ChefTicketsPage() {
                       <>
                         <Button
                           size="sm"
-                          variant="success"
+                          variant="primary"
                           onClick={() => handleUpdateStatus(ticket.order.id, "delivered")}
                           className="inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
@@ -337,7 +331,7 @@ export default function ChefTicketsPage() {
                     )}
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => setSelectedOrder(ticket.order)}
                       className="text-xs whitespace-nowrap"
                     >
@@ -359,12 +353,6 @@ export default function ChefTicketsPage() {
                         </div>
                         <div className="min-w-0">
                           <p className="font-medium text-foreground truncate">{line.name}</p>
-                          {line.notes && (
-                            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
-                              <AlertTriangle className="size-3" />
-                              <span>{line.notes}</span>
-                            </p>
-                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 text-xs text-muted">
@@ -384,7 +372,7 @@ export default function ChefTicketsPage() {
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => setSelectedOrder(ticket.order)}
                       className="text-xs"
                     >

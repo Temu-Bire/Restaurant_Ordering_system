@@ -14,9 +14,6 @@ import {
   Truck,
   XCircle,
   Users,
-  Building2,
-  Settings,
-  FileText,
 } from "lucide-react";
 
 import AreaChart from "../components/AreaChart";

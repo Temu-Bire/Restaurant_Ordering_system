@@ -5,30 +5,24 @@ import {
   CheckCircle2,
   AlertTriangle,
   XCircle,
-  Trash2,
+  AlertCircle,
+  Coins,
   ArrowUp,
   ArrowDown,
-  AlertCircle,
-  Zap,
-  Coins,
-  History,
+  Trash2,
 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Card from "../../../shared/components/ui/Card";
-import Badge from "../../../shared/components/ui/Badge";
 import Button from "../../../shared/components/ui/Button";
 import StatCard from "../../../shared/components/ui/StatCard";
 import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
-import type { Ingredient } from "../../inventory/types";
 
 export default function InventoryClerkDashboardPage() {
   const { t } = useTranslation();
   const [data, setData] = useState<StaffDashboardData | null>(null);
-  const [selectedItem, setSelectedItem] = useState<Ingredient | null>(null);
 
   async function loadDashboard() {
     try {
@@ -165,7 +159,6 @@ export default function InventoryClerkDashboardPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          setSelectedItem(item as any);
                           // Navigate to inventory page with filter
                         }}
                         className="text-xs"
@@ -211,7 +204,7 @@ export default function InventoryClerkDashboardPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          setSelectedItem(item as any);
+                          // Navigate to inventory page with filter
                         }}
                         className="text-xs"
                       >

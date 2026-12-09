@@ -7,13 +7,9 @@ import {
   Truck,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
-  Clock,
   X,
   Check,
   Package,
-  RefreshCw,
-  Bell,
 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
@@ -32,7 +28,7 @@ export default function ChefDashboardPage() {
   const { t } = useTranslation();
   const [data, setData] = useState<StaffDashboardData | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [filterStatus, setFilterStatus] = useState<"all" | OrderStatus>("all");
+  const [filterStatus, setFilterStatus] = useState<OrderStatus | "all">("all");
 
   async function loadDashboard() {
     try {
@@ -85,9 +81,9 @@ export default function ChefDashboardPage() {
   // Filter orders by status for kitchen view
   const getKitchenOrders = () => {
     const allOrders = [
-      ...(data.orders?.preparing || []).map((o) => ({ ...o, kitchenStatus: "preparing" as const })),
-      ...(data.orders?.ready || []).map((o) => ({ ...o, kitchenStatus: "ready" as const })),
-      ...(data.orders?.outForDelivery || []).map((o) => ({ ...o, kitchenStatus: "handover" as const })),
+      ...(data.orders?.preparing || []).map((o) => ({ ...o, kitchenStatus: "preparing" as OrderStatus })),
+      ...(data.orders?.ready || []).map((o) => ({ ...o, kitchenStatus: "ready" as OrderStatus })),
+      ...(data.orders?.outForDelivery || []).map((o) => ({ ...o, kitchenStatus: "out_for_delivery" as OrderStatus })),
     ];
 
     if (filterStatus === "all") return allOrders;
@@ -96,11 +92,11 @@ export default function ChefDashboardPage() {
 
   const kitchenOrders = getKitchenOrders();
 
-  const statusFilters: { value: "all" | OrderStatus; label: string; icon: React.ReactNode; count: number }[] = [
+  const statusFilters: { value: OrderStatus | "all"; label: string; icon: React.ReactNode; count: number }[] = [
     { value: "all", label: "All Tickets", icon: <Package className="size-4" />, count: kitchenOrders.length },
     { value: "preparing", label: "Preparing", icon: <Flame className="size-4" />, count: data.orders?.preparing?.length || 0 },
     { value: "ready", label: "Ready", icon: <CheckCircle2 className="size-4" />, count: data.orders?.ready?.length || 0 },
-    { value: "outForDelivery", label: "For Handover", icon: <Truck className="size-4" />, count: data.orders?.outForDelivery?.length || 0 },
+    { value: "out_for_delivery", label: "For Handover", icon: <Truck className="size-4" />, count: data.orders?.outForDelivery?.length || 0 },
   ];
 
   return (
@@ -218,7 +214,7 @@ export default function ChefDashboardPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                       <div className="flex items-center gap-3">
                         <span className="font-mono text-sm font-bold text-foreground">#{order.id}</span>
-                        <Badge variant={order.kitchenStatus === "preparing" ? "processing" : order.kitchenStatus === "ready" ? "ok" : "info"} className="text-xs font-bold">
+                        <Badge variant={order.kitchenStatus === "preparing" ? "preparing" : order.kitchenStatus === "ready" ? "ready" : "neutral"} className="text-xs font-bold">
                           {order.kitchenStatus}
                         </Badge>
                         <span className="text-xs text-muted">
@@ -230,15 +226,15 @@ export default function ChefDashboardPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         {order.kitchenStatus === "preparing" && (
-                          <Button
-                            size="sm"
-                            variant="success"
-                            onClick={() => handleUpdateStatus(order.id, "ready")}
-                            className="inline-flex items-center gap-1.5"
-                          >
-                            <Check className="size-3.5" />
-                            <span>Mark Ready</span>
-                          </Button>
+                            <Button
+                             size="sm"
+                             variant="primary"
+                             onClick={() => handleUpdateStatus(order.id, "ready")}
+                             className="inline-flex items-center gap-1.5"
+                           >
+                             <Check className="size-3.5" />
+                             <span>Mark Ready</span>
+                           </Button>
                         )}
                         {order.kitchenStatus === "ready" && order.type !== "delivery" && (
                           <Button
@@ -255,17 +251,17 @@ export default function ChefDashboardPage() {
                           <Button
                             size="sm"
                             variant="primary"
-                            onClick={() => handleUpdateStatus(order.id, "outForDelivery")}
+                            onClick={() => handleUpdateStatus(order.id, "out_for_delivery")}
                             className="inline-flex items-center gap-1.5"
                           >
                             <Truck className="size-3.5" />
                             <span>Handover</span>
                           </Button>
                         )}
-                        {order.kitchenStatus === "handover" && (
+                        {order.kitchenStatus === "delivered" && (
                           <Button
                             size="sm"
-                            variant="success"
+                            variant="primary"
                             onClick={() => handleUpdateStatus(order.id, "delivered")}
                             className="inline-flex items-center gap-1.5"
                           >
@@ -275,7 +271,7 @@ export default function ChefDashboardPage() {
                         )}
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="outline"
                           onClick={() => setSelectedOrder(order)}
                           className="text-xs"
                         >
@@ -294,11 +290,6 @@ export default function ChefDashboardPage() {
                           <span className="font-medium text-foreground truncate pr-2">
                             {line.name} × {line.quantity}
                           </span>
-                          {line.notes && (
-                            <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                              ⚠ {line.notes}
-                            </span>
-                          )}
                         </div>
                       ))}
                     </div>

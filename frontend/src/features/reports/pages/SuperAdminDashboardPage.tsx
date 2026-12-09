@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   BarChart3,
-  Package,
   AlertTriangle,
   Zap,
   Flame,
@@ -16,8 +15,6 @@ import {
   Users,
   Building2,
   Settings,
-  FileText,
-  TrendingUp,
   Shield,
   Database,
   Globe,
@@ -25,7 +22,6 @@ import {
 
 import AreaChart from "../components/AreaChart";
 import PageHeader from "../../../shared/components/layout/PageHeader";
-import Badge from "../../../shared/components/ui/Badge";
 import Button from "../../../shared/components/ui/Button";
 import Card from "../../../shared/components/ui/Card";
 import Select from "../../../shared/components/ui/Select";
@@ -54,7 +50,6 @@ export default function SuperAdminDashboardPage() {
 
   const today = data.today;
   const inventory = data.inventory;
-  const delivery = data.delivery;
   const report = data.report;
 
   return (

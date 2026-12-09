@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "../../../lib/cn";
 
 interface CardProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
-  title?: string;
+  title?: string | ReactNode;
   description?: string;
   action?: ReactNode;
 }

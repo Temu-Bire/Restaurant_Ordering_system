@@ -101,7 +101,7 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
             name: f.name,
             price: f.price,
             category: f.category.name.toLowerCase(),
-            description: f.description,
+            description: f.description ?? undefined,
             gradient: "from-orange-400 to-orange-600",
             available: f.isAvailable,
           }))

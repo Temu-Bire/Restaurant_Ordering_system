@@ -1,19 +1,10 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
-  Package,
   CheckCircle2,
   AlertTriangle,
   XCircle,
-  Trash2,
   ArrowUp,
-  ArrowDown,
-  AlertCircle,
-  Zap,
-  Coins,
-  History,
-  Filter,
-  Download,
 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
@@ -24,9 +15,7 @@ import StatCard from "../../../shared/components/ui/StatCard";
 import FilterTabs from "../../../shared/components/ui/FilterTabs";
 import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
-import type { Ingredient } from "../../inventory/types";
 
 type AlertFilter = "all" | "out_of_stock" | "low_stock";
 
@@ -169,8 +158,12 @@ export default function InventoryClerkAlertsPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-muted mt-0.5">
-                      Current: <span className="font-mono font-bold text-foreground">{item.stock}</span> {item.unit}
-                      {item.min !== undefined && (
+                      Current:{item.alertType === "out_of_stock" ? (
+                        <span className="font-mono font-bold text-foreground">—</span>
+                      ) : (
+                        <span className="font-mono font-bold text-foreground">{item.stock}</span>
+                      )} {item.unit}
+                      {item.alertType === "out_of_stock" ? null : item.min !== undefined && (
                         <> / Minimum: <span className="font-mono font-bold text-muted">{item.min}</span> {item.unit}</>
                       )}
                     </p>
