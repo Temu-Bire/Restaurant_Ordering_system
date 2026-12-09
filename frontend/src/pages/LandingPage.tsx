@@ -42,28 +42,28 @@ export default function LandingPage() {
             .filter((item) => item.isAvailable)
             .slice(0, 8)
             .map((item) => {
-              const matched = undefined;
-              return {
-                id: item.id,
-                name: item.name,
-                subtitle: matched?.subtitle || item.category?.name || "Authentic Specialty",
-                description:
-                  item.description ||
-                  matched?.description ||
-                  "Freshly cooked Ethiopian dish prepared with care.",
-                ingredients: matched?.ingredients || [
-                  "Fresh Ingredients",
-                  "Spices",
-                  "Teff Injera",
-                ],
-                price: Number(item.price) || matched?.price || 450,
-                imageUrl: item.imageUrl
-                  ? resolveCatalogImageUrl(item.imageUrl)
-                  : matched?.imageUrl || "/images/injera-special.png",
-                category: item.category?.name || "specialty",
-              };
-            });
-          if (mapped.length > 0) {\n            setDishes(mapped);\n          }
+            return {
+              id: item.id,
+              name: item.name,
+              subtitle: item.category?.name || "Authentic Specialty",
+              description:
+                item.description ||
+                "Freshly cooked Ethiopian dish prepared with care.",
+              ingredients: [
+                "Fresh Ingredients",
+                "Spices",
+                "Teff Injera",
+              ],
+              price: Number(item.price) || 450,
+              imageUrl: item.imageUrl
+                ? resolveCatalogImageUrl(item.imageUrl)
+                : "/images/injera-special.png",
+              category: item.category?.name || "specialty",
+            };
+          });
+          if (mapped.length > 0) {
+            setDishes(mapped);
+          }
         }
       })
       .catch((err) => console.log("Using signature Ethiopian menu fallback:", err));
