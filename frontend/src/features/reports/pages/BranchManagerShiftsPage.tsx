@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
 import {
   Calendar,
   Clock,
@@ -8,8 +7,6 @@ import {
   Pencil,
   Trash2,
   AlertCircle,
-  Sun,
-  Moon,
   RotateCcw,
 } from "lucide-react";
 
@@ -19,8 +16,7 @@ import Button from "../../../shared/components/ui/Button";
 import Card from "../../../shared/components/ui/Card";
 import DataTable, { type Column } from "../../../shared/components/ui/DataTable";
 import FilterTabs from "../../../shared/components/ui/FilterTabs";
-import { useTranslation } from "../../../shared/hooks/useTranslation";
-import ConfirmDialog from "../../../shared/components/ui/ConfirmDialog";
+import { listShifts, listShiftAssignments } from "../../workforce/api/workforceApi";
 
 type ShiftTemplate = {
   id: string;
@@ -44,44 +40,25 @@ type ShiftAssignment = {
 type Filter = "all" | "this_week" | "next_week" | "this_month";
 
 export default function BranchManagerShiftsPage() {
-  const { t } = useTranslation();
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [assignments, setAssignments] = useState<ShiftAssignment[]>([]);
   const [filter, setFilter] = useState<Filter>("this_week");
   const [loadError, setLoadError] = useState("");
 
-  // Mock data for now - replace with actual API calls
   useEffect(() => {
-    // TODO: Replace with actual API calls to workforce service
-    // const loadData = async () => {
-    //   try {
-    //     const [templatesRes, assignmentsRes] = await Promise.all([
-    //       api.workforce.get<ShiftTemplate[]>("/shifts/templates"),
-    //       api.workforce.get<ShiftAssignment[]>("/shifts/assignments"),
-    //     ]);
-    //     setTemplates(templatesRes);
-    //     setAssignments(assignmentsRes);
-    //   } catch (err) {
-    //     setLoadError(err instanceof Error ? err.message : "Failed to load shifts");
-    //   }
-    // };
-    // void loadData();
-    
-    // Mock data
-    setTemplates([
-      { id: "1", name: "Morning Shift", startTime: "06:00", endTime: "14:00", daysOfWeek: [1,2,3,4,5], branchId: "1" },
-      { id: "2", name: "Evening Shift", startTime: "14:00", endTime: "22:00", daysOfWeek: [1,2,3,4,5,6], branchId: "1" },
-      { id: "3", name: "Night Shift", startTime: "22:00", endTime: "06:00", daysOfWeek: [1,2,3,4,5,6,0], branchId: "1" },
-      { id: "4", name: "Weekend Brunch", startTime: "08:00", endTime: "16:00", daysOfWeek: [0,6], branchId: "1" },
-    ]);
-    
-    setAssignments([
-      { id: "1", employeeId: "1", employeeName: "John Doe", shiftTemplateId: "1", shiftName: "Morning Shift", date: "2026-12-09", status: "scheduled" },
-      { id: "2", employeeId: "2", employeeName: "Jane Smith", shiftTemplateId: "2", shiftName: "Evening Shift", date: "2026-12-09", status: "scheduled" },
-      { id: "3", employeeId: "3", employeeName: "Mike Johnson", shiftTemplateId: "3", shiftName: "Night Shift", date: "2026-12-09", status: "scheduled" },
-      { id: "4", employeeId: "1", employeeName: "John Doe", shiftTemplateId: "1", shiftName: "Morning Shift", date: "2026-12-10", status: "scheduled" },
-      { id: "5", employeeId: "4", employeeName: "Sarah Wilson", shiftTemplateId: "4", shiftName: "Weekend Brunch", date: "2026-12-13", status: "scheduled" },
-    ]);
+    const loadData = async () => {
+      try {
+        const [templatesRes, assignmentsRes] = await Promise.all([
+          listShifts(),
+          listShiftAssignments(),
+        ]);
+        setTemplates(templatesRes);
+        setAssignments(assignmentsRes);
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : "Failed to load shifts");
+      }
+    };
+    void loadData();
   }, []);
 
   const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -120,7 +97,7 @@ export default function BranchManagerShiftsPage() {
       cell: (a) => {
         const statusMap: Record<string, import("../../../shared/components/ui/Badge").BadgeVariant> = {
           scheduled: "neutral",
-          confirmed: "info",
+          confirmed: "pending",
           completed: "ok",
           cancelled: "failed",
         };
