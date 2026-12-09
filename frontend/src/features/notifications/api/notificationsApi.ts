@@ -26,3 +26,7 @@ export async function markNotificationAsRead(id: string): Promise<AppNotificatio
 export async function markAllNotificationsAsRead(): Promise<{ count: number }> {
   return api.notification.patch<{ count: number }>("/notifications/mark-all-read");
 }
+
+export async function deleteNotification(id: string): Promise<void> {
+  await api.notification.delete(`/notifications/${id}`);
+}
