@@ -1,4 +1,5 @@
 import { Module, OnModuleInit, Logger } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CommonModule } from '@app/common/common.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
@@ -9,10 +10,10 @@ import { CashSessionsModule } from './cash-sessions/cash-sessions.module.js';
 import { EventsModule } from './events/events.module.js';
 import { PaymentServiceController } from './payment-service.controller.js';
 import { PaymentServiceService } from './payment-service.service.js';
-import { ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
     CommonModule,
     PrismaModule,
     OutboxModule,

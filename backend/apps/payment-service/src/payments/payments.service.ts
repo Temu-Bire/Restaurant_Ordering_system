@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  Inject,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -13,7 +14,7 @@ import {
 } from '@prisma/client-payment';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
-import { type OutboxStorage } from '@app/messaging/outbox-storage.js';
+import { OUTBOX_STORAGE, type OutboxStorage } from '@app/messaging/outbox-storage.js';
 import { EVENT_NAMES, DomainEvent } from '@app/contracts/events.js';
 import { RecordPaymentDto } from './dto/record-payment.dto.js';
 import { VerifyPaymentDto, PaymentVerificationOutcome } from './dto/verify-payment.dto.js';
@@ -34,7 +35,7 @@ export class PaymentsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly outboxStorage: OutboxStorage,
+    @Inject(OUTBOX_STORAGE) private readonly outboxStorage: OutboxStorage,
     private readonly transactionalOutbox: TransactionalOutbox,
     private readonly receiptService: ReceiptService,
     private readonly config: ConfigService,

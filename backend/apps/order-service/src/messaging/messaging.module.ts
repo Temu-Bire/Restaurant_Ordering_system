@@ -16,6 +16,7 @@ import { PrismaModule } from '../prisma/prisma.module.js';
     RabbitMqConsumer,
     TransactionalOutbox,
     MessagingService,
+    { provide: String, useValue: 'order.events' },
   ],
   exports: [
     OutboxProcessor,

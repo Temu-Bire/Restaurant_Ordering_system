@@ -5,10 +5,10 @@ import {
   IsString,
   MaxLength,
   Min,
-  Type,
-} from 'class-transformer';
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { IsDateString } from 'class-validator';
-import { InventoryCategory, InventoryStatus } from '@prisma/client';
+import { InventoryCategory, InventoryStatus } from '@prisma/client-inventory';
 
 export class CreateIngredientDto {
   @IsString()

@@ -10,11 +10,12 @@ import { DeliveryModule } from './delivery/delivery.module.js';
 import { EventsModule } from './events/events.module.js';
 import { NotificationServiceController } from './notification-service.controller.js';
 import { NotificationServiceService } from './notification-service.service.js';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
     CommonModule,
+    ConfigModule,
     PrismaModule,
     OutboxModule,
     InboxModule,

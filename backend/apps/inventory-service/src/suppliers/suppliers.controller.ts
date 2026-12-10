@@ -17,7 +17,7 @@ import {
   Roles,
   JwtAuthGuard,
 } from '@app/common/auth';
-import { Role, JwtPayload } from '@app/contracts/roles.js';
+import { Role, type JwtPayload } from '@app/contracts/roles.js';
 import { UseGuards } from '@nestjs/common';
 import { CreateSupplierDto } from './dto/create-supplier.dto.js';
 import { UpdateSupplierDto } from './dto/update-supplier.dto.js';

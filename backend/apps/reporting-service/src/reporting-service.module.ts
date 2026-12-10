@@ -8,11 +8,12 @@ import { ReportsModule } from './reports/reports.module.js';
 import { EventsModule } from './events/events.module.js';
 import { ReportingServiceController } from './reporting-service.controller.js';
 import { ReportingServiceService } from './reporting-service.service.js';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
     CommonModule,
+    ConfigModule,
     PrismaModule,
     OutboxModule,
     InboxModule,

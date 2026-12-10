@@ -2,6 +2,7 @@
 import { InventoryServiceController } from './inventory-service.controller.js';
 import { InventoryServiceService } from './inventory-service.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { InboxModule } from './inbox/inbox.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { IngredientsModule } from './ingredients/ingredients.module.js';
 import { StockModule } from './stock/stock.module.js';
@@ -17,6 +18,7 @@ import { CommonModule } from '@app/common/common.module.js';
   imports: [
     CommonModule,
     PrismaModule,
+    InboxModule,
     OutboxModule,
     IngredientsModule,
     StockModule,

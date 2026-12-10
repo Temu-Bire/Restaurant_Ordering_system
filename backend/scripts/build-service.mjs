@@ -1,5 +1,5 @@
 import { transformFile } from '@swc/core';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 const service = process.argv[2];
@@ -11,6 +11,35 @@ if (!service) {
 const root = process.cwd();
 const outRoot = join(root, '.run', service);
 const inputRoots = [join('apps', service, 'src'), 'libs'];
+
+// Map service names to their Prisma client package names
+const prismaClientMap = {
+  'identity-service': '@prisma/client-identity',
+  'catalog-service': '@prisma/client-catalog',
+  'order-service': '@prisma/client-order',
+  'kitchen-service': '@prisma/client-kitchen',
+  'payment-service': '@prisma/client-payment',
+  'inventory-service': '@prisma/client-inventory',
+  'workforce-service': '@prisma/client-workforce',
+  'engagement-service': '@prisma/client-engagement',
+  'notification-service': '@prisma/client-notification',
+  'reporting-service': '@prisma/client-reporting',
+};
+
+function copyPrismaClient(serviceName, outDir) {
+  const clientPkg = prismaClientMap[serviceName];
+  if (!clientPkg) return;
+
+  const srcDir = join(root, 'node_modules', clientPkg);
+  const destDir = join(outDir, 'node_modules', clientPkg);
+
+  if (existsSync(srcDir)) {
+    cpSync(srcDir, destDir, { recursive: true });
+    console.log(`Copied ${clientPkg} to .run/${serviceName}/node_modules/`);
+  } else {
+    console.warn(`Prisma client ${clientPkg} not found at ${srcDir}`);
+  }
+}
 
 const options = {
   jsc: {
@@ -49,8 +78,11 @@ for (const inputRoot of inputRoots) {
     const outFile = join(outRoot, relative(root, file)).replace(/\.ts$/, '.js');
     const result = await transformFile(file, { ...options, filename: file });
     const code = result.code.replace(
-      /(["'])(\.{1,2}\/(?:[^"']*\/)?src)\1/g,
-      '$1$2/index.js$1',
+      /(["'])((?:\.{1,2}\/)+(?:libs\/)?(?:common|contracts|messaging)\/src(?:\/[^"']*?(?!\.[^/]*$))?)\1/g,
+      (match, quote, path) => {
+        if (path.endsWith('.js')) return match;
+        return `${quote}${path}/index.js${quote}`;
+      },
     );
 
     mkdirSync(dirname(outFile), { recursive: true });
@@ -61,5 +93,8 @@ for (const inputRoot of inputRoots) {
     compiled += 1;
   }
 }
+
+// Copy Prisma client for this service
+copyPrismaClient(service, outRoot);
 
 console.log(`Compiled ${compiled} files for ${service} into .run/${service}`);

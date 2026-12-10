@@ -10,11 +10,12 @@ import { ReviewsModule } from './reviews/reviews.module.js';
 import { EventsModule } from './events/events.module.js';
 import { EngagementServiceController } from './engagement-service.controller.js';
 import { EngagementServiceService } from './engagement-service.service.js';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
     CommonModule,
+    ConfigModule,
     PrismaModule,
     OutboxModule,
     InboxModule,

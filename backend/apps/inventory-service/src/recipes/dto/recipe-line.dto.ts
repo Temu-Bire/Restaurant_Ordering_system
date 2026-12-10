@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsUUID, Min, ValidateNested } from 'class-validator';
+import { IsNumber, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
 
 export class RecipeLineDto {
   @IsUUID()

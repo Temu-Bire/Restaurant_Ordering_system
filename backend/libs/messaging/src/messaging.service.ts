@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional, Inject } from '@nestjs/common';
 import { RabbitMqPublisher } from './rabbitmq-publisher.js';
 import { RabbitMqConsumer } from './rabbitmq-consumer.js';
 import { TransactionalOutbox } from './transactional-outbox.js';
@@ -15,7 +15,7 @@ export class MessagingService {
   constructor(
     private readonly publisher: RabbitMqPublisher,
     private readonly consumer: RabbitMqConsumer,
-    private readonly outbox: TransactionalOutbox,
+    @Optional() @Inject(TransactionalOutbox) private readonly outbox?: TransactionalOutbox,
   ) {}
 
   /**
@@ -54,6 +54,9 @@ export class MessagingService {
     event: { id?: string; type: string; version: number; data: unknown; occurredAt: string; correlationId: string; branchId: string | null },
     tx?: unknown,
   ): Promise<string> {
+    if (!this.outbox) {
+      throw new Error('TransactionalOutbox not available. Provide it in your service module.');
+    }
     return this.outbox.save(event, tx);
   }
 
@@ -61,6 +64,9 @@ export class MessagingService {
    * Publish all pending outbox entries.
    */
   async publishPendingOutbox(exchange: string): Promise<void> {
-    await this.publisher.publishPendingOutbox(exchange);
+    if (!this.outbox) {
+      throw new Error('TransactionalOutbox not available. Provide it in your service module.');
+    }
+    return this.publisher.publishPendingOutbox(exchange);
   }
 }

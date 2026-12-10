@@ -17,7 +17,7 @@ import {
   Roles,
   JwtAuthGuard,
 } from '@app/common/auth';
-import { Role, JwtPayload } from '@app/contracts/roles.js';
+import { Role, type JwtPayload } from '@app/contracts/roles.js';
 import { UseGuards } from '@nestjs/common';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto.js';
 import { ReceivePurchaseOrderDto } from './dto/receive-purchase-order.dto.js';

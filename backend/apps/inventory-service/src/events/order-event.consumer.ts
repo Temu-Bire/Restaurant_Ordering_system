@@ -1,7 +1,7 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Inject } from '@nestjs/common';
 import { MessagingService } from '@app/messaging/messaging.service.js';
 import { StockService } from '../stock/stock.service.js';
-import { OutboxStorage } from '@app/messaging/outbox-storage.js';
+import { OUTBOX_STORAGE, type OutboxStorage } from '@app/messaging/outbox-storage.js';
 import { EVENT_NAMES, DomainEvent } from '@app/contracts/events.js';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class OrderEventConsumer implements OnModuleInit {
   constructor(
     private readonly messaging: MessagingService,
     private readonly stockService: StockService,
-    private readonly outbox: OutboxStorage,
+    @Inject(OUTBOX_STORAGE) private readonly outbox: OutboxStorage,
   ) {}
 
   async onModuleInit(): Promise<void> {

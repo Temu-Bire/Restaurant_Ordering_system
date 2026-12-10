@@ -19,7 +19,7 @@ import {
   Roles,
   JwtAuthGuard,
 } from '@app/common/auth';
-import { Role, JwtPayload } from '@app/contracts/roles.js';
+import { Role, type JwtPayload } from '@app/contracts/roles.js';
 import { UseGuards } from '@nestjs/common';
 import { SaveRecipeDto } from './dto/save-recipe.dto.js';
 import { RecipesService } from './recipes.service.js';

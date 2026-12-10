@@ -10,11 +10,12 @@ import { AttendanceModule } from './attendance/attendance.module.js';
 import { EventsModule } from './events/events.module.js';
 import { WorkforceServiceController } from './workforce-service.controller.js';
 import { WorkforceServiceService } from './workforce-service.service.js';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
     CommonModule,
+    ConfigModule,
     PrismaModule,
     OutboxModule,
     InboxModule,

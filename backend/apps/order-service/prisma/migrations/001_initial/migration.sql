@@ -246,5 +246,5 @@ ALTER TABLE "Reservation"
   ADD CONSTRAINT "reservation_no_overlap"
   EXCLUDE USING gist (
     "tableId" WITH =,
-    tstzrange("reservationAt", "reservationAt" + make_interval(mins => "durationMinutes")) WITH &&
+    tsrange("reservationAt", "reservationAt" + ("durationMinutes" * interval '1 minute')) WITH &&
   ) WHERE ("status" <> 'CANCELLED');
