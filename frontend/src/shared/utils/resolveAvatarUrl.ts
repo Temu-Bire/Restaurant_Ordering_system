@@ -10,9 +10,7 @@ export function resolveAvatarUrl(url?: string | null): string | null {
   }
 
   const rawBase =
-    (import.meta.env.VITE_API_IDENTITY_URL as string) ||
-    (import.meta.env.VITE_API_URL as string) ||
-    "";
+    (import.meta.env.VITE_API_GATEWAY_URL as string) || "http://localhost:3000";
   const serverOrigin = rawBase.replace(/\/api\/?$/, "");
   const normalizedPath = url.startsWith("/") ? url : `/${url}`;
   return `${serverOrigin}${normalizedPath}`;

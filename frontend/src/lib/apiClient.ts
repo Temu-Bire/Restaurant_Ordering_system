@@ -19,17 +19,25 @@ export class ApiError extends Error {
   }
 }
 
+const normalizeOrigin = (value: string) =>
+  value.replace(/\/+$/, "").replace(/\/api$/, "");
+
+const gatewayUrl = normalizeOrigin(
+  ((import.meta.env.VITE_API_GATEWAY_URL as string) || "").trim() ||
+    "http://localhost:3000",
+);
+
 const SERVICE_URLS = {
-  identity: (import.meta.env.VITE_API_IDENTITY_URL as string) || "http://localhost:3011",
-  catalog: (import.meta.env.VITE_API_CATALOG_URL as string) || "http://localhost:3012",
-  inventory: (import.meta.env.VITE_API_INVENTORY_URL as string) || "http://localhost:3013",
-  order: (import.meta.env.VITE_API_ORDER_URL as string) || "http://localhost:3014",
-  payment: (import.meta.env.VITE_API_PAYMENT_URL as string) || "http://localhost:3015",
-  kitchen: (import.meta.env.VITE_API_KITCHEN_URL as string) || "http://localhost:3016",
-  workforce: (import.meta.env.VITE_API_WORKFORCE_URL as string) || "http://localhost:3017",
-  engagement: (import.meta.env.VITE_API_ENGAGEMENT_URL as string) || "http://localhost:3018",
-  notification: (import.meta.env.VITE_API_NOTIFICATION_URL as string) || "http://localhost:3019",
-  reporting: (import.meta.env.VITE_API_REPORTING_URL as string) || "http://localhost:3020",
+  identity: gatewayUrl,
+  catalog: gatewayUrl,
+  inventory: gatewayUrl,
+  order: gatewayUrl,
+  payment: gatewayUrl,
+  kitchen: gatewayUrl,
+  workforce: gatewayUrl,
+  engagement: gatewayUrl,
+  notification: gatewayUrl,
+  reporting: gatewayUrl,
 } as const;
 
 type ServiceName = keyof typeof SERVICE_URLS;

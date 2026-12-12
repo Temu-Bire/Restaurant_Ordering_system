@@ -17,9 +17,10 @@ export function connectNotificationSocket(): Socket {
     throw new Error("No authentication token available for notification socket");
   }
 
-  const wsUrl =
-    (import.meta.env.VITE_API_NOTIFICATION_URL as string)?.replace(/\/api\/?$/, "") ||
-    "http://localhost:3019";
+  const wsUrl = (
+    ((import.meta.env.VITE_API_GATEWAY_URL as string) || "").trim() ||
+    "http://localhost:3000"
+  ).replace(/\/api\/?$/, "");
 
   notificationSocket = io(`${wsUrl}/notifications`, {
     auth: { token },
