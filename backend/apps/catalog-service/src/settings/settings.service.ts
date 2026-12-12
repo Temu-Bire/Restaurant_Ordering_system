@@ -1,14 +1,11 @@
 import {
   BadRequestException,
   Injectable,
-  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
-import { isPrismaError } from '../common/prisma-errors.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
-import { UpdateBranchSettingsDto } from './dto/branch-settings.dto.js';
 
 const money = (value: any) => (value != null ? Number(value) : value);
 
@@ -29,19 +26,15 @@ export const toSettingsResponse = (settings: any) => {
     deliveryFee: money(settings.deliveryFee),
     paymentMethods: ['MOBILE'],
     lowStockMinimum: money(settings.lowStockMinimum),
+    maxDeliveryDistanceKm: money(settings.maxDeliveryDistanceKm),
+    minDeliveryOrderAmount: money(settings.minDeliveryOrderAmount),
+    restaurantLat: money(settings.restaurantLat),
+    restaurantLng: money(settings.restaurantLng),
+    deliveryEnabled: settings.deliveryEnabled,
+    dineInEnabled: settings.dineInEnabled,
+    takeawayEnabled: settings.takeawayEnabled,
   };
 };
-
-export const toBranchSettingsResponse = (settings: any) => ({
-  id: settings.id,
-  branchId: settings.branchId,
-  taxRate: money(settings.taxRate),
-  deliveryFee: money(settings.deliveryFee),
-  cashEnabled: settings.cashEnabled,
-  cardEnabled: settings.cardEnabled,
-  mobileEnabled: settings.mobileEnabled,
-  updatedAt: settings.updatedAt,
-});
 
 @Injectable()
 export class SettingsService {
@@ -53,21 +46,75 @@ export class SettingsService {
     private readonly outbox: TransactionalOutbox,
   ) {}
 
+  private async getRow() {
+    return this.prisma.settings.upsert({
+      where: { id: 'default' },
+      update: {},
+      create: { id: 'default' },
+    });
+  }
+
   async get(actorId: string) {
     const now = Date.now();
     if (this.cachedSettings && this.cacheExpiresAt > now) {
       return this.cachedSettings;
     }
 
-    const settings = await this.prisma.settings.upsert({
-      where: { id: 'default' },
-      update: {},
-      create: { id: 'default' },
-    });
+    const settings = await this.getRow();
     const mapped = toSettingsResponse(settings);
     this.cachedSettings = mapped;
     this.cacheExpiresAt = now + 60_000;
     return mapped;
+  }
+
+  async getDeliveryQuote(distanceKm?: number, amount?: number) {
+    const settings = await this.getRow();
+    const maxDistanceKm = money(settings.maxDeliveryDistanceKm);
+    const minOrderAmount = money(settings.minDeliveryOrderAmount);
+    const deliveryFee = money(settings.deliveryFee);
+
+    if (!settings.deliveryEnabled) {
+      return {
+        eligible: false,
+        reason: 'Delivery is disabled',
+        deliveryFee: 0,
+        distanceKm: distanceKm ?? null,
+        amount: amount ?? null,
+        maxDeliveryDistanceKm: maxDistanceKm,
+        minDeliveryOrderAmount: minOrderAmount,
+      };
+    }
+    if (distanceKm !== undefined && distanceKm > maxDistanceKm) {
+      return {
+        eligible: false,
+        reason: `Distance exceeds maximum delivery distance of ${maxDistanceKm} km`,
+        deliveryFee: 0,
+        distanceKm,
+        amount: amount ?? null,
+        maxDeliveryDistanceKm: maxDistanceKm,
+        minDeliveryOrderAmount: minOrderAmount,
+      };
+    }
+    if (amount !== undefined && amount < minOrderAmount) {
+      return {
+        eligible: false,
+        reason: `Order amount is below the minimum of ${minOrderAmount}`,
+        deliveryFee: 0,
+        distanceKm: distanceKm ?? null,
+        amount,
+        maxDeliveryDistanceKm: maxDistanceKm,
+        minDeliveryOrderAmount: minOrderAmount,
+      };
+    }
+
+    return {
+      eligible: true,
+      deliveryFee,
+      distanceKm: distanceKm ?? null,
+      amount: amount ?? null,
+      maxDeliveryDistanceKm: maxDistanceKm,
+      minDeliveryOrderAmount: minOrderAmount,
+    };
   }
 
   async update(dto: UpdateSettingsDto, actorId: string) {
@@ -78,12 +125,7 @@ export class SettingsService {
       throw new BadRequestException('Enable at least one order type');
     }
 
-    const current = await this.prisma.settings.upsert({
-      where: { id: 'default' },
-      update: {},
-      create: { id: 'default' },
-    });
-
+    const current = await this.getRow();
     const orderTypes = dto.orderTypes as string[] | undefined;
 
     const settings = await this.prisma.settings.update({
@@ -118,58 +160,5 @@ export class SettingsService {
     });
 
     return toSettingsResponse(settings);
-  }
-
-  async getBranchSettings(branchId: string) {
-    const settings = await this.prisma.branchSettings.findUnique({
-      where: { branchId },
-    });
-    if (!settings) throw new NotFoundException('Branch settings not found');
-    return toBranchSettingsResponse(settings);
-  }
-
-  async updateBranchSettings(
-    branchId: string,
-    dto: UpdateBranchSettingsDto,
-    actorId: string,
-  ) {
-    const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
-    if (!branch) throw new NotFoundException('Branch not found');
-
-    const current = await this.prisma.branchSettings.upsert({
-      where: { branchId },
-      update: {},
-      create: {
-        branchId,
-        taxRate: 15,
-        deliveryFee: 50,
-      },
-    });
-
-    const settings = await this.prisma.branchSettings.update({
-      where: { id: current.id },
-      data: {
-        ...(dto.taxRate !== undefined && { taxRate: dto.taxRate }),
-        ...(dto.deliveryFee !== undefined && { deliveryFee: dto.deliveryFee }),
-        ...(dto.cashEnabled !== undefined && { cashEnabled: dto.cashEnabled }),
-        ...(dto.cardEnabled !== undefined && { cardEnabled: dto.cardEnabled }),
-        ...(dto.mobileEnabled !== undefined && { mobileEnabled: dto.mobileEnabled }),
-      },
-    });
-
-    await this.outbox.save({
-      type: EVENT_NAMES.SETTINGS_CHANGED,
-      version: 1,
-      data: {
-        key: 'branch',
-        value: dto,
-        branchId,
-      },
-      occurredAt: new Date().toISOString(),
-      correlationId: actorId,
-      branchId,
-    });
-
-    return toBranchSettingsResponse(settings);
   }
 }

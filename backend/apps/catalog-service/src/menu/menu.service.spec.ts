@@ -174,79 +174,34 @@ describe('MenuService', () => {
         name: 'Item',
         price: new Prisma.Decimal(10),
         isAvailable: true,
+        availableQuantity: null,
         imagePath: null,
         categoryId: 'c1',
         category: { id: 'c1', name: 'Food' },
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
-      mockPrisma.branchFoodOverride.upsert.mockResolvedValue({
-        id: 'o1',
-        foodId: 'f1',
-        branchId: 'b1',
+      mockPrisma.food.update.mockResolvedValue({
+        id: 'f1',
+        name: 'Item',
         price: new Prisma.Decimal(10),
-        isManuallyAvailable: false,
-        isStockOut: true,
+        isAvailable: false,
+        availableQuantity: null,
+        imagePath: null,
+        categoryId: 'c1',
+        category: { id: 'c1', name: 'Food' },
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
 
-      const result = await service.setManualAvailability('f1', 'b1', {
+      const result = await service.setManualAvailability('f1', {
         isManuallyAvailable: false,
       }, actorId());
 
-      expect(mockPrisma.branchFoodOverride.upsert).toHaveBeenCalledWith(
+      expect(result.isManuallyAvailable).toBe(false);
+      expect(mockPrisma.food.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          update: { isManuallyAvailable: false },
-        }),
-      );
-    });
-  });
-
-  describe('handleStockItemOut', () => {
-    it('should set isStockOut without changing manual availability', async () => {
-      mockPrisma.branchFoodOverride.findUnique.mockResolvedValue({
-        id: 'o1',
-        foodId: 'f1',
-        branchId: 'b1',
-        isManuallyAvailable: true,
-        isStockOut: false,
-      });
-      mockPrisma.branchFoodOverride.update.mockResolvedValue({});
-
-      await service.handleStockItemOut({ ingredientId: 'f1', branchId: 'b1' });
-
-      expect(mockPrisma.branchFoodOverride.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: { isStockOut: true },
-        }),
-      );
-    });
-
-    it('should create override if none exists', async () => {
-      mockPrisma.branchFoodOverride.findUnique.mockResolvedValue(null);
-      mockPrisma.branchFoodOverride.create.mockResolvedValue({});
-
-      await service.handleStockItemOut({ ingredientId: 'f1', branchId: 'b1' });
-
-      expect(mockPrisma.branchFoodOverride.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ isStockOut: true }),
-        }),
-      );
-    });
-  });
-
-  describe('handleStockItemRestored', () => {
-    it('should clear isStockOut status', async () => {
-      mockPrisma.branchFoodOverride.findUnique.mockResolvedValue({
-        id: 'o1',
-        foodId: 'f1',
-        branchId: 'b1',
-      });
-      mockPrisma.branchFoodOverride.update.mockResolvedValue({});
-
-      await service.handleStockItemRestored({ ingredientId: 'f1', branchId: 'b1' });
-
-      expect(mockPrisma.branchFoodOverride.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: { isStockOut: false },
+          data: { isAvailable: false },
         }),
       );
     });

@@ -7,22 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-model Branch {
-  id        String   @id @default(uuid())
-  name      String
-  address   String
-  phone     String
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  foods     BranchFoodOverride[]
-  settings  BranchSettings?
-
-  @@index([name])
-  @@index([isActive])
-}
-
 model Category {
   id        String   @id @default(uuid())
   name      String   @unique
@@ -38,52 +22,125 @@ model Category {
 }
 
 model Food {
-  id          String       @id @default(uuid())
-  name        String       @unique
-  description String?
-  price       Decimal      @db.Decimal(10, 2) // Global base price
-  imagePath   String?
-  isAvailable Boolean      @default(true) // Global availability
-  categoryId  String
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  category    Category     @relation(fields: [categoryId], references: [id])
-  overrides   BranchFoodOverride[]
+  id                String  @id @default(uuid())
+  name              String  @unique
+  description       String?
+  price             Decimal @db.Decimal(10, 2)
+  imagePath         String?
+  isAvailable       Boolean @default(true)
+  availableQuantity Int?
+  categoryId        String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  category          Category @relation(fields: [categoryId], references: [id])
+  reviews           Review[]
 
   @@index([categoryId])
   @@index([isAvailable])
 }
 
-model BranchFoodOverride {
-  id               String   @id @default(uuid())
-  foodId           String
-  branchId         String   // Plain ID reference to Branch
-  price            Decimal?  @db.Decimal(10, 2) // Branch-specific price override (null = use global price)
-  isManuallyAvailable Boolean @default(true) // Manual availability set by branch manager
-  isStockOut       Boolean  @default(false)   // Set by stock.item-out / stock.item-restored events
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  food             Food     @relation(fields: [foodId], references: [id])
-  branch           Branch   @relation(fields: [branchId], references: [id])
+model Ingredient {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  unit      String   @default("kg")
+  description String?
+  stock     Decimal  @default(0) @db.Decimal(10, 3)
+  minimum   Decimal  @default(5) @db.Decimal(10, 3)
+  unitCost  Decimal  @default(0) @db.Decimal(10, 2)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  @@index([foodId])
-  @@index([branchId])
-  @@unique([foodId, branchId])
+  movements StockMovement[]
+
+  @@index([name])
+  @@index([isActive])
 }
 
-model BranchSettings {
-  id            String   @id @default(uuid())
-  branchId      String   // Plain ID reference to Branch
-  taxRate       Decimal  @db.Decimal(5, 2)
-  deliveryFee   Decimal  @db.Decimal(10, 2)
-  cashEnabled   Boolean  @default(false)
-  cardEnabled   Boolean  @default(false)
-  mobileEnabled Boolean  @default(true)
-  updatedAt     DateTime @updatedAt
-  branch        Branch   @relation(fields: [branchId], references: [id])
+model StockMovement {
+  id               String            @id @default(uuid())
+  ingredientId     String
+  type             StockMovementType
+  quantityChanged  Decimal           @db.Decimal(10, 3)
+  previousQuantity Decimal           @db.Decimal(10, 3)
+  newQuantity      Decimal           @db.Decimal(10, 3)
+  reason           String?
+  referenceId      String?
+  referenceType    String?
+  userId           String?
+  userName         String?
+  createdAt        DateTime          @default(now())
 
-  @@index([branchId])
-  @@unique([branchId])
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([ingredientId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model RestaurantTable {
+  id            String      @id @default(uuid())
+  name          String      @unique
+  seats         Int
+  status        TableStatus @default(AVAILABLE)
+  section       String?
+  activeOrderId String?
+  heldUntil     DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  reservations Reservation[]
+
+  @@index([status])
+}
+
+model Reservation {
+  id              String            @id @default(uuid())
+  tableId         String
+  customerId      String?
+  customerName    String
+  customerPhone   String?
+  partySize       Int
+  reservationAt   DateTime
+  durationMinutes Int               @default(60)
+  status          ReservationStatus @default(PENDING)
+  orderId         String?
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  table RestaurantTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@index([tableId])
+  @@index([customerId])
+  @@index([status])
+  @@index([reservationAt])
+}
+
+model Review {
+  id               String       @id @default(uuid())
+  foodId           String
+  orderId          String
+  orderItemId      String
+  userId           String
+  userName         String
+  rating           Int
+  comment          String?
+  status           ReviewStatus @default(APPROVED)
+  moderatedById    String?
+  moderatedByName  String?
+  moderationReason String?
+  moderatedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  food Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@unique([orderItemId, userId])
+  @@index([foodId])
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model Settings {
@@ -106,6 +163,36 @@ model Settings {
   minDeliveryOrderAmount Decimal  @default(0) @db.Decimal(10, 2)
   restaurantLat          Decimal? @default(9.005401) @db.Decimal(10, 7)
   restaurantLng          Decimal? @default(38.763611) @db.Decimal(10, 7)
+}
+
+enum TableStatus {
+  FREE
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  CLEANING
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HIDDEN
+}
+
+enum StockMovementType {
+  PURCHASE
+  ADJUSTMENT
+  COUNT
+  WASTE
 }
 
 // ============================================================================

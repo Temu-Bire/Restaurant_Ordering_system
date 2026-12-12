@@ -1,9 +1,11 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
+  IsInt,
   IsNotEmpty,
-  IsString,
-  IsOptional,
   IsNumber,
+  IsOptional,
+  IsString,
   IsUUID,
   Max,
   MaxLength,
@@ -26,6 +28,7 @@ export class CreateMenuItemDto {
   @MaxLength(500)
   description?: string;
 
+  @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   @Max(100000)
@@ -37,4 +40,21 @@ export class CreateMenuItemDto {
   @IsOptional()
   @IsString()
   imageUrl?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  availableQuantity?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isAvailable?: boolean;
+}
+
+export class ReserveQuantityDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  quantity: number;
 }

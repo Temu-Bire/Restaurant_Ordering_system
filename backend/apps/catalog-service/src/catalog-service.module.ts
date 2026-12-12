@@ -8,11 +8,13 @@ import { OutboxModule } from './outbox/outbox.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { ImageStorageModule } from './image/image-storage.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import { BranchesModule } from './branches/branches.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { SettingsModule } from './settings/settings.module.js';
-import { EventsModule } from './events/events.module.js';
+import { IngredientsModule } from './ingredients/ingredients.module.js';
+import { TablesModule } from './tables/tables.module.js';
+import { ReservationsModule } from './reservations/reservations.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { CatalogServiceController } from './catalog-service.controller.js';
 import { CatalogServiceService } from './catalog-service.service.js';
 
@@ -25,11 +27,13 @@ import { CatalogServiceService } from './catalog-service.service.js';
     MessagingModule,
     ImageStorageModule,
     AuthModule,
-    EventsModule,
-    BranchesModule,
     CategoriesModule,
     MenuModule,
     SettingsModule,
+    IngredientsModule,
+    TablesModule,
+    ReservationsModule,
+    ReviewsModule,
   ],
   controllers: [CatalogServiceController],
   providers: [CatalogServiceService, { provide: APP_GUARD, useClass: JwtAuthGuard }],

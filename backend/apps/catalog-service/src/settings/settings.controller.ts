@@ -2,20 +2,17 @@ import {
   Body,
   Controller,
   Get,
-  Param,
-  ParseUUIDPipe,
   Patch,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { Role, JwtPayload } from '@app/contracts/roles.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 import { Role as RoleEnum } from '@app/contracts/roles.js';
 import { Public } from '@app/common/auth/public.decorator.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
-import { BranchRole } from '@app/common/auth/roles.decorator.js';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
 import { SettingsService } from './settings.service.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
-import { UpdateBranchSettingsDto } from './dto/branch-settings.dto.js';
 
 @ApiTags('settings')
 @Controller('settings')
@@ -28,30 +25,22 @@ export class SettingsController {
     return this.settings.get(user?.sub ?? 'system');
   }
 
+  @Public()
+  @Get('delivery-quote')
+  deliveryQuote(
+    @Query('distanceKm') distanceKm?: string,
+    @Query('amount') amount?: string,
+  ) {
+    return this.settings.getDeliveryQuote(
+      distanceKm !== undefined ? Number(distanceKm) : undefined,
+      amount !== undefined ? Number(amount) : undefined,
+    );
+  }
+
   @ApiBearerAuth()
   @Roles(RoleEnum.ADMIN)
   @Patch()
   update(@Body() dto: UpdateSettingsDto, @CurrentUser() user: JwtPayload) {
     return this.settings.update(dto, user.sub);
-  }
-
-  @Public()
-  @Get('branch/:branchId')
-  getBranch(@Param('branchId', ParseUUIDPipe) branchId: string) {
-    return this.settings.getBranchSettings(branchId);
-  }
-
-  @ApiBearerAuth()
-  @BranchRole({
-    roles: [RoleEnum.ADMIN],
-    branchIdParam: 'branchId',
-  })
-  @Patch('branch/:branchId')
-  updateBranch(
-    @Param('branchId', ParseUUIDPipe) branchId: string,
-    @Body() dto: UpdateBranchSettingsDto,
-    @CurrentUser() user: JwtPayload,
-  ) {
-    return this.settings.updateBranchSettings(branchId, dto, user.sub);
   }
 }
