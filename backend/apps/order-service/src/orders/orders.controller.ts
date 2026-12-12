@@ -1,8 +1,8 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -15,7 +15,6 @@ import { Role } from '@app/contracts/roles.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import {
   CorrelationId,
-  CurrentBranch,
   CurrentUser,
   Roles,
 } from '../auth/roles.decorator.js';
@@ -31,23 +30,9 @@ import { OrderQueryService, type Actor } from './order-query.service.js';
 function toActor(user: JwtPayload): Actor {
   return {
     id: user.sub,
-    role: user.globalRole ?? user.branchMemberships?.[0]?.role ?? Role.CUSTOMER,
+    role: user.globalRole ?? Role.CUSTOMER,
     globalRole: user.globalRole,
-    branchMemberships: user.branchMemberships,
   };
-}
-
-function resolveBranchId(
-  headerBranchId?: string,
-  bodyOrQueryBranchId?: string,
-  user?: JwtPayload,
-): string | undefined {
-  return (
-    headerBranchId ||
-    bodyOrQueryBranchId ||
-    user?.branchMemberships?.find((m) => m.isDefault)?.branchId ||
-    user?.branchMemberships?.[0]?.branchId
-  );
 }
 
 @ApiTags('orders')
@@ -69,8 +54,6 @@ export class OrdersController {
   @Get()
   findAll(
     @CurrentUser() user: JwtPayload,
-    @CurrentBranch() headerBranchId?: string,
-    @Query('branchId') queryBranchId?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('status') status?: string,
@@ -79,8 +62,13 @@ export class OrdersController {
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
       status,
-      branchId: headerBranchId || queryBranchId,
     });
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Get('mine/completed-items')
+  findMyCompletedItems(@CurrentUser() user: JwtPayload) {
+    return this.queries.findMyCompletedItems(user.sub);
   }
 
   @Roles(Role.CUSTOMER)
@@ -94,29 +82,22 @@ export class OrdersController {
     return this.queries.findOne(id, toActor(user));
   }
 
-  @Roles(Role.CUSTOMER)
+  @Roles(Role.CUSTOMER, Role.WAITER, Role.ADMIN)
   @Post()
   create(
     @Body() dto: CreateOrderDto,
     @CurrentUser() user: JwtPayload,
     @CorrelationId() correlationId: string,
-    @CurrentBranch() headerBranchId?: string,
-    @Query('branchId') queryBranchId?: string,
+    @Headers('authorization') authorization?: string,
   ) {
-    const branchId = resolveBranchId(
-      headerBranchId,
-      dto.branchId ?? queryBranchId,
-      user,
-    );
-    if (!branchId) {
-      throw new BadRequestException('branchId is required');
-    }
+    const isCustomer = user.globalRole === Role.CUSTOMER;
+    const customerId = isCustomer ? user.sub : (dto.customerId ?? null);
 
     return this.checkout.create({
-      customerId: user.sub,
+      customerId,
       dto,
-      branchId,
       correlationId: correlationId || user.sub,
+      authorization,
     });
   }
 
@@ -126,14 +107,8 @@ export class OrdersController {
     Role.ADMIN,
   )
   @Post('cleanup-holds')
-  cleanupHolds(
-    @CurrentUser() user: JwtPayload,
-    @CurrentBranch() headerBranchId?: string,
-    @Query('branchId') queryBranchId?: string,
-  ) {
-    return this.lifecycle.cleanupExpiredHolds(
-      resolveBranchId(headerBranchId, queryBranchId, user),
-    );
+  cleanupHolds() {
+    return this.lifecycle.cleanupExpiredHolds();
   }
 
   @Roles(
@@ -146,8 +121,9 @@ export class OrdersController {
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser() user: JwtPayload,
+    @Headers('authorization') authorization?: string,
   ) {
-    return this.lifecycle.updateStatus(id, dto, toActor(user));
+    return this.lifecycle.updateStatus(id, dto, toActor(user), authorization);
   }
 
   @Roles(
@@ -159,14 +135,19 @@ export class OrdersController {
     @Param('id') id: string,
     @Body() dto: HandoverOrderDto,
     @CurrentUser() user: JwtPayload,
+    @Headers('authorization') authorization?: string,
   ) {
-    return this.lifecycle.handover(id, toActor(user), dto);
+    return this.lifecycle.handover(id, toActor(user), dto, authorization);
   }
 
   @Roles(Role.CUSTOMER)
   @Post(':id/cancel')
-  cancel(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.lifecycle.cancel(id, user.sub);
+  cancel(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.lifecycle.cancel(id, user.sub, authorization);
   }
 
   @Roles(
@@ -179,6 +160,6 @@ export class OrdersController {
     @Body() dto: AssignTableDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.lifecycle.assignTable(id, dto.tableId, toActor(user));
+    return this.lifecycle.assignTable(id, dto.tableId, toActor(user), dto.tableLabel);
   }
 }

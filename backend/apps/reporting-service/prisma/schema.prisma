@@ -37,7 +37,6 @@ enum PaymentStatus {
 // ============================================================================
 model DailySales {
   id            String   @id @default(uuid())
-  branchId      String
   date          DateTime @db.Date
   totalSales    Decimal  @db.Decimal(18, 2)
   totalOrders   Int
@@ -50,8 +49,7 @@ model DailySales {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@unique([branchId, date])
-  @@index([branchId])
+  @@unique([date])
   @@index([date])
 }
 
@@ -59,8 +57,7 @@ model DailySales {
 // BranchSales - Branch-level sales summary
 // ============================================================================
 model BranchSales {
-  id            String   @id @default(uuid())
-  branchId      String   @unique
+  id            String   @id @default("global")
   totalSales    Decimal  @db.Decimal(18, 2) @default(0)
   totalOrders   Int      @default(0)
   completedOrders Int    @default(0)
@@ -73,7 +70,6 @@ model BranchSales {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@index([branchId])
 }
 
 // ============================================================================
@@ -81,7 +77,6 @@ model BranchSales {
 // ============================================================================
 model OrderStatistics {
   id            String   @id @default(uuid())
-  branchId      String
   date          DateTime @db.Date
   totalOrders   Int      @default(0)
   pendingOrders Int      @default(0)
@@ -100,8 +95,7 @@ model OrderStatistics {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@unique([branchId, date])
-  @@index([branchId])
+  @@unique([date])
   @@index([date])
 }
 
@@ -110,7 +104,6 @@ model OrderStatistics {
 // ============================================================================
 model MenuItemSales {
   id            String   @id @default(uuid())
-  branchId      String
   foodId        String
   foodName      String
   categoryId    String?
@@ -122,8 +115,7 @@ model MenuItemSales {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@unique([branchId, foodId, date])
-  @@index([branchId])
+  @@unique([foodId, date])
   @@index([foodId])
   @@index([date])
   @@index([categoryId])
@@ -134,7 +126,6 @@ model MenuItemSales {
 // ============================================================================
 model PaymentStatistics {
   id            String   @id @default(uuid())
-  branchId      String
   date          DateTime @db.Date
   totalPayments Int      @default(0)
   successfulPayments Int @default(0)
@@ -147,8 +138,7 @@ model PaymentStatistics {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@unique([branchId, date])
-  @@index([branchId])
+  @@unique([date])
   @@index([date])
 }
 
@@ -157,7 +147,6 @@ model PaymentStatistics {
 // ============================================================================
 model InventoryAlerts {
   id            String   @id @default(uuid())
-  branchId      String
   ingredientId  String
   ingredientName String
   alertType     String   // LOW, OUT, RESTORED
@@ -168,7 +157,6 @@ model InventoryAlerts {
   isResolved    Boolean  @default(false)
   createdAt     DateTime @default(now())
 
-  @@index([branchId])
   @@index([ingredientId])
   @@index([alertType])
   @@index([occurredAt])
@@ -213,7 +201,6 @@ model Outbox {
   @@index([processed, createdAt])
   @@index([eventType])
   @@index([correlationId])
-  @@index([branchId])
 }
 
 // ============================================================================

@@ -29,7 +29,6 @@ export interface TicketResponse {
   id: string;
   orderId: string;
   orderNumber: number;
-  branchId: string;
   tableId: string | null;
   tableNumber: number | null;
   status: TicketStatus;
@@ -51,7 +50,6 @@ export class TicketsService {
       id: ticket.id,
       orderId: ticket.orderId,
       orderNumber: ticket.orderNumber,
-      branchId: ticket.branchId,
       tableId: ticket.tableId,
       tableNumber: ticket.tableNumber,
       status: ticket.status,
@@ -85,14 +83,13 @@ export class TicketsService {
   }
 
   async findAll(
-    branchId: string,
     page = 1,
     limit = 20,
     status?: TicketStatus,
     tableId?: string,
   ): Promise<{ data: TicketResponse[]; meta: any }> {
     const skip = (page - 1) * limit;
-    const where: any = { branchId };
+    const where: any = {};
     if (status) where.status = status;
     if (tableId) where.tableId = tableId;
 
@@ -113,31 +110,29 @@ export class TicketsService {
     };
   }
 
-  async findById(id: string, branchId: string): Promise<TicketResponse | null> {
+  async findById(id: string): Promise<TicketResponse | null> {
     const ticket = await this.prisma.kitchenTicket.findFirst({
-      where: { id, branchId },
+      where: { id },
       include: { items: { include: { station: true } } },
     });
     return ticket ? this.toTicketResponse(ticket) : null;
   }
 
-  async findByOrderId(orderId: string, branchId: string): Promise<TicketResponse | null> {
+  async findByOrderId(orderId: string): Promise<TicketResponse | null> {
     const ticket = await this.prisma.kitchenTicket.findFirst({
-      where: { orderId, branchId },
+      where: { orderId },
       include: { items: true },
     });
     return ticket ? this.toTicketResponse(ticket) : null;
   }
 
   async findByStation(
-    branchId: string,
     stationId: string,
     status?: TicketItemStatus,
   ): Promise<TicketItemResponse[]> {
     const items = await this.prisma.ticketItem.findMany({
       where: {
         stationId,
-        ticket: { branchId },
         ...(status && { status }),
       },
       include: { ticket: true, station: true },
@@ -146,7 +141,7 @@ export class TicketsService {
     return items.map(this.toItemResponse);
   }
 
-  async create(branchId: string, dto: CreateTicketDto): Promise<TicketResponse> {
+  async create(dto: CreateTicketDto): Promise<TicketResponse> {
     // Check if ticket already exists for this order
     const existing = await this.prisma.kitchenTicket.findUnique({
       where: { orderId: dto.orderId },
@@ -159,17 +154,16 @@ export class TicketsService {
     for (const item of dto.items) {
       if (item.stationId) {
         const station = await this.prisma.kitchenStation.findFirst({
-          where: { id: item.stationId, branchId },
+          where: { id: item.stationId },
         });
         if (!station) {
-          throw new BadRequestException(`Station ${item.stationId} not found in this branch`);
+          throw new BadRequestException(`Station ${item.stationId} not found`);
         }
       }
     }
 
     const ticket = await this.prisma.kitchenTicket.create({
       data: {
-        branchId,
         orderId: dto.orderId,
         orderNumber: dto.orderNumber,
         tableId: dto.tableId,
@@ -194,9 +188,9 @@ export class TicketsService {
     return this.toTicketResponse(ticket);
   }
 
-  async update(id: string, branchId: string, dto: UpdateTicketDto): Promise<TicketResponse> {
+  async update(id: string, dto: UpdateTicketDto): Promise<TicketResponse> {
     const ticket = await this.prisma.kitchenTicket.findFirst({
-      where: { id, branchId },
+      where: { id },
     });
     if (!ticket) {
       throw new NotFoundException('Ticket not found');
@@ -230,11 +224,10 @@ export class TicketsService {
   async updateItem(
     ticketId: string,
     itemId: string,
-    branchId: string,
     dto: UpdateTicketItemDto,
   ): Promise<TicketItemResponse> {
     const item = await this.prisma.ticketItem.findFirst({
-      where: { id: itemId, ticketId, ticket: { branchId } },
+      where: { id: itemId, ticketId },
     });
     if (!item) {
       throw new NotFoundException('Ticket item not found');
@@ -269,31 +262,31 @@ export class TicketsService {
     return this.toItemResponse(updated);
   }
 
-  async startTicket(id: string, branchId: string): Promise<TicketResponse> {
-    return this.update(id, branchId, { status: 'IN_PROGRESS' });
+  async startTicket(id: string): Promise<TicketResponse> {
+    return this.update(id, { status: 'IN_PROGRESS' });
   }
 
-  async completeTicket(id: string, branchId: string): Promise<TicketResponse> {
-    return this.update(id, branchId, { status: 'READY' });
+  async completeTicket(id: string): Promise<TicketResponse> {
+    return this.update(id, { status: 'READY' });
   }
 
-  async serveTicket(id: string, branchId: string): Promise<TicketResponse> {
-    return this.update(id, branchId, { status: 'SERVED' });
+  async serveTicket(id: string): Promise<TicketResponse> {
+    return this.update(id, { status: 'SERVED' });
   }
 
-  async cancelTicket(id: string, branchId: string): Promise<TicketResponse> {
-    return this.update(id, branchId, { status: 'CANCELLED' });
+  async cancelTicket(id: string): Promise<TicketResponse> {
+    return this.update(id, { status: 'CANCELLED' });
   }
 
-  async startItem(ticketId: string, itemId: string, branchId: string): Promise<TicketItemResponse> {
-    return this.updateItem(ticketId, itemId, branchId, { status: 'IN_PROGRESS' });
+  async startItem(ticketId: string, itemId: string): Promise<TicketItemResponse> {
+    return this.updateItem(ticketId, itemId, { status: 'IN_PROGRESS' });
   }
 
-  async completeItem(ticketId: string, itemId: string, branchId: string): Promise<TicketItemResponse> {
-    return this.updateItem(ticketId, itemId, branchId, { status: 'READY' });
+  async completeItem(ticketId: string, itemId: string): Promise<TicketItemResponse> {
+    return this.updateItem(ticketId, itemId, { status: 'READY' });
   }
 
-  async cancelItem(ticketId: string, itemId: string, branchId: string): Promise<TicketItemResponse> {
-    return this.updateItem(ticketId, itemId, branchId, { status: 'CANCELLED' });
+  async cancelItem(ticketId: string, itemId: string): Promise<TicketItemResponse> {
+    return this.updateItem(ticketId, itemId, { status: 'CANCELLED' });
   }
 }

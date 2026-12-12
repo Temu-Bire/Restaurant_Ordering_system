@@ -8,7 +8,6 @@ import {
   Param,
   Post,
   Query,
-  BadRequestException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -33,17 +32,14 @@ export class PaymentsController {
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiQuery({ name: 'branchId', required: false, type: String })
   @ApiQuery({ name: 'status', required: false, enum: ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED'] })
   async findAll(
     @Query('page') page = 1,
     @Query('limit') limit = 20,
-    @Query('branchId') branchId?: string,
     @Query('status') status?: string,
     @CurrentUser() user?: JwtPayload,
   ): Promise<PaymentListResponse> {
-    // Branch authorization is handled by the caller
-    return this.payments.findAll(page, limit, branchId, status as any);
+    return this.payments.findAll(page, limit, status as any);
   }
 
   @Roles(Role.WAITER, Role.ADMIN)
@@ -51,12 +47,8 @@ export class PaymentsController {
   async record(
     @Body() dto: RecordPaymentDto,
     @CurrentUser() user: JwtPayload,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<PaymentResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.payments.record(dto, user.sub, branchId);
+    return this.payments.record(dto, user.sub);
   }
 
   @Public()
@@ -82,9 +74,8 @@ export class PaymentsController {
     @Param('orderId') orderId: string,
     @Body() dto: InitiatePaymentDto,
     @CurrentUser() user?: JwtPayload,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<PaymentResponse> {
-    return this.payments.initiate(orderId, dto, user?.sub, user?.globalRole, branchId);
+    return this.payments.initiate(orderId, dto, user?.sub, user?.globalRole);
   }
 
   @Public()

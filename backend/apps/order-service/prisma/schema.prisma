@@ -10,6 +10,7 @@ datasource db {
 // ============================================================================
 // Order Service schema (order-service owns its own database)
 // Cross-service references are plain IDs only - no relations to other services.
+// Tables, reservations and delivery settings live in catalog-service.
 // ============================================================================
 
 enum OrderStatus {
@@ -31,22 +32,6 @@ enum OrderType {
   DELIVERY
 }
 
-enum TableStatus {
-  FREE
-  OCCUPIED
-  RESERVED
-  AVAILABLE
-  CLEANING
-}
-
-enum ReservationStatus {
-  PENDING
-  CONFIRMED
-  CANCELLED
-  COMPLETED
-  NO_SHOW
-}
-
 enum PaymentStatus {
   UNPAID
   PENDING
@@ -60,7 +45,6 @@ model Order {
   id                  String           @id @default(uuid())
   number              Int              @unique @default(autoincrement())
   idempotencyKey      String?          @unique
-  branchId            String
   customerId          String?
   customerName        String
   customerPhone       String?
@@ -88,9 +72,7 @@ model Order {
   updatedAt           DateTime         @updatedAt
 
   items               OrderItem[]
-  table               RestaurantTable? @relation(fields: [tableId], references: [id])
 
-  @@index([branchId])
   @@index([customerId])
   @@index([number])
   @@index([status])
@@ -109,70 +91,6 @@ model OrderItem {
 
   @@index([orderId])
   @@index([foodId])
-}
-
-model RestaurantTable {
-  id            String      @id @default(uuid())
-  branchId      String
-  name          String
-  seats         Int
-  status        TableStatus @default(AVAILABLE)
-  section       String?
-  activeOrderId String?
-  heldUntil     DateTime?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  orders        Order[]
-
-  @@index([branchId])
-  @@unique([branchId, name])
-}
-
-model Reservation {
-  id               String   @id @default(uuid())
-  branchId         String
-  tableId          String
-  customerId       String
-  customerName     String
-  customerPhone    String?
-  partySize        Int
-  reservationAt    DateTime
-  durationMinutes  Int      @default(60)
-  status           ReservationStatus @default(PENDING)
-  orderId          String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  @@index([branchId])
-  @@index([tableId])
-  @@index([status])
-}
-
-model DeliveryTier {
-  id          String   @id @default(uuid())
-  branchId    String
-  minDistance Decimal  @db.Decimal(5, 2)
-  maxDistance Decimal  @db.Decimal(5, 2)
-  fee         Decimal  @db.Decimal(10, 2)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([branchId])
-}
-
-model DeliveryConfig {
-  id                   String   @id @default(uuid())
-  branchId             String   @unique
-  deliveryEnabled      Boolean  @default(true)
-  restaurantAddress    String   @default("Bole, Addis Ababa")
-  restaurantLat        Decimal? @db.Decimal(10, 7)
-  restaurantLng        Decimal? @db.Decimal(10, 7)
-  maxDeliveryDistanceKm Decimal @default(15) @db.Decimal(5, 2)
-  minDeliveryOrderAmount Decimal @default(0) @db.Decimal(10, 2)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-
-  @@index([branchId])
 }
 
 // ============================================================================

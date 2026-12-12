@@ -42,8 +42,7 @@ enum StationType {
 // ============================================================================
 model KitchenStation {
   id          String       @id @default(uuid())
-  branchId    String
-  name        String
+  name        String       @unique
   type        StationType  @default(GENERAL)
   displayOrder Int         @default(0)
   isActive    Boolean      @default(true)
@@ -52,8 +51,6 @@ model KitchenStation {
 
   ticketItems TicketItem[]
 
-  @@unique([branchId, name])
-  @@index([branchId])
   @@index([isActive])
 }
 
@@ -64,7 +61,6 @@ model KitchenTicket {
   id            String       @id @default(uuid())
   orderId       String       @unique
   orderNumber   Int
-  branchId      String
   tableId       String?
   tableNumber   Int?
   status        TicketStatus @default(PENDING)
@@ -77,7 +73,6 @@ model KitchenTicket {
 
   items         TicketItem[]
 
-  @@index([branchId])
   @@index([status])
   @@index([orderId])
   @@index([tableId])

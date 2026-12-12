@@ -23,7 +23,7 @@ export class PaymentEventConsumer implements OnModuleInit {
       EVENT_NAMES.PAYMENT_REQUESTED,
       async (event: any) => {
         this.logger.log(`Processing payment.requested: ${event.id}`);
-        await this.handlePaymentRequested(event.data, event.correlationId, event.branchId);
+        await this.handlePaymentRequested(event.data);
       },
       'payment-service',
     );
@@ -35,17 +35,13 @@ export class PaymentEventConsumer implements OnModuleInit {
       EVENT_NAMES.ORDER_CANCELLED,
       async (event: any) => {
         this.logger.log(`Processing order.cancelled: ${event.id}`);
-        await this.handleOrderCancelled(event.data, event.correlationId, event.branchId);
+        await this.handleOrderCancelled(event.data);
       },
       'payment-service',
     );
   }
 
-  private async handlePaymentRequested(
-    data: any,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
+  private async handlePaymentRequested(data: any): Promise<void> {
     const { orderId, orderNumber, amount, currency, method, customerId, customerName } = data;
 
     // Store order snapshot for local reference
@@ -57,7 +53,6 @@ export class PaymentEventConsumer implements OnModuleInit {
       amount,
       currency,
       method,
-      branchId: branchId ?? data.branchId,
     });
 
     // Check if payment already exists for this order
@@ -69,18 +64,14 @@ export class PaymentEventConsumer implements OnModuleInit {
 
     // Initialize payment based on method
     if (method === 'MOBILE' || method === 'CARD') {
-      await this.paymentsService.initiate(orderId, { provider: 'Chapa' }, customerId, 'CUSTOMER', branchId ?? data.branchId);
+      await this.paymentsService.initiate(orderId, { provider: 'Chapa' }, customerId, 'CUSTOMER');
     } else if (method === 'CASH') {
       // Cash payments are recorded manually by the waiter, no auto-initiation
       this.logger.log(`Cash payment requested for order ${orderId}, awaiting waiter to record`);
     }
   }
 
-  private async handleOrderCancelled(
-    data: any,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
+  private async handleOrderCancelled(data: any): Promise<void> {
     const { orderId } = data;
 
     const payment = await this.paymentsService.findByOrderId(orderId);

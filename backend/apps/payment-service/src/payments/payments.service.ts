@@ -66,13 +66,11 @@ export class PaymentsService {
   async findAll(
     page = 1,
     limit = 20,
-    branchId?: string,
     status?: PaymentStatus,
   ): Promise<{ data: PaymentResponse[]; meta: any }> {
     const skip = (page - 1) * limit;
     const where: any = {};
 
-    if (branchId) where.branchId = branchId;
     if (status) where.status = status;
 
     const [payments, total] = await this.prisma.$transaction([
@@ -111,7 +109,7 @@ export class PaymentsService {
     return payment ? this.toPaymentResponse(payment) : null;
   }
 
-  async record(dto: RecordPaymentDto, recordedById: string, branchId: string): Promise<PaymentResponse> {
+  async record(dto: RecordPaymentDto, recordedById: string): Promise<PaymentResponse> {
     // Validate against local order snapshot
     const orderSnapshot = await this.prisma.orderSnapshot.findUnique({
       where: { orderId: dto.orderId },
@@ -146,7 +144,6 @@ export class PaymentsService {
           status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
           receipt,
           recordedById,
-          branchId,
         },
         create: {
           orderId: dto.orderId,
@@ -158,7 +155,6 @@ export class PaymentsService {
           status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
           receipt,
           recordedById,
-          branchId,
         },
       });
 
@@ -181,7 +177,6 @@ export class PaymentsService {
     dto: InitiatePaymentDto,
     actorId?: string,
     actorRole?: string,
-    branchId?: string,
   ): Promise<PaymentResponse> {
     // Get order data from local snapshot (created by payment.requested event consumer)
     const orderSnapshot = await this.prisma.orderSnapshot.findUnique({
@@ -249,7 +244,6 @@ export class PaymentsService {
         txRef,
         checkoutUrl,
         paid: false,
-        branchId: branchId ?? orderSnapshot.branchId,
       },
       update: {
         customerId: orderSnapshot.customerId,
@@ -261,7 +255,6 @@ export class PaymentsService {
         checkoutUrl,
         status: PaymentStatus.PENDING,
         paid: false,
-        branchId: branchId ?? orderSnapshot.branchId,
       },
     });
 
@@ -503,7 +496,6 @@ export class PaymentsService {
     amount: number | string;
     currency: string;
     method: string;
-    branchId: string;
   }): Promise<void> {
     await this.prisma.orderSnapshot.upsert({
       where: { orderId: data.orderId },
@@ -515,7 +507,6 @@ export class PaymentsService {
         amount: new Prisma.Decimal(data.amount),
         currency: data.currency,
         method: data.method,
-        branchId: data.branchId,
       },
       update: {
         orderNumber: data.orderNumber,
@@ -524,7 +515,6 @@ export class PaymentsService {
         amount: new Prisma.Decimal(data.amount),
         currency: data.currency,
         method: data.method,
-        branchId: data.branchId,
       },
     });
   }
@@ -543,12 +533,12 @@ export class PaymentsService {
         amount: payment.amount.toString(),
         currency: payment.currency,
         method: payment.method,
-        branchId: payment.branchId ?? orderSnapshot.branchId,
+        branchId: '',
         requestedAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId,
-      branchId: payment.branchId ?? orderSnapshot.branchId,
+      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);
@@ -568,12 +558,12 @@ export class PaymentsService {
         currency: payment.currency,
         method: payment.method,
         transactionId: payment.transactionId,
-        branchId: payment.branchId ?? orderSnapshot.branchId,
+        branchId: '',
         succeededAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId,
-      branchId: payment.branchId ?? orderSnapshot.branchId,
+      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);
@@ -593,12 +583,12 @@ export class PaymentsService {
         currency: payment.currency,
         method: payment.method,
         reason: outcome,
-        branchId: payment.branchId ?? orderSnapshot.branchId,
+        branchId: '',
         failedAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId,
-      branchId: payment.branchId ?? orderSnapshot.branchId,
+      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);
@@ -617,12 +607,12 @@ export class PaymentsService {
         amount: payment.amount.toString(),
         currency: payment.currency,
         reason,
-        branchId: payment.branchId ?? orderSnapshot.branchId,
+        branchId: '',
         refundedAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId: payment.id,
-      branchId: payment.branchId ?? orderSnapshot.branchId,
+      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);

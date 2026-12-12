@@ -118,51 +118,6 @@ interface KitchenTicketReadyData {
   readyAt: string;
 }
 
-interface StockLowData {
-  ingredientId: string;
-  ingredientName: string;
-  branchId: string;
-  currentStock: string;
-  minimumStock: string;
-  occurredAt: string;
-}
-
-interface StockItemOutData {
-  ingredientId: string;
-  ingredientName: string;
-  branchId: string;
-  currentStock: string;
-  minimumStock: string;
-  occurredAt: string;
-}
-
-interface StockItemRestoredData {
-  ingredientId: string;
-  ingredientName: string;
-  branchId: string;
-  previousStock: string;
-  newStock: string;
-  reason: string;
-  occurredAt: string;
-  minimumStock?: string;
-}
-
-interface BranchCreatedData {
-  branchId: string;
-  name: string;
-  address: string;
-  phone: string;
-  isActive: boolean;
-}
-
-interface BranchUpdatedData {
-  branchId: string;
-  name?: string;
-  address?: string;
-  phone?: string;
-  isActive?: boolean;
-}
-
 type DecimalInput = Prisma.Decimal | number | string;
 
 interface IncrementData {
@@ -199,14 +154,6 @@ export class ReportingEventConsumer implements OnModuleInit {
     // Kitchen events
     await this.subscribe(exchange, 'kitchen-ticket-ready', EVENT_NAMES.KITCHEN_TICKET_READY, this.handleKitchenTicketReady);
 
-    // Inventory events
-    await this.subscribe(exchange, 'stock-low', EVENT_NAMES.STOCK_LOW, this.handleStockLow);
-    await this.subscribe(exchange, 'stock-item-out', EVENT_NAMES.STOCK_ITEM_OUT, this.handleStockItemOut);
-    await this.subscribe(exchange, 'stock-item-restored', EVENT_NAMES.STOCK_ITEM_RESTORED, this.handleStockItemRestored);
-
-    // Catalog events
-    await this.subscribe(exchange, 'branch-created', EVENT_NAMES.BRANCH_CREATED, this.handleBranchCreated);
-    await this.subscribe(exchange, 'branch-updated', EVENT_NAMES.BRANCH_UPDATED, this.handleBranchUpdated);
   }
 
   private async subscribe(
@@ -258,24 +205,23 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.orderId);
     
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - increment total orders
-      await this.upsertDailySales(tx, branchIdStr, date, {
+      await this.upsertDailySales(tx, date, {
         totalOrders: { increment: 1 },
       });
 
       // Update OrderStatistics - increment total orders and type-specific
-      await this.upsertOrderStatistics(tx, branchIdStr, date, {
+      await this.upsertOrderStatistics(tx, date, {
         totalOrders: { increment: 1 },
         [this.getOrderTypeField(data.type)]: { increment: 1 },
       });
 
       // Update MenuItemSales for each item
       for (const item of data.items) {
-        await this.upsertMenuItemSales(tx, branchIdStr, date, item.foodId, item.name, undefined, {
+        await this.upsertMenuItemSales(tx, date, item.foodId, item.name, undefined, {
           quantitySold: { increment: item.quantity },
           revenue: { increment: new Prisma.Decimal(item.unitPrice).mul(item.quantity) },
           orderCount: { increment: 1 },
@@ -289,12 +235,11 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.confirmedAt);
     
     await this.prisma.$transaction(async (tx) => {
       // Update OrderStatistics - increment confirmed orders
-      await this.upsertOrderStatistics(tx, branchIdStr, date, {
+      await this.upsertOrderStatistics(tx, date, {
         confirmedOrders: { increment: 1 },
       });
     });
@@ -305,25 +250,24 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.completedAt);
     const total = new Prisma.Decimal(data.total);
     
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - add sales, increment completed orders
-      await this.upsertDailySales(tx, branchIdStr, date, {
+      await this.upsertDailySales(tx, date, {
         totalSales: { increment: total },
         completedOrders: { increment: 1 },
         avgOrderValue: { set: total },
       });
 
       // Update OrderStatistics - increment completed orders
-      await this.upsertOrderStatistics(tx, branchIdStr, date, {
+      await this.upsertOrderStatistics(tx, date, {
         completedOrders: { increment: 1 },
       });
 
       // Update BranchSales totals
-      await this.upsertBranchSales(tx, branchIdStr, {
+      await this.upsertBranchSales(tx, {
         totalSales: { increment: total },
         totalOrders: { increment: 1 },
         completedOrders: { increment: 1 },
@@ -337,22 +281,21 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.cancelledAt);
     
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - increment cancelled orders
-      await this.upsertDailySales(tx, branchIdStr, date, {
+      await this.upsertDailySales(tx, date, {
         cancelledOrders: { increment: 1 },
       });
 
       // Update OrderStatistics - increment cancelled orders
-      await this.upsertOrderStatistics(tx, branchIdStr, date, {
+      await this.upsertOrderStatistics(tx, date, {
         cancelledOrders: { increment: 1 },
       });
 
       // Update BranchSales totals
-      await this.upsertBranchSales(tx, branchIdStr, {
+      await this.upsertBranchSales(tx, {
         cancelledOrders: { increment: 1 },
       });
     });
@@ -367,25 +310,24 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.succeededAt);
     const amount = new Prisma.Decimal(data.amount);
     
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - add payment to appropriate method
-      await this.upsertDailySales(tx, branchIdStr, date, {
+      await this.upsertDailySales(tx, date, {
         [this.getPaymentMethodField(data.method)]: { increment: amount },
       });
 
       // Update PaymentStatistics
-      await this.upsertPaymentStatistics(tx, branchIdStr, date, {
+      await this.upsertPaymentStatistics(tx, date, {
         totalPayments: { increment: 1 },
         successfulPayments: { increment: 1 },
         [this.getPaymentMethodAmountField(data.method)]: { increment: amount },
       });
 
       // Update BranchSales payment breakdown
-      await this.upsertBranchSales(tx, branchIdStr, {
+      await this.upsertBranchSales(tx, {
         [this.getPaymentMethodSalesField(data.method)]: { increment: amount },
       });
     });
@@ -396,12 +338,11 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.failedAt);
     
     await this.prisma.$transaction(async (tx) => {
       // Update PaymentStatistics
-      await this.upsertPaymentStatistics(tx, branchIdStr, date, {
+      await this.upsertPaymentStatistics(tx, date, {
         totalPayments: { increment: 1 },
         failedPayments: { increment: 1 },
       });
@@ -413,24 +354,23 @@ export class ReportingEventConsumer implements OnModuleInit {
     correlationId: string,
     branchId: string | null,
   ): Promise<void> {
-    const branchIdStr = data.branchId;
     const date = this.getBusinessDate(data.refundedAt);
     const amount = new Prisma.Decimal(data.amount);
     
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - subtract from sales (refund reduces total)
-      await this.upsertDailySales(tx, branchIdStr, date, {
+      await this.upsertDailySales(tx, date, {
         totalSales: { decrement: amount },
       });
 
       // Update PaymentStatistics
-      await this.upsertPaymentStatistics(tx, branchIdStr, date, {
+      await this.upsertPaymentStatistics(tx, date, {
         refundedPayments: { increment: 1 },
         refundAmount: { increment: amount },
       });
 
       // Update BranchSales
-      await this.upsertBranchSales(tx, branchIdStr, {
+      await this.upsertBranchSales(tx, {
         totalSales: { decrement: amount },
       });
     });
@@ -446,114 +386,6 @@ export class ReportingEventConsumer implements OnModuleInit {
     branchId: string | null,
   ): Promise<void> {
     this.logger.log(`Kitchen ticket ready for order ${data.orderId}`);
-  }
-
-  // ============================================================================
-  // Inventory Event Handlers
-  // ============================================================================
-
-  private async handleStockLow(
-    data: StockLowData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    await this.prisma.inventoryAlerts.create({
-      data: {
-        branchId: data.branchId,
-        ingredientId: data.ingredientId,
-        ingredientName: data.ingredientName,
-        alertType: 'LOW',
-        currentStock: new Prisma.Decimal(data.currentStock),
-        minimumStock: new Prisma.Decimal(data.minimumStock),
-        occurredAt: new Date(data.occurredAt),
-        isResolved: false,
-      },
-    });
-  }
-
-  private async handleStockItemOut(
-    data: StockItemOutData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    await this.prisma.inventoryAlerts.create({
-      data: {
-        branchId: data.branchId,
-        ingredientId: data.ingredientId,
-        ingredientName: data.ingredientName,
-        alertType: 'OUT',
-        currentStock: new Prisma.Decimal(data.currentStock),
-        minimumStock: new Prisma.Decimal(data.minimumStock),
-        occurredAt: new Date(data.occurredAt),
-        isResolved: false,
-      },
-    });
-  }
-
-  private async handleStockItemRestored(
-    data: StockItemRestoredData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    // Mark previous alerts as resolved
-    await this.prisma.inventoryAlerts.updateMany({
-      where: {
-        branchId: data.branchId,
-        ingredientId: data.ingredientId,
-        isResolved: false,
-      },
-      data: {
-        isResolved: true,
-        resolvedAt: new Date(data.occurredAt),
-      },
-    });
-
-    // Create restoration alert
-    await this.prisma.inventoryAlerts.create({
-      data: {
-        branchId: data.branchId,
-        ingredientId: data.ingredientId,
-        ingredientName: data.ingredientName,
-        alertType: 'RESTORED',
-        currentStock: new Prisma.Decimal(data.newStock),
-        minimumStock: data.minimumStock ? new Prisma.Decimal(data.minimumStock) : new Prisma.Decimal(0),
-        occurredAt: new Date(data.occurredAt),
-        isResolved: true,
-        resolvedAt: new Date(data.occurredAt),
-      },
-    });
-  }
-
-  // ============================================================================
-  // Catalog Event Handlers
-  // ============================================================================
-
-  private async handleBranchCreated(
-    data: BranchCreatedData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    await this.prisma.branchSales.create({
-      data: {
-        branchId: data.branchId,
-        totalSales: new Prisma.Decimal(0),
-        totalOrders: 0,
-        completedOrders: 0,
-        cancelledOrders: 0,
-        avgOrderValue: new Prisma.Decimal(0),
-        cashSales: new Prisma.Decimal(0),
-        cardSales: new Prisma.Decimal(0),
-        mobileSales: new Prisma.Decimal(0),
-      },
-    }).catch(() => {}); // Ignore if already exists
-  }
-
-  private async handleBranchUpdated(
-    data: BranchUpdatedData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    this.logger.log(`Branch ${data.branchId} updated`);
   }
 
   // ============================================================================
@@ -606,7 +438,6 @@ export class ReportingEventConsumer implements OnModuleInit {
 
   private async upsertDailySales(
     tx: any,
-    branchId: string,
     date: Date,
     data: Record<string, IncrementData>,
   ): Promise<void> {
@@ -622,9 +453,8 @@ export class ReportingEventConsumer implements OnModuleInit {
     }
 
     await tx.dailySales.upsert({
-      where: { branchId_date: { branchId, date } },
+      where: { date },
       create: {
-        branchId,
         date,
         totalSales: new Prisma.Decimal(0),
         totalOrders: 0,
@@ -642,7 +472,6 @@ export class ReportingEventConsumer implements OnModuleInit {
 
   private async upsertOrderStatistics(
     tx: any,
-    branchId: string,
     date: Date,
     data: Record<string, { increment: number }>,
   ): Promise<void> {
@@ -654,9 +483,8 @@ export class ReportingEventConsumer implements OnModuleInit {
     }
 
     await tx.orderStatistics.upsert({
-      where: { branchId_date: { branchId, date } },
+      where: { date },
       create: {
-        branchId,
         date,
         totalOrders: 0,
         pendingOrders: 0,
@@ -680,7 +508,6 @@ export class ReportingEventConsumer implements OnModuleInit {
 
   private async upsertMenuItemSales(
     tx: any,
-    branchId: string,
     date: Date,
     foodId: string,
     foodName: string,
@@ -695,9 +522,8 @@ export class ReportingEventConsumer implements OnModuleInit {
     }
 
     await tx.menuItemSales.upsert({
-      where: { branchId_foodId_date: { branchId, foodId, date } },
+      where: { foodId_date: { foodId, date } },
       create: {
-        branchId,
         foodId,
         foodName,
         categoryId: categoryId || null,
@@ -714,7 +540,6 @@ export class ReportingEventConsumer implements OnModuleInit {
 
   private async upsertPaymentStatistics(
     tx: any,
-    branchId: string,
     date: Date,
     data: Record<string, { increment: number | Prisma.Decimal }>,
   ): Promise<void> {
@@ -726,9 +551,8 @@ export class ReportingEventConsumer implements OnModuleInit {
     }
 
     await tx.paymentStatistics.upsert({
-      where: { branchId_date: { branchId, date } },
+      where: { date },
       create: {
-        branchId,
         date,
         totalPayments: 0,
         successfulPayments: 0,
@@ -746,7 +570,6 @@ export class ReportingEventConsumer implements OnModuleInit {
 
   private async upsertBranchSales(
     tx: any,
-    branchId: string,
     data: Record<string, IncrementData>,
   ): Promise<void> {
     const updateData: Record<string, any> = {};
@@ -761,9 +584,9 @@ export class ReportingEventConsumer implements OnModuleInit {
     }
 
     await tx.branchSales.upsert({
-      where: { branchId },
+      where: { id: 'global' },
       create: {
-        branchId,
+        id: 'global',
         totalSales: new Prisma.Decimal(0),
         totalOrders: 0,
         completedOrders: 0,

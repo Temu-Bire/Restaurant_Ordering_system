@@ -41,13 +41,15 @@ export class IdentityClient implements OnModuleInit {
     );
   }
 
-  private async fetchJson<T>(path: string): Promise<T | null> {
+  private async fetchJson<T>(path: string, authorization?: string): Promise<T | null> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (authorization) headers.Authorization = authorization;
       const res = await fetch(`${this.baseUrl}${path}`, {
         signal: controller.signal,
-        headers: { Accept: 'application/json' },
+        headers,
       });
       if (!res.ok) {
         return null;
@@ -61,8 +63,8 @@ export class IdentityClient implements OnModuleInit {
     }
   }
 
-  async getAddress(addressId: string, customerId: string): Promise<Address | null> {
-    const address = await this.fetchJson<Address>(`/addresses/${addressId}`);
+  async getAddress(addressId: string, customerId: string, authorization?: string): Promise<Address | null> {
+    const address = await this.fetchJson<Address>(`/addresses/${addressId}`, authorization);
     if (!address) {
       return null;
     }

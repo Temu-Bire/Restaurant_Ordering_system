@@ -1,4 +1,10 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ConflictException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   MenuItemAvailabilityChangedPayload,
@@ -8,21 +14,11 @@ import {
   SettingsChangedPayload,
 } from '@app/contracts/events.js';
 
-/**
- * Authoritative menu/branch pricing client.
- *
- * Order service never trusts prices sent by the frontend. For every order it
- * fetches current food prices from the catalog service (HTTP with a short
- * timeout) and falls back to a local snapshot cache kept up to date via
- * menu.* / settings.changed events. Snapshots are immutable once stored on an
- * order, so historical orders are not affected by later price changes.
- */
 interface SnapshotFood {
   foodId: string;
   name: string;
-  price: string; // decimal string
+  price: string;
   isAvailable: boolean;
-  branchId: string | null;
 }
 
 interface SnapshotSettings {
@@ -34,7 +30,22 @@ interface SnapshotSettings {
   deliveryEnabled: boolean;
   maxDeliveryDistanceKm: number;
   minDeliveryOrderAmount: number;
+  restaurantLat?: number;
+  restaurantLng?: number;
 }
+
+const DEFAULT_SETTINGS: SnapshotSettings = {
+  taxRate: 15,
+  currency: 'ETB',
+  deliveryFee: 50,
+  dineInEnabled: true,
+  takeawayEnabled: true,
+  deliveryEnabled: true,
+  maxDeliveryDistanceKm: 15,
+  minDeliveryOrderAmount: 0,
+  restaurantLat: 9.005401,
+  restaurantLng: 38.763611,
+};
 
 @Injectable()
 export class CatalogClient implements OnModuleInit {
@@ -43,10 +54,10 @@ export class CatalogClient implements OnModuleInit {
   private readonly timeoutMs: number;
 
   private readonly foodCache = new Map<string, SnapshotFood>();
-  private readonly settingsCache = new Map<string, SnapshotSettings>();
+  private settingsCache: SnapshotSettings | null = null;
 
   constructor(private readonly config: ConfigService) {
-    this.baseUrl = this.config.get<string>('catalog.url') ?? 'http://localhost:3002';
+    this.baseUrl = this.config.get<string>('catalog.url') ?? 'http://localhost:3012/api';
     this.timeoutMs = this.config.get<number>('catalog.timeoutMs') ?? 2000;
   }
 
@@ -56,13 +67,21 @@ export class CatalogClient implements OnModuleInit {
     );
   }
 
-  private async fetchJson<T>(path: string): Promise<T | null> {
+  private async fetchJson<T>(
+    path: string,
+    init?: RequestInit & { authorization?: string },
+  ): Promise<T | null> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (init?.authorization) headers.Authorization = init.authorization;
+      if (init?.body) headers['Content-Type'] = 'application/json';
       const res = await fetch(`${this.baseUrl}${path}`, {
+        method: init?.method ?? 'GET',
+        body: init?.body,
         signal: controller.signal,
-        headers: { Accept: 'application/json' },
+        headers,
       });
       if (!res.ok) {
         this.logger.warn(`Catalog ${path} returned ${res.status}`);
@@ -83,89 +102,57 @@ export class CatalogClient implements OnModuleInit {
       name: payload.name,
       price: String(payload.price ?? '0'),
       isAvailable: !!payload.isAvailable,
-      branchId: payload.branchId ?? null,
     };
-    const key = payload.branchId ? `${payload.branchId}:${payload.foodId}` : payload.foodId;
-    this.foodCache.set(key, snapshot);
-    this.logger.debug(`Snapshot updated for food ${payload.foodId} (branch ${payload.branchId ?? 'global'})`);
+    this.foodCache.set(payload.foodId, snapshot);
   }
 
   handleMenuItemDeleted(payload: MenuItemDeletedPayload) {
-    const key = payload.branchId ? `${payload.branchId}:${payload.foodId}` : payload.foodId;
-    this.foodCache.delete(key);
-    this.logger.debug(`Snapshot removed for food ${payload.foodId} (branch ${payload.branchId ?? 'global'})`);
+    this.foodCache.delete(payload.foodId);
   }
 
   handleMenuItemAvailabilityChanged(payload: MenuItemAvailabilityChangedPayload) {
-    const key = payload.branchId ? `${payload.branchId}:${payload.foodId}` : payload.foodId;
-    const existing = this.foodCache.get(key);
+    const existing = this.foodCache.get(payload.foodId);
     if (existing) {
       existing.isAvailable = payload.isAvailable;
-      this.foodCache.set(key, existing);
+      this.foodCache.set(payload.foodId, existing);
     }
-    this.logger.debug(`Availability changed for food ${payload.foodId} -> ${payload.isAvailable}`);
   }
 
   handleSettingsChanged(payload: SettingsChangedPayload) {
-    const target = payload.branchId ?? 'global';
-    const existing = this.settingsCache.get(target) ?? {
-      taxRate: 15,
-      currency: 'ETB',
-      deliveryFee: 50,
-      dineInEnabled: true,
-      takeawayEnabled: true,
-      deliveryEnabled: true,
-      maxDeliveryDistanceKm: 15,
-      minDeliveryOrderAmount: 0,
-    };
-    if (payload.key === 'global' || payload.key === 'branch') {
+    const existing = this.settingsCache ?? { ...DEFAULT_SETTINGS };
+    if (payload.key === 'global') {
       const value = payload.value as Record<string, unknown> | undefined;
       if (value) {
         if (value.taxRate !== undefined) existing.taxRate = Number(value.taxRate);
         if (value.deliveryFee !== undefined) existing.deliveryFee = Number(value.deliveryFee);
         if (value.currency !== undefined) existing.currency = String(value.currency);
-        if (value.dineInEnabled !== undefined) existing.dineInEnabled = Boolean(value.dineInEnabled);
-        if (value.takeawayEnabled !== undefined) existing.takeawayEnabled = Boolean(value.takeawayEnabled);
-        if (value.deliveryEnabled !== undefined) existing.deliveryEnabled = Boolean(value.deliveryEnabled);
-        if (value.maxDeliveryDistanceKm !== undefined) existing.maxDeliveryDistanceKm = Number(value.maxDeliveryDistanceKm);
-        if (value.minDeliveryOrderAmount !== undefined) existing.minDeliveryOrderAmount = Number(value.minDeliveryOrderAmount);
       }
     }
-    this.settingsCache.set(target, existing);
+    this.settingsCache = existing;
   }
 
-  async getFoodPrice(foodId: string, branchId: string | null): Promise<{
+  async getFoodPrice(foodId: string): Promise<{
     foodId: string;
     name: string;
     unitPrice: string;
     isAvailable: boolean;
     source: 'catalog' | 'snapshot';
   }> {
-    const branchKey = branchId ? `${branchId}:${foodId}` : null;
-    const cached = branchKey ? this.foodCache.get(branchKey) : null;
-    const globalCached = this.foodCache.get(foodId);
-
-    const path = `/menu/${foodId}${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`;
     const menuItem = await this.fetchJson<{
       id: string;
       name: string;
       price: number;
-      globalPrice: number;
       isAvailable: boolean;
-      isManuallyAvailable: boolean;
-      isStockOut: boolean;
-    }>(path);
+    }>(`/menu/${foodId}`);
 
     if (menuItem) {
       const snapshot: SnapshotFood = {
         foodId: menuItem.id,
         name: menuItem.name,
         price: String(menuItem.price),
-        isAvailable: menuItem.isAvailable && menuItem.isManuallyAvailable && !menuItem.isStockOut,
-        branchId,
+        isAvailable: menuItem.isAvailable,
       };
-      const key = branchId ? `${branchId}:${foodId}` : foodId;
-      this.foodCache.set(key, snapshot);
+      this.foodCache.set(foodId, snapshot);
       return {
         foodId: menuItem.id,
         name: menuItem.name,
@@ -175,7 +162,7 @@ export class CatalogClient implements OnModuleInit {
       };
     }
 
-    const fallback = cached ?? globalCached;
+    const fallback = this.foodCache.get(foodId);
     if (fallback) {
       return {
         foodId: fallback.foodId,
@@ -189,37 +176,9 @@ export class CatalogClient implements OnModuleInit {
     throw new Error(`Unable to resolve price for food ${foodId}; catalog service unreachable and no snapshot cached`);
   }
 
-  async getSettings(branchId: string | null): Promise<SnapshotSettings> {
-    const target = branchId ?? 'global';
-    const cached = this.settingsCache.get(target);
-    if (cached) {
-      return cached;
-    }
-
-    const branchSettings = branchId
-      ? await this.fetchJson<{
-          taxRate: number;
-          deliveryFee: number;
-          cashEnabled: boolean;
-          cardEnabled: boolean;
-          mobileEnabled: boolean;
-        }>(`/settings/branch/${branchId}`)
-      : null;
-
-    if (branchSettings) {
-      const s: SnapshotSettings = {
-        taxRate: branchSettings.taxRate,
-        currency: 'ETB',
-        deliveryFee: branchSettings.deliveryFee,
-        dineInEnabled: true,
-        takeawayEnabled: true,
-        deliveryEnabled: true,
-        maxDeliveryDistanceKm: 15,
-        minDeliveryOrderAmount: 0,
-        ...branchSettings,
-      };
-      this.settingsCache.set(target, s);
-      return s;
+  async getSettings(): Promise<SnapshotSettings> {
+    if (this.settingsCache) {
+      return this.settingsCache;
     }
 
     const globalSettings = await this.fetchJson<{
@@ -227,11 +186,13 @@ export class CatalogClient implements OnModuleInit {
       currency: string;
       deliveryFee: number;
       orderTypes: string[];
-      dineInEnabled: boolean;
-      takeawayEnabled: boolean;
-      deliveryEnabled: boolean;
-      maxDeliveryDistanceKm: number;
-      minDeliveryOrderAmount: number;
+      deliveryEnabled?: boolean;
+      dineInEnabled?: boolean;
+      takeawayEnabled?: boolean;
+      maxDeliveryDistanceKm?: number;
+      minDeliveryOrderAmount?: number;
+      restaurantLat?: number;
+      restaurantLng?: number;
     }>('/settings');
 
     if (globalSettings) {
@@ -239,30 +200,91 @@ export class CatalogClient implements OnModuleInit {
         taxRate: globalSettings.taxRate,
         currency: globalSettings.currency,
         deliveryFee: globalSettings.deliveryFee,
-        dineInEnabled: globalSettings.dineInEnabled ?? true,
-        takeawayEnabled: globalSettings.takeawayEnabled ?? true,
-        deliveryEnabled: globalSettings.deliveryEnabled ?? true,
+        dineInEnabled: globalSettings.dineInEnabled ?? (globalSettings.orderTypes?.includes('DINE_IN') ?? true),
+        takeawayEnabled: globalSettings.takeawayEnabled ?? (globalSettings.orderTypes?.includes('TAKEAWAY') ?? true),
+        deliveryEnabled: globalSettings.deliveryEnabled ?? (globalSettings.orderTypes?.includes('DELIVERY') ?? true),
         maxDeliveryDistanceKm: globalSettings.maxDeliveryDistanceKm ?? 15,
         minDeliveryOrderAmount: globalSettings.minDeliveryOrderAmount ?? 0,
+        restaurantLat: globalSettings.restaurantLat ?? DEFAULT_SETTINGS.restaurantLat,
+        restaurantLng: globalSettings.restaurantLng ?? DEFAULT_SETTINGS.restaurantLng,
       };
-      this.settingsCache.set(target, s);
+      this.settingsCache = s;
       return s;
     }
 
-    const fallback = this.settingsCache.get('global');
-    if (fallback) {
-      return fallback;
-    }
+    return { ...DEFAULT_SETTINGS };
+  }
 
-    return {
-      taxRate: 15,
-      currency: 'ETB',
-      deliveryFee: 50,
-      dineInEnabled: true,
-      takeawayEnabled: true,
-      deliveryEnabled: true,
-      maxDeliveryDistanceKm: 15,
-      minDeliveryOrderAmount: 0,
-    };
+  async reserveQuantity(foodId: string, quantity: number, authorization?: string) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authorization) headers.Authorization = authorization;
+      const res = await fetch(`${this.baseUrl}/menu/${foodId}/reserve`, {
+        method: 'POST',
+        body: JSON.stringify({ quantity }),
+        signal: controller.signal,
+        headers,
+      });
+      if (res.status === 409) {
+        throw new ConflictException('Insufficient available quantity for a menu item');
+      }
+      if (res.status === 404) {
+        throw new ConflictException('Menu item not found');
+      }
+      if (!res.ok) {
+        throw new BadGatewayException(`Catalog reserve returned ${res.status}`);
+      }
+      return await res.json().catch(() => ({}));
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  async releaseQuantity(foodId: string, quantity: number, authorization?: string) {
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authorization) headers.Authorization = authorization;
+      const res = await fetch(`${this.baseUrl}/menu/${foodId}/release`, {
+        method: 'POST',
+        body: JSON.stringify({ quantity }),
+        headers,
+      });
+      if (!res.ok) {
+        this.logger.warn(`Catalog release for ${foodId} returned ${res.status}`);
+      }
+    } catch (err: any) {
+      this.logger.warn(`Catalog release for ${foodId} failed: ${err.message}`);
+    }
+  }
+
+  async getTable(tableId: string) {
+    return this.fetchJson<{ id: string; name: string; seats: number }>(
+      `/tables/${tableId}`,
+    );
+  }
+
+  async getReservation(reservationId: string, authorization?: string) {
+    return this.fetchJson<{
+      id: string;
+      tableId: string;
+      tableName?: string;
+      partySize: number;
+      status: string;
+    }>(`/reservations/${reservationId}`, { authorization });
+  }
+
+  async getDeliveryQuote(distanceKm: number, amount: number) {
+    const quote = await this.fetchJson<{
+      eligible: boolean;
+      deliveryFee: number;
+      reason?: string;
+    }>(
+      `/settings/delivery-quote?distanceKm=${encodeURIComponent(String(distanceKm))}&amount=${encodeURIComponent(String(amount))}`,
+    );
+    if (quote) return quote;
+    const settings = this.settingsCache ?? DEFAULT_SETTINGS;
+    return { eligible: true, deliveryFee: settings.deliveryFee };
   }
 }

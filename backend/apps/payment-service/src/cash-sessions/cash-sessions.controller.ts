@@ -6,8 +6,6 @@ import {
   Patch,
   Post,
   Query,
-  Headers,
-  BadRequestException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
@@ -27,23 +25,19 @@ export class CashSessionsController {
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiQuery({ name: 'branchId', required: false, type: String })
   @ApiQuery({ name: 'status', required: false, type: String })
   async findAll(
     @Query('page') page = 1,
     @Query('limit') limit = 20,
-    @Query('branchId') branchId?: string,
     @Query('status') status?: string,
   ): Promise<{ data: CashSessionResponse[]; meta: any }> {
-    return this.cashSessions.findAll(page, limit, branchId, status);
+    return this.cashSessions.findAll(page, limit, status);
   }
 
   @Roles(Role.WAITER, Role.ADMIN)
-  @Get('branch/:branchId/open')
-  async getOpenSession(
-    @Param('branchId') branchId: string,
-  ): Promise<CashSessionResponse | null> {
-    return this.cashSessions.findByBranch(branchId);
+  @Get('open')
+  async getOpenSession(): Promise<CashSessionResponse | null> {
+    return this.cashSessions.findOpenSession();
   }
 
   @Roles(Role.WAITER, Role.ADMIN)
@@ -51,12 +45,8 @@ export class CashSessionsController {
   async open(
     @Body() dto: OpenCashSessionDto,
     @CurrentUser() user: JwtPayload,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<CashSessionResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.cashSessions.open(dto, user.sub, branchId);
+    return this.cashSessions.open(dto, user.sub);
   }
 
   @Roles(Role.WAITER, Role.ADMIN)
@@ -65,11 +55,7 @@ export class CashSessionsController {
     @Param('id') id: string,
     @Body() dto: CloseCashSessionDto,
     @CurrentUser() user: JwtPayload,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<CashSessionResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.cashSessions.close(id, dto, user.sub, branchId);
+    return this.cashSessions.close(id, dto, user.sub);
   }
 }

@@ -7,14 +7,10 @@ import {
   Patch,
   Post,
   Query,
-  BadRequestException,
-  Headers,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
 import { Role } from '@app/contracts/roles.js';
-import type { JwtPayload } from '@app/contracts/roles.js';
 import { CreateStationDto, UpdateStationDto } from './dto/station.dto.js';
 import { StationsService, StationResponse } from './stations.service.js';
 
@@ -33,37 +29,20 @@ export class StationsController {
     @Query('page') page = 1,
     @Query('limit') limit = 20,
     @Query('isActive') isActive?: boolean,
-    @CurrentUser() user?: JwtPayload,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<{ data: StationResponse[]; meta: any }> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.stations.findAll(branchId, page, limit, isActive);
+    return this.stations.findAll(page, limit, isActive);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Get('type/:type')
-  async findByType(
-    @Param('type') type: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<StationResponse[]> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.stations.findByType(branchId, type as any);
+  async findByType(@Param('type') type: string): Promise<StationResponse[]> {
+    return this.stations.findByType(type as any);
   }
 
   @Roles(Role.ADMIN)
   @Post()
-  async create(
-    @Body() dto: CreateStationDto,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<StationResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.stations.create(branchId, dto);
+  async create(@Body() dto: CreateStationDto): Promise<StationResponse> {
+    return this.stations.create(dto);
   }
 
   @Roles(Role.ADMIN)
@@ -71,23 +50,13 @@ export class StationsController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateStationDto,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<StationResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.stations.update(id, branchId, dto);
+    return this.stations.update(id, dto);
   }
 
   @Roles(Role.ADMIN)
   @Delete(':id')
-  async delete(
-    @Param('id') id: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<void> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.stations.delete(id, branchId);
+  async delete(@Param('id') id: string): Promise<void> {
+    return this.stations.delete(id);
   }
 }

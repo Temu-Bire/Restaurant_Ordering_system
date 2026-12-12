@@ -33,7 +33,6 @@ model Payment {
   id            String       @id @default(uuid())
   orderId       String       @unique
   customerId    String?
-  branchId      String
   amount        Decimal      @db.Decimal(10, 2)
   currency      String       @default("ETB")
   method        PaymentMethod
@@ -55,11 +54,7 @@ model Payment {
   @@index([customerId])
   @@index([txRef])
   @@index([status])
-  @@index([branchId])
 }
-
-// ============================================================================
-// OrderSnapshot - Local snapshot of order data from Order Service events
 // ============================================================================
 model OrderSnapshot {
   id            String   @id @default(uuid())
@@ -70,7 +65,6 @@ model OrderSnapshot {
   amount        Decimal  @db.Decimal(10, 2)
   currency      String   @default("ETB")
   method        String   // CASH, CARD, MOBILE
-  branchId      String
   receivedAt    DateTime @default(now())
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -78,7 +72,6 @@ model OrderSnapshot {
   payment Payment? @relation
 
   @@index([orderId])
-  @@index([branchId])
 }
 
 // ============================================================================
@@ -86,7 +79,6 @@ model OrderSnapshot {
 // ============================================================================
 model CashSession {
   id            String       @id @default(uuid())
-  branchId      String
   openedById    String
   closedById    String?
   openedAt      DateTime     @default(now())
@@ -101,7 +93,6 @@ model CashSession {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  @@index([branchId])
   @@index([openedById])
   @@index([status])
 }

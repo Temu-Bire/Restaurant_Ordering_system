@@ -10,7 +10,6 @@ import { OpenCashSessionDto, CloseCashSessionDto } from './dto/cash-session.dto.
 
 export interface CashSessionResponse {
   id: string;
-  branchId: string;
   openedById: string;
   closedById?: string | null;
   openedAt: string;
@@ -35,7 +34,6 @@ export class CashSessionsService {
   private toResponse(session: any): CashSessionResponse {
     return {
       id: session.id,
-      branchId: session.branchId,
       openedById: session.openedById,
       closedById: session.closedById ?? undefined,
       openedAt: session.openedAt.toISOString(),
@@ -55,13 +53,11 @@ export class CashSessionsService {
   async findAll(
     page = 1,
     limit = 20,
-    branchId?: string,
     status?: string,
   ): Promise<{ data: CashSessionResponse[]; meta: any }> {
     const skip = (page - 1) * limit;
     const where: any = {};
 
-    if (branchId) where.branchId = branchId;
     if (status) where.status = status;
 
     const [sessions, total] = await this.prisma.$transaction([
@@ -80,9 +76,9 @@ export class CashSessionsService {
     };
   }
 
-  async findByBranch(branchId: string): Promise<CashSessionResponse | null> {
+  async findOpenSession(): Promise<CashSessionResponse | null> {
     const session = await this.prisma.cashSession.findFirst({
-      where: { branchId, status: 'OPEN' },
+      where: { status: 'OPEN' },
       orderBy: { openedAt: 'desc' },
     });
     return session ? this.toResponse(session) : null;
@@ -91,19 +87,16 @@ export class CashSessionsService {
   async open(
     dto: OpenCashSessionDto,
     openedById: string,
-    branchId: string,
   ): Promise<CashSessionResponse> {
-    // Check if there's already an open session for this branch
     const existing = await this.prisma.cashSession.findFirst({
-      where: { branchId, status: 'OPEN' },
+      where: { status: 'OPEN' },
     });
     if (existing) {
-      throw new BadRequestException('There is already an open cash session for this branch');
+      throw new BadRequestException('There is already an open cash session');
     }
 
     const session = await this.prisma.cashSession.create({
       data: {
-        branchId,
         openedById,
         openingFloat: new Prisma.Decimal(dto.openingFloat),
         status: 'OPEN',
@@ -118,23 +111,18 @@ export class CashSessionsService {
     id: string,
     dto: CloseCashSessionDto,
     closedById: string,
-    branchId: string,
   ): Promise<CashSessionResponse> {
     const session = await this.prisma.cashSession.findUnique({
       where: { id },
     });
 
     if (!session) throw new NotFoundException('Cash session not found');
-    if (session.branchId !== branchId) {
-      throw new BadRequestException('Cash session does not belong to this branch');
-    }
     if (session.status === 'CLOSED') {
       throw new BadRequestException('Cash session is already closed');
     }
 
     const payments = await this.prisma.payment.findMany({
       where: {
-        branchId,
         createdAt: { gte: session.openedAt },
         method: 'CASH',
         status: 'PAID',

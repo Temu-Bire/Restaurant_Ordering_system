@@ -5,9 +5,6 @@ import { OutboxModule } from './outbox/outbox.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OrdersModule } from './orders/orders.module.js';
-import { TablesModule } from './tables/tables.module.js';
-import { ReservationsModule } from './reservations/reservations.module.js';
-import { DeliveryModule } from './delivery/delivery.module.js';
 import { OrderServiceController } from './order-service.controller.js';
 import { OrderServiceService } from './order-service.service.js';
 
@@ -19,9 +16,6 @@ import { OrderServiceService } from './order-service.service.js';
     MessagingModule,
     AuthModule,
     OrdersModule,
-    TablesModule,
-    ReservationsModule,
-    DeliveryModule,
   ],
   controllers: [OrderServiceController],
   providers: [OrderServiceService],

@@ -47,28 +47,29 @@ export class ReportsService {
     return { start, end };
   }
 
-  // Check branch access for the user
-  async checkBranchAccess(userId: string, userRole: string, branchId?: string): Promise<string[]> {
-    // ADMIN can access all branches
-    if (['ADMIN'].includes(userRole)) {
-      if (branchId) return [branchId];
-      // Return all branches - in practice, this would query catalog service
-      // For now, return empty array meaning no branch filter
+  private assertReportsAccess(userRole: string) {
+    if (userRole !== 'ADMIN') {
+      throw new ForbiddenException('Insufficient permissions to access reports');
+    }
+  }
+
+  private async fetchLowStock(authorization?: string) {
+    const catalogUrl = (process.env.CATALOG_SERVICE_URL ?? 'http://localhost:3012/api').replace(/\/$/, '');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    try {
+      const res = await fetch(`${catalogUrl}/inventory/low-stock`, {
+        headers: authorization ? { Authorization: authorization } : {},
+        signal: controller.signal,
+      });
+      if (!res.ok) return [];
+      const body: any = await res.json().catch(() => []);
+      return Array.isArray(body) ? body : [];
+    } catch {
       return [];
+    } finally {
+      clearTimeout(timer);
     }
-
-    // ADMIN can only access their assigned branch
-    if (userRole === 'ADMIN') {
-      // In a real implementation, this would come from user's branch memberships
-      // For MVP, we'll require branchId to be provided and validate it
-      if (!branchId) {
-        throw new ForbiddenException('Branch ID required for branch managers');
-      }
-      return [branchId];
-    }
-
-    // Other roles cannot access reports
-    throw new ForbiddenException('Insufficient permissions to access reports');
   }
 
   // ============================================================================
@@ -76,11 +77,11 @@ export class ReportsService {
   // ============================================================================
 
   async getSalesOverview(filter: ReportFilterDto, userId: string, userRole: string): Promise<SalesOverviewResponse> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
     // Build branch filter
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     // Current period
     const currentPeriod = await this.prisma.dailySales.aggregate({
@@ -158,10 +159,10 @@ export class ReportsService {
   }
 
   async getDailySales(filter: ReportFilterDto, userId: string, userRole: string): Promise<DailySalesResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const sales = await this.prisma.dailySales.findMany({
       where: {
@@ -173,7 +174,6 @@ export class ReportsService {
 
     return sales.map((s) => ({
       id: s.id,
-      branchId: s.branchId,
       date: s.date.toISOString().split('T')[0],
       totalSales: this.toDecimalString(s.totalSales),
       totalOrders: s.totalOrders,
@@ -188,9 +188,9 @@ export class ReportsService {
     }));
   }
 
-  async getBranchSales(userId: string, userRole: string, branchId?: string): Promise<BranchSalesResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, branchId);
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+  async getBranchSales(userId: string, userRole: string): Promise<BranchSalesResponse[]> {
+    this.assertReportsAccess(userRole);
+    const branchFilter = {};
 
     const sales = await this.prisma.branchSales.findMany({
       where: branchFilter,
@@ -199,7 +199,6 @@ export class ReportsService {
 
     return sales.map((s) => ({
       id: s.id,
-      branchId: s.branchId,
       totalSales: this.toDecimalString(s.totalSales),
       totalOrders: s.totalOrders,
       completedOrders: s.completedOrders,
@@ -229,10 +228,10 @@ export class ReportsService {
   // ============================================================================
 
   async getOrderStatistics(filter: ReportFilterDto, userId: string, userRole: string): Promise<OrderStatisticsResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const stats = await this.prisma.orderStatistics.findMany({
       where: {
@@ -244,7 +243,6 @@ export class ReportsService {
 
     return stats.map((s) => ({
       id: s.id,
-      branchId: s.branchId,
       date: s.date.toISOString().split('T')[0],
       totalOrders: s.totalOrders,
       pendingOrders: s.pendingOrders,
@@ -270,10 +268,10 @@ export class ReportsService {
   // ============================================================================
 
   async getMenuItemSales(filter: ReportFilterDto, userId: string, userRole: string): Promise<MenuItemSalesResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const sales = await this.prisma.menuItemSales.findMany({
       where: {
@@ -285,7 +283,6 @@ export class ReportsService {
 
     return sales.map((s) => ({
       id: s.id,
-      branchId: s.branchId,
       foodId: s.foodId,
       foodName: s.foodName,
       categoryId: s.categoryId ?? undefined,
@@ -305,10 +302,10 @@ export class ReportsService {
     userRole: string,
     limit = 10,
   ): Promise<TopMenuItemResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const items = await this.prisma.menuItemSales.groupBy({
       by: ['foodId', 'foodName', 'categoryName'],
@@ -341,10 +338,10 @@ export class ReportsService {
     userRole: string,
     limit = 10,
   ): Promise<TopMenuItemResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const items = await this.prisma.menuItemSales.groupBy({
       by: ['foodId', 'foodName', 'categoryName'],
@@ -376,10 +373,10 @@ export class ReportsService {
     userId: string,
     userRole: string,
   ): Promise<Array<{ categoryName: string; totalRevenue: string; totalQuantity: number; itemCount: number }>> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const categories = await this.prisma.menuItemSales.groupBy({
       by: ['categoryName'],
@@ -411,10 +408,10 @@ export class ReportsService {
   // ============================================================================
 
   async getPaymentStatistics(filter: ReportFilterDto, userId: string, userRole: string): Promise<PaymentStatisticsResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const stats = await this.prisma.paymentStatistics.findMany({
       where: {
@@ -426,7 +423,6 @@ export class ReportsService {
 
     return stats.map((s) => ({
       id: s.id,
-      branchId: s.branchId,
       date: s.date.toISOString().split('T')[0],
       totalPayments: s.totalPayments,
       successfulPayments: s.successfulPayments,
@@ -452,10 +448,10 @@ export class ReportsService {
     refundAmount: string;
     successRate: number;
   }> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
+    this.assertReportsAccess(userRole);
     const { start, end } = this.getDateRange(filter);
 
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
+    const branchFilter = {};
 
     const stats = await this.prisma.paymentStatistics.aggregate({
       where: {
@@ -495,36 +491,24 @@ export class ReportsService {
   // Inventory Analytics
   // ============================================================================
 
-  async getInventoryAlerts(filter: ReportFilterDto, userId: string, userRole: string): Promise<InventoryAlertResponse[]> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
-    const { start, end } = this.getDateRange(filter);
-
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
-
-    const alerts = await this.prisma.inventoryAlerts.findMany({
-      where: {
-        ...branchFilter,
-        occurredAt: { gte: start, lte: end },
-      },
-      orderBy: { occurredAt: 'desc' },
-    });
-
-    return alerts.map((a) => ({
-      id: a.id,
-      branchId: a.branchId,
-      ingredientId: a.ingredientId,
-      ingredientName: a.ingredientName,
-      alertType: a.alertType,
-      currentStock: this.toDecimalString(a.currentStock),
-      minimumStock: this.toDecimalString(a.minimumStock),
-      occurredAt: a.occurredAt.toISOString(),
-      resolvedAt: a.resolvedAt?.toISOString(),
-      isResolved: a.isResolved,
-      createdAt: a.createdAt.toISOString(),
+  async getInventoryAlerts(filter: ReportFilterDto, userId: string, userRole: string, authorization?: string): Promise<InventoryAlertResponse[]> {
+    this.assertReportsAccess(userRole);
+    const lowStock = await this.fetchLowStock(authorization);
+    const now = new Date().toISOString();
+    return lowStock.map((item: any) => ({
+      id: item.id,
+      ingredientId: item.id,
+      ingredientName: item.name,
+      alertType: Number(item.stock ?? 0) <= 0 ? 'OUT' : 'LOW',
+      currentStock: String(item.stock ?? 0),
+      minimumStock: String(item.minimum ?? 0),
+      occurredAt: now,
+      isResolved: false,
+      createdAt: now,
     }));
   }
 
-  async getInventoryAlertSummary(filter: ReportFilterDto, userId: string, userRole: string): Promise<{
+  async getInventoryAlertSummary(filter: ReportFilterDto, userId: string, userRole: string, authorization?: string): Promise<{
     totalAlerts: number;
     lowStockAlerts: number;
     outOfStockAlerts: number;
@@ -532,75 +516,46 @@ export class ReportsService {
     unresolvedAlerts: number;
     byBranch: Array<{ branchId: string; count: number }>;
   }> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, filter.branchId);
-    const { start, end } = this.getDateRange(filter);
-
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
-
-    const [total, lowStock, outOfStock, restored, unresolved] = await Promise.all([
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, occurredAt: { gte: start, lte: end } },
-      }),
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, occurredAt: { gte: start, lte: end }, alertType: 'LOW' },
-      }),
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, occurredAt: { gte: start, lte: end }, alertType: 'OUT' },
-      }),
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, occurredAt: { gte: start, lte: end }, alertType: 'RESTORED' },
-      }),
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, occurredAt: { gte: start, lte: end }, isResolved: false },
-      }),
-    ]);
-
-    const byBranch = await this.prisma.inventoryAlerts.groupBy({
-      by: ['branchId'],
-      where: { ...branchFilter, occurredAt: { gte: start, lte: end } },
-      _count: { id: true },
-    });
-
+    this.assertReportsAccess(userRole);
+    const lowStock = await this.fetchLowStock(authorization);
+    const low = lowStock.filter((i: any) => Number(i.stock ?? 0) > 0).length;
+    const out = lowStock.filter((i: any) => Number(i.stock ?? 0) <= 0).length;
     return {
-      totalAlerts: total,
-      lowStockAlerts: lowStock,
-      outOfStockAlerts: outOfStock,
-      restoredAlerts: restored,
-      unresolvedAlerts: unresolved,
-      byBranch: byBranch.map((b) => ({ branchId: b.branchId, count: b._count.id })),
+      totalAlerts: lowStock.length,
+      lowStockAlerts: low,
+      outOfStockAlerts: out,
+      restoredAlerts: 0,
+      unresolvedAlerts: lowStock.length,
+      byBranch: [],
     };
   }
 
-  // ============================================================================
-  // Dashboard
-  // ============================================================================
-
-  async getAdminDashboard(userId: string, userRole: string, branchId?: string): Promise<any> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, branchId);
-    const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
-
-    // Get today's data (Addis Ababa timezone)
+  private todayStart(): Date {
     const now = new Date();
     const addisNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
     const today = new Date(addisNow);
     today.setUTCHours(0, 0, 0, 0);
+    return today;
+  }
 
-    const [todaySales, todayOrders, todayPayments, activeAlerts] = await Promise.all([
+  async getAdminDashboard(userId: string, userRole: string, authorization?: string): Promise<any> {
+    this.assertReportsAccess(userRole);
+    const today = this.todayStart();
+
+    const [todaySales, todayOrders, todayPayments, lowStock] = await Promise.all([
       this.prisma.dailySales.aggregate({
-        where: { ...branchFilter, date: today },
+        where: { date: today },
         _sum: { totalSales: true, totalOrders: true, completedOrders: true },
       }),
       this.prisma.orderStatistics.aggregate({
-        where: { ...branchFilter, date: today },
+        where: { date: today },
         _sum: { totalOrders: true, pendingOrders: true, completedOrders: true },
       }),
       this.prisma.paymentStatistics.aggregate({
-        where: { ...branchFilter, date: today },
+        where: { date: today },
         _sum: { successfulPayments: true, cashAmount: true, cardAmount: true, mobileAmount: true },
       }),
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, isResolved: false },
-      }),
+      this.fetchLowStock(authorization),
     ]);
 
     return {
@@ -614,36 +569,25 @@ export class ReportsService {
         cardAmount: this.toDecimalString(todayPayments._sum.cardAmount || 0),
         mobileAmount: this.toDecimalString(todayPayments._sum.mobileAmount || 0),
       },
-      activeInventoryAlerts: activeAlerts,
-      branchCount: allowedBranches.length > 0 ? allowedBranches.length : 'All branches',
+      activeInventoryAlerts: lowStock.length,
+      branchCount: 1,
     };
   }
 
-  async getStaffDashboard(userId: string, userRole: string, branchId: string): Promise<any> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole, branchId);
-    if (allowedBranches.length === 0 || !allowedBranches.includes(branchId)) {
-      throw new ForbiddenException('Access denied to this branch');
-    }
+  async getStaffDashboard(userId: string, userRole: string, authorization?: string): Promise<any> {
+    this.assertReportsAccess(userRole);
+    const today = this.todayStart();
 
-    const branchFilter = { branchId };
-
-    const now = new Date();
-    const addisNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-    const today = new Date(addisNow);
-    today.setUTCHours(0, 0, 0, 0);
-
-    const [todaySales, todayOrders, activeAlerts] = await Promise.all([
+    const [todaySales, todayOrders, lowStock] = await Promise.all([
       this.prisma.dailySales.aggregate({
-        where: { ...branchFilter, date: today },
+        where: { date: today },
         _sum: { totalSales: true, totalOrders: true, completedOrders: true },
       }),
       this.prisma.orderStatistics.aggregate({
-        where: { ...branchFilter, date: today },
+        where: { date: today },
         _sum: { totalOrders: true, pendingOrders: true, preparingOrders: true, readyOrders: true },
       }),
-      this.prisma.inventoryAlerts.count({
-        where: { ...branchFilter, isResolved: false },
-      }),
+      this.fetchLowStock(authorization),
     ]);
 
     return {
@@ -655,8 +599,7 @@ export class ReportsService {
         preparingOrders: todayOrders._sum.preparingOrders || 0,
         readyOrders: todayOrders._sum.readyOrders || 0,
       },
-      activeInventoryAlerts: activeAlerts,
-      branchId,
+      activeInventoryAlerts: lowStock.length,
     };
   }
 }

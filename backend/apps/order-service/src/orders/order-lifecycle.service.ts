@@ -1,18 +1,12 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   Logger,
-  NotFoundException,
   Optional,
 } from '@nestjs/common';
-import {
-  OrderStatus,
-  OrderType,
-  PaymentStatus,
-  TableStatus,
-} from '@prisma/client';
+import { OrderStatus, OrderType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CatalogClient } from '../clients/catalog-client.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { CUSTOMER_CANCELLABLE_STATUSES } from './helpers/order-items.helper.js';
@@ -29,7 +23,6 @@ export interface Actor {
   id: string;
   role: string;
   globalRole?: string;
-  branchMemberships?: Array<{ branchId: string; role: string; isDefault?: boolean }>;
 }
 
 export const PERMITTED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -62,6 +55,7 @@ export class OrderLifecycleService {
     private readonly prisma: PrismaService,
     private readonly orderQuery: OrderQueryService,
     private readonly outbox: TransactionalOutbox,
+    private readonly catalog: CatalogClient,
     @Optional() private readonly notifications?: any,
   ) {}
 
@@ -69,15 +63,17 @@ export class OrderLifecycleService {
     id: string,
     dto: UpdateOrderStatusDto,
     actor: Actor,
+    authorization?: string,
   ): Promise<OrderResponse> {
     const order = await this.orderQuery.findRecord(id, actor);
-    return this.changeStatus(order.id, dto.status, actor, order);
+    return this.changeStatus(order.id, dto.status, actor, order, undefined, authorization);
   }
 
   async handover(
     id: string,
     actor: Actor,
     dto: HandoverOrderDto,
+    authorization?: string,
   ): Promise<OrderResponse> {
     const order = await this.orderQuery.findRecord(id, actor);
 
@@ -106,10 +102,10 @@ export class OrderLifecycleService {
       handoverStaffId: actor.id,
       handoverAt: new Date(),
       handoverNotes: dto.notes?.trim() ?? null,
-    });
+    }, authorization);
   }
 
-  async cancel(id: string, customerId: string): Promise<OrderResponse> {
+  async cancel(id: string, customerId: string, authorization?: string): Promise<OrderResponse> {
     const order = await this.orderQuery.findRecordForCustomer(id, customerId);
     if (!CUSTOMER_CANCELLABLE_STATUSES.includes(order.status)) {
       throw new BadRequestException('This order can no longer be cancelled');
@@ -117,71 +113,34 @@ export class OrderLifecycleService {
     return this.changeStatus(order.id, OrderStatus.CANCELLED, {
       id: customerId,
       role: 'CUSTOMER',
-    }, order);
+    }, order, undefined, authorization);
   }
 
   async assignTable(
     id: string,
     tableId: string,
     actor: Actor,
+    tableLabel?: string,
   ): Promise<OrderResponse> {
     const order = await this.orderQuery.findRecord(id, actor);
     if (order.type !== OrderType.DINE_IN) {
       throw new BadRequestException('Tables can only be assigned to dine-in orders');
     }
 
-    const table = await this.prisma.restaurantTable.findFirst({
-      where: { id: tableId, branchId: order.branchId },
-    });
-    if (!table) {
-      throw new NotFoundException('Table not found at this branch');
-    }
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      if (order.tableId && order.tableId !== table.id) {
-        await tx.restaurantTable.updateMany({
-          where: { id: order.tableId, activeOrderId: order.id },
-          data: { status: TableStatus.AVAILABLE, activeOrderId: null, heldUntil: null },
-        });
-      }
-
-      await tx.restaurantTable.update({
-        where: { id: table.id },
-        data: {
-          status: TableStatus.OCCUPIED,
-          activeOrderId: order.id,
-          heldUntil: null,
-        },
-      });
-
-      return tx.order.update({
-        where: { id: order.id },
-        data: {
-          tableId: table.id,
-          tableLabel: table.name,
-        },
-        include: orderInclude,
-      });
+    const updated = await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        tableId,
+        tableLabel: tableLabel ?? tableId,
+      },
+      include: orderInclude,
     });
 
     return toOrderResponse(updated);
   }
 
-  async cleanupExpiredHolds(branchId?: string): Promise<{ releasedTables: number }> {
-    const now = new Date();
-    const res = await this.prisma.restaurantTable.updateMany({
-      where: {
-        ...(branchId ? { branchId } : {}),
-        status: TableStatus.RESERVED,
-        heldUntil: { lt: now },
-        activeOrderId: null,
-      },
-      data: {
-        status: TableStatus.AVAILABLE,
-        heldUntil: null,
-      },
-    });
-    return { releasedTables: res.count };
+  async cleanupExpiredHolds(): Promise<{ releasedTables: number }> {
+    return { releasedTables: 0 };
   }
 
   async changeStatus(
@@ -190,6 +149,7 @@ export class OrderLifecycleService {
     actor: Actor,
     current?: any,
     extraData?: Record<string, any>,
+    authorization?: string,
   ): Promise<OrderResponse> {
     const order = current ?? (await this.orderQuery.findRecord(id, actor));
     const resolvedId = order.id;
@@ -209,9 +169,13 @@ export class OrderLifecycleService {
       );
     }
 
+    let cancelledItems: { foodId: string; quantity: number }[] = [];
+
     const updated = await this.prisma.$transaction(async (tx) => {
       const latest = await tx.order.findUnique({ where: { id: resolvedId }, include: orderInclude });
-      if (!latest) throw new NotFoundException('Order not found');
+      if (!latest) {
+        throw new BadRequestException('Order not found');
+      }
       if (latest.status === targetStatus) {
         return toOrderResponse(latest);
       }
@@ -224,19 +188,6 @@ export class OrderLifecycleService {
 
       const data: Record<string, any> = { status: targetStatus };
 
-      if (targetStatus === OrderStatus.CANCELLED) {
-        if (latest.tableId) {
-          await tx.restaurantTable.update({
-            where: { id: latest.tableId },
-            data: {
-              status: TableStatus.AVAILABLE,
-              heldUntil: null,
-              activeOrderId: null,
-            },
-          });
-        }
-      }
-
       if (extraData) {
         Object.assign(data, extraData);
       }
@@ -247,6 +198,13 @@ export class OrderLifecycleService {
         include: orderInclude,
       });
 
+      if (targetStatus === OrderStatus.CANCELLED) {
+        cancelledItems = txUpdated.items.map((item: any) => ({
+          foodId: item.foodId,
+          quantity: item.quantity,
+        }));
+      }
+
       if (targetStatus === OrderStatus.CONFIRMED) {
         await this.outbox.save(
           {
@@ -256,7 +214,7 @@ export class OrderLifecycleService {
               orderId: txUpdated.id,
               orderNumber: txUpdated.number,
               customerId: txUpdated.customerId ?? '',
-              branchId: txUpdated.branchId,
+              branchId: '',
               confirmedAt: new Date().toISOString(),
               items: txUpdated.items.map((item: any) => ({
                 orderItemId: item.id,
@@ -268,7 +226,7 @@ export class OrderLifecycleService {
             },
             occurredAt: new Date().toISOString(),
             correlationId: (extraData?.correlationId as string) ?? '',
-            branchId: txUpdated.branchId,
+            branchId: null,
           },
           tx,
         );
@@ -284,12 +242,12 @@ export class OrderLifecycleService {
               amount: txUpdated.total.toString(),
               currency: 'ETB',
               method: 'MOBILE',
-              branchId: txUpdated.branchId,
+              branchId: '',
               requestedAt: new Date().toISOString(),
             },
             occurredAt: new Date().toISOString(),
             correlationId: (extraData?.correlationId as string) ?? '',
-            branchId: txUpdated.branchId,
+            branchId: null,
           },
           tx,
         );
@@ -304,12 +262,12 @@ export class OrderLifecycleService {
               orderId: txUpdated.id,
               orderNumber: txUpdated.number,
               customerId: txUpdated.customerId ?? '',
-              branchId: txUpdated.branchId,
+              branchId: '',
               cancelledAt: new Date().toISOString(),
             },
             occurredAt: new Date().toISOString(),
             correlationId: (extraData?.correlationId as string) ?? '',
-            branchId: txUpdated.branchId,
+            branchId: null,
           },
           tx,
         );
@@ -324,13 +282,13 @@ export class OrderLifecycleService {
               orderId: txUpdated.id,
               orderNumber: txUpdated.number,
               customerId: txUpdated.customerId ?? '',
-              branchId: txUpdated.branchId,
+              branchId: '',
               completedAt: new Date().toISOString(),
               total: txUpdated.total.toString(),
             },
             occurredAt: new Date().toISOString(),
             correlationId: (extraData?.correlationId as string) ?? '',
-            branchId: txUpdated.branchId,
+            branchId: null,
           },
           tx,
         );
@@ -338,6 +296,12 @@ export class OrderLifecycleService {
 
       return toOrderResponse(txUpdated);
     });
+
+    if (targetStatus === OrderStatus.CANCELLED && cancelledItems.length > 0) {
+      for (const item of cancelledItems) {
+        await this.catalog.releaseQuantity(item.foodId, item.quantity, authorization);
+      }
+    }
 
     return updated;
   }

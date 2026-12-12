@@ -6,14 +6,10 @@ import {
   Patch,
   Post,
   Query,
-  BadRequestException,
-  Headers,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
 import { Role } from '@app/contracts/roles.js';
-import type { JwtPayload } from '@app/contracts/roles.js';
 import { CreateTicketDto, UpdateTicketDto, UpdateTicketItemDto } from './dto/ticket.dto.js';
 import { TicketsService, TicketResponse, TicketItemResponse } from './tickets.service.js';
 
@@ -34,24 +30,16 @@ export class TicketsController {
     @Query('limit') limit = 20,
     @Query('status') status?: string,
     @Query('tableId') tableId?: string,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<{ data: TicketResponse[]; meta: any }> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.findAll(branchId, page, limit, status as any, tableId);
+    return this.tickets.findAll(page, limit, status as any, tableId);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Get('order/:orderId')
   async findByOrder(
     @Param('orderId') orderId: string,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketResponse | null> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.findByOrderId(orderId, branchId);
+    return this.tickets.findByOrderId(orderId);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -59,36 +47,20 @@ export class TicketsController {
   async findByStation(
     @Param('stationId') stationId: string,
     @Query('status') status?: string,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketItemResponse[]> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.findByStation(branchId, stationId, status as any);
+    return this.tickets.findByStation(stationId, status as any);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Get(':id')
-  async findById(
-    @Param('id') id: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<TicketResponse | null> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.findById(id, branchId);
+  async findById(@Param('id') id: string): Promise<TicketResponse | null> {
+    return this.tickets.findById(id);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Post()
-  async create(
-    @Body() dto: CreateTicketDto,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<TicketResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.create(branchId, dto);
+  async create(@Body() dto: CreateTicketDto): Promise<TicketResponse> {
+    return this.tickets.create(dto);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -96,60 +68,32 @@ export class TicketsController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateTicketDto,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.update(id, branchId, dto);
+    return this.tickets.update(id, dto);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/start')
-  async start(
-    @Param('id') id: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<TicketResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.startTicket(id, branchId);
+  async start(@Param('id') id: string): Promise<TicketResponse> {
+    return this.tickets.startTicket(id);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/complete')
-  async complete(
-    @Param('id') id: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<TicketResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.completeTicket(id, branchId);
+  async complete(@Param('id') id: string): Promise<TicketResponse> {
+    return this.tickets.completeTicket(id);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/serve')
-  async serve(
-    @Param('id') id: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<TicketResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.serveTicket(id, branchId);
+  async serve(@Param('id') id: string): Promise<TicketResponse> {
+    return this.tickets.serveTicket(id);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/cancel')
-  async cancel(
-    @Param('id') id: string,
-    @Headers('x-branch-id') branchId?: string,
-  ): Promise<TicketResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.cancelTicket(id, branchId);
+  async cancel(@Param('id') id: string): Promise<TicketResponse> {
+    return this.tickets.cancelTicket(id);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -158,12 +102,8 @@ export class TicketsController {
     @Param('ticketId') ticketId: string,
     @Param('itemId') itemId: string,
     @Body() dto: UpdateTicketItemDto,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketItemResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.updateItem(ticketId, itemId, branchId, dto);
+    return this.tickets.updateItem(ticketId, itemId, dto);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -171,12 +111,8 @@ export class TicketsController {
   async startItem(
     @Param('ticketId') ticketId: string,
     @Param('itemId') itemId: string,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketItemResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.startItem(ticketId, itemId, branchId);
+    return this.tickets.startItem(ticketId, itemId);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -184,12 +120,8 @@ export class TicketsController {
   async completeItem(
     @Param('ticketId') ticketId: string,
     @Param('itemId') itemId: string,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketItemResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.completeItem(ticketId, itemId, branchId);
+    return this.tickets.completeItem(ticketId, itemId);
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -197,11 +129,7 @@ export class TicketsController {
   async cancelItem(
     @Param('ticketId') ticketId: string,
     @Param('itemId') itemId: string,
-    @Headers('x-branch-id') branchId?: string,
   ): Promise<TicketItemResponse> {
-    if (!branchId) {
-      throw new BadRequestException('Branch ID header (x-branch-id) is required');
-    }
-    return this.tickets.cancelItem(ticketId, itemId, branchId);
+    return this.tickets.cancelItem(ticketId, itemId);
   }
 }

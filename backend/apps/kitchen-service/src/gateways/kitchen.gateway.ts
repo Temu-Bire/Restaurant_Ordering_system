@@ -16,7 +16,6 @@ import { ConfigService } from '@nestjs/config';
 interface AuthenticatedSocket extends Socket {
   userId?: string;
   globalRole?: string;
-  branchId?: string;
 }
 
 @WebSocketGateway({
@@ -60,15 +59,9 @@ export class KitchenGateway
 
       client.userId = payload.sub;
       client.globalRole = payload.globalRole;
-      client.branchId = payload.branchId;
 
       this.connectedClients.set(client.id, client);
-      this.logger.log(`Client connected: ${client.id} (user: ${client.userId}, branch: ${client.branchId})`);
-
-      // Join branch-specific room
-      if (client.branchId) {
-        client.join(`branch:${client.branchId}`);
-      }
+      this.logger.log(`Client connected: ${client.id} (user: ${client.userId})`);
 
       // Join role-specific room
       if (client.globalRole) {
@@ -87,19 +80,9 @@ export class KitchenGateway
   }
 
   @SubscribeMessage('subscribe:tickets')
-  handleSubscribeTickets(
-    @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() data: { branchId?: string },
-  ) {
-    if (data.branchId && client.branchId === data.branchId) {
-      client.join(`tickets:${data.branchId}`);
-      return { success: true, message: `Subscribed to tickets for branch ${data.branchId}` };
-    }
-    if (client.branchId) {
-      client.join(`tickets:${client.branchId}`);
-      return { success: true, message: `Subscribed to tickets for branch ${client.branchId}` };
-    }
-    return { success: false, message: 'No branch ID available' };
+  handleSubscribeTickets(@ConnectedSocket() client: AuthenticatedSocket) {
+    client.join('tickets');
+    return { success: true, message: 'Subscribed to tickets' };
   }
 
   @SubscribeMessage('subscribe:station')
@@ -120,14 +103,12 @@ export class KitchenGateway
     return { success: true, message: `Unsubscribed from station ${data.stationId}` };
   }
 
-  // Method to broadcast ticket updates to branch room
-  broadcastTicketUpdate(branchId: string, ticket: any) {
-    this.server.to(`branch:${branchId}`).emit('ticket:updated', ticket);
+  broadcastTicketUpdate(ticket: any) {
+    this.server.to('tickets').emit('ticket:updated', ticket);
   }
 
-  // Method to broadcast ticket creation to branch room
-  broadcastTicketCreated(branchId: string, ticket: any) {
-    this.server.to(`branch:${branchId}`).emit('ticket:created', ticket);
+  broadcastTicketCreated(ticket: any) {
+    this.server.to('tickets').emit('ticket:created', ticket);
   }
 
   // Method to broadcast item updates to station room
@@ -136,7 +117,7 @@ export class KitchenGateway
   }
 
   // Method to broadcast ticket status change
-  broadcastTicketStatusChange(branchId: string, ticketId: string, status: string) {
-    this.server.to(`branch:${branchId}`).emit('ticket:status', { ticketId, status });
+  broadcastTicketStatusChange(ticketId: string, status: string) {
+    this.server.to('tickets').emit('ticket:status', { ticketId, status });
   }
 }

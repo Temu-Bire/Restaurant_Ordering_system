@@ -18,7 +18,6 @@ interface OrderConfirmedData {
   orderId: string;
   orderNumber: number;
   customerId: string;
-  branchId: string;
   confirmedAt: string;
   items: OrderItemData[];
   prepTimeMinutes?: number;
@@ -28,7 +27,6 @@ interface OrderCancelledData {
   orderId: string;
   orderNumber: number;
   customerId: string;
-  branchId: string;
   cancelledAt: string;
   reason?: string;
 }
@@ -54,7 +52,7 @@ export class KitchenEventConsumer implements OnModuleInit {
       EVENT_NAMES.ORDER_CONFIRMED,
       async (event: any) => {
         this.logger.log(`Processing order.confirmed: ${event.id}`);
-        await this.handleOrderConfirmed(event.data, event.correlationId, event.branchId);
+        await this.handleOrderConfirmed(event.data);
       },
       'kitchen-service',
     );
@@ -66,34 +64,27 @@ export class KitchenEventConsumer implements OnModuleInit {
       EVENT_NAMES.ORDER_CANCELLED,
       async (event: any) => {
         this.logger.log(`Processing order.cancelled: ${event.id}`);
-        await this.handleOrderCancelled(event.data, event.correlationId, event.branchId);
+        await this.handleOrderCancelled(event.data);
       },
       'kitchen-service',
     );
   }
 
-  private async handleOrderConfirmed(
-    data: OrderConfirmedData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    const targetBranchId = branchId ?? data.branchId;
-
-    // Ensure default stations exist for this branch
-    await this.stationsService.ensureDefaultStations(targetBranchId);
+  private async handleOrderConfirmed(data: OrderConfirmedData): Promise<void> {
+    await this.stationsService.ensureDefaultStations();
 
     // Check if ticket already exists
-    const existingTicket = await this.ticketsService.findByOrderId(data.orderId, targetBranchId);
+    const existingTicket = await this.ticketsService.findByOrderId(data.orderId);
     if (existingTicket) {
       this.logger.log(`Ticket already exists for order ${data.orderId}, skipping creation`);
       return;
     }
 
     // Route items to stations
-    const itemsWithStations = await this.routeItemsToStations(targetBranchId, data.items);
+    const itemsWithStations = await this.routeItemsToStations(data.items);
 
     // Create ticket with items
-    await this.ticketsService.create(targetBranchId, {
+    await this.ticketsService.create({
       orderId: data.orderId,
       orderNumber: data.orderNumber,
       tableId: undefined, // Would need to come from event or order service
@@ -105,27 +96,20 @@ export class KitchenEventConsumer implements OnModuleInit {
     this.logger.log(`Created kitchen ticket for order ${data.orderNumber}`);
   }
 
-  private async handleOrderCancelled(
-    data: OrderCancelledData,
-    correlationId: string,
-    branchId: string | null,
-  ): Promise<void> {
-    const targetBranchId = branchId ?? data.branchId;
-
-    const ticket = await this.ticketsService.findByOrderId(data.orderId, targetBranchId);
+  private async handleOrderCancelled(data: OrderCancelledData): Promise<void> {
+    const ticket = await this.ticketsService.findByOrderId(data.orderId);
     if (!ticket) {
       this.logger.log(`No ticket found for cancelled order ${data.orderId}`);
       return;
     }
 
     // Cancel the ticket and all its items
-    await this.ticketsService.cancelTicket(ticket.id, targetBranchId);
+    await this.ticketsService.cancelTicket(ticket.id);
 
     this.logger.log(`Cancelled kitchen ticket for order ${data.orderNumber}`);
   }
 
   private async routeItemsToStations(
-    branchId: string,
     items: OrderItemData[],
   ): Promise<Array<{
     foodId: string;
@@ -137,7 +121,7 @@ export class KitchenEventConsumer implements OnModuleInit {
     stationId?: string;
   }>> {
     // Get all stations for this branch
-    const stations = await this.stationsService.findAll(branchId, 1, 100, true);
+    const stations = await this.stationsService.findAll(1, 100, true);
     
     // Build a map of food categories to station types
     // This is a simple routing - in production, you might have a food-to-station mapping table

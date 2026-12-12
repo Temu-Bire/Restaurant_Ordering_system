@@ -5,7 +5,6 @@ import { KitchenStation, StationType } from '@prisma/client-kitchen';
 
 export interface StationResponse {
   id: string;
-  branchId: string;
   name: string;
   type: StationType;
   displayOrder: number;
@@ -21,7 +20,6 @@ export class StationsService {
   private toResponse(station: KitchenStation): StationResponse {
     return {
       id: station.id,
-      branchId: station.branchId,
       name: station.name,
       type: station.type,
       displayOrder: station.displayOrder,
@@ -32,13 +30,12 @@ export class StationsService {
   }
 
   async findAll(
-    branchId: string,
     page = 1,
     limit = 20,
     isActive?: boolean,
   ): Promise<{ data: StationResponse[]; meta: any }> {
     const skip = (page - 1) * limit;
-    const where: any = { branchId };
+    const where: any = {};
     if (isActive !== undefined) where.isActive = isActive;
 
     const [stations, total] = await this.prisma.$transaction([
@@ -57,33 +54,31 @@ export class StationsService {
     };
   }
 
-  async findById(id: string, branchId: string): Promise<StationResponse | null> {
+  async findById(id: string): Promise<StationResponse | null> {
     const station = await this.prisma.kitchenStation.findFirst({
-      where: { id, branchId },
+      where: { id },
     });
     return station ? this.toResponse(station) : null;
   }
 
-  async findByType(branchId: string, type: StationType): Promise<StationResponse[]> {
+  async findByType(type: StationType): Promise<StationResponse[]> {
     const stations = await this.prisma.kitchenStation.findMany({
-      where: { branchId, type, isActive: true },
+      where: { type, isActive: true },
       orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
     });
     return stations.map(this.toResponse);
   }
 
-  async create(branchId: string, dto: CreateStationDto): Promise<StationResponse> {
-    // Check for duplicate name in branch
+  async create(dto: CreateStationDto): Promise<StationResponse> {
     const existing = await this.prisma.kitchenStation.findFirst({
-      where: { branchId, name: dto.name },
+      where: { name: dto.name },
     });
     if (existing) {
-      throw new BadRequestException('Station with this name already exists in this branch');
+      throw new BadRequestException('Station with this name already exists');
     }
 
     const station = await this.prisma.kitchenStation.create({
       data: {
-        branchId,
         name: dto.name,
         type: dto.type ?? StationType.GENERAL,
         displayOrder: dto.displayOrder ?? 0,
@@ -93,9 +88,9 @@ export class StationsService {
     return this.toResponse(station);
   }
 
-  async update(id: string, branchId: string, dto: UpdateStationDto): Promise<StationResponse> {
+  async update(id: string, dto: UpdateStationDto): Promise<StationResponse> {
     const station = await this.prisma.kitchenStation.findFirst({
-      where: { id, branchId },
+      where: { id },
     });
     if (!station) {
       throw new NotFoundException('Station not found');
@@ -104,10 +99,10 @@ export class StationsService {
     // Check for duplicate name if name is being changed
     if (dto.name && dto.name !== station.name) {
       const existing = await this.prisma.kitchenStation.findFirst({
-        where: { branchId, name: dto.name },
+        where: { name: dto.name },
       });
       if (existing) {
-        throw new BadRequestException('Station with this name already exists in this branch');
+        throw new BadRequestException('Station with this name already exists');
       }
     }
 
@@ -124,9 +119,9 @@ export class StationsService {
     return this.toResponse(updated);
   }
 
-  async delete(id: string, branchId: string): Promise<void> {
+  async delete(id: string): Promise<void> {
     const station = await this.prisma.kitchenStation.findFirst({
-      where: { id, branchId },
+      where: { id },
       include: { ticketItems: true },
     });
     if (!station) {
@@ -140,8 +135,7 @@ export class StationsService {
     await this.prisma.kitchenStation.delete({ where: { id } });
   }
 
-  // Method to get or create default stations for a branch
-  async ensureDefaultStations(branchId: string): Promise<StationResponse[]> {
+  async ensureDefaultStations(): Promise<StationResponse[]> {
     const defaults: { name: string; type: StationType; displayOrder: number }[] = [
       { name: 'Grill', type: StationType.GRILL, displayOrder: 10 },
       { name: 'Fryer', type: StationType.FRYER, displayOrder: 20 },
@@ -154,11 +148,11 @@ export class StationsService {
     const results: StationResponse[] = [];
     for (const def of defaults) {
       const existing = await this.prisma.kitchenStation.findFirst({
-        where: { branchId, name: def.name },
+        where: { name: def.name },
       });
       if (!existing) {
         const created = await this.prisma.kitchenStation.create({
-          data: { branchId, ...def },
+          data: { ...def },
         });
         results.push(this.toResponse(created));
       } else {

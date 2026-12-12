@@ -24,8 +24,14 @@ export interface Actor {
   id: string;
   role: string;
   globalRole?: string;
-  branchMemberships?: Array<{ branchId: string; role: string; isDefault?: boolean }>;
 }
+
+const FULFILLED_STATUSES: OrderStatus[] = [
+  OrderStatus.COMPLETED,
+  OrderStatus.DELIVERED,
+  OrderStatus.SERVED,
+  OrderStatus.PICKED_UP,
+];
 
 @Injectable()
 export class OrderQueryService {
@@ -33,17 +39,13 @@ export class OrderQueryService {
 
   async findAll(
     actor: Actor,
-    params: { page?: number; limit?: number; status?: string; branchId?: string },
+    params: { page?: number; limit?: number; status?: string },
   ): Promise<PaginatedOrdersResponse> {
     const page = Math.max(1, params.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, params.limit ?? 20));
     const skip = (page - 1) * pageSize;
 
-    const branchId = this.resolveBranchId(actor, params.branchId);
     const where: Prisma.OrderWhereInput = {};
-    if (branchId) {
-      where.branchId = branchId;
-    }
     if (params.status) {
       const apiStatus = params.status.toUpperCase() as OrderStatus;
       if (Object.values(OrderStatus).includes(apiStatus)) {
@@ -80,6 +82,21 @@ export class OrderQueryService {
     return orders.map(toOrderResponse);
   }
 
+  async findMyCompletedItems(customerId: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { customerId, status: { in: FULFILLED_STATUSES } },
+      include: { items: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return orders.flatMap((order) =>
+      order.items.map((item) => ({
+        orderId: order.id,
+        orderItemId: item.id,
+        foodId: item.foodId,
+      })),
+    );
+  }
+
   async findOne(id: string, actor: Actor): Promise<OrderResponse> {
     const order = await this.findRecord(id, actor);
     if (actor.role === 'CUSTOMER' && order.customerId !== actor.id) {
@@ -101,7 +118,6 @@ export class OrderQueryService {
       where: {
         ...this.buildIdFilter(id),
         ...(actor.role === 'CUSTOMER' ? { customerId: actor.id } : {}),
-        ...(this.branchFilter(actor) ? { branchId: this.branchFilter(actor)! } : {}),
       },
       include: orderInclude,
     });
@@ -119,30 +135,5 @@ export class OrderQueryService {
     });
     if (!order) throw new NotFoundException('Order not found');
     return order;
-  }
-
-  private resolveBranchId(actor: Actor, headerBranchId?: string): string | null {
-    if (headerBranchId) {
-      return headerBranchId;
-    }
-    if (actor.role === 'CUSTOMER') {
-      return null;
-    }
-    if (actor.globalRole === 'ADMIN') {
-      return null;
-    }
-    const defaultMembership = actor.branchMemberships?.find((m) => m.isDefault);
-    return defaultMembership?.branchId ?? null;
-  }
-
-  private branchFilter(actor: Actor): string | null {
-    if (actor.globalRole === 'ADMIN') {
-      return null;
-    }
-    if (actor.role === 'CUSTOMER') {
-      return null;
-    }
-    const defaultMembership = actor.branchMemberships?.find((m) => m.isDefault);
-    return defaultMembership?.branchId ?? null;
   }
 }

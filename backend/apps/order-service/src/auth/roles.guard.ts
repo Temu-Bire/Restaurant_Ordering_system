@@ -49,7 +49,11 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const userRoles = user.branchMemberships?.map((m) => m.role) ?? [];
+    const membershipRoles = user.branchMemberships?.map((m) => m.role) ?? [];
+    const userRoles = [
+      ...(user.globalRole ? [user.globalRole] : []),
+      ...membershipRoles,
+    ];
     const hasRole = requiredRoles.some((r) => userRoles.includes(r));
 
     if (!hasRole) {

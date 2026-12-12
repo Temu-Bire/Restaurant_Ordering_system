@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Headers,
   Query,
   HttpCode,
   HttpStatus,
@@ -49,20 +50,20 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getAdminDashboard(
     @CurrentUser() user: JwtPayload,
-    @Query('branchId') branchId?: string,
+    @Headers('authorization') authorization?: string,
   ): Promise<any> {
-    return this.reportsService.getAdminDashboard(user.sub, user.globalRole, branchId);
+    return this.reportsService.getAdminDashboard(user.sub, user.globalRole, authorization);
   }
 
   @Get('dashboard/staff')
-  @ApiOperation({ summary: 'Get staff dashboard data for a branch' })
+  @ApiOperation({ summary: 'Get staff dashboard data' })
   @ApiResponse({ status: 200, description: 'Staff dashboard data' })
-  @ApiResponse({ status: 403, description: 'Insufficient permissions or branch access denied' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getStaffDashboard(
     @CurrentUser() user: JwtPayload,
-    @Query('branchId') branchId: string,
+    @Headers('authorization') authorization?: string,
   ): Promise<any> {
-    return this.reportsService.getStaffDashboard(user.sub, user.globalRole, branchId);
+    return this.reportsService.getStaffDashboard(user.sub, user.globalRole, authorization);
   }
 
   // ============================================================================
@@ -86,9 +87,8 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getBranchSales(
     @CurrentUser() user: JwtPayload,
-    @Query('branchId') branchId?: string,
   ): Promise<BranchSalesResponse[]> {
-    return this.reportsService.getBranchSales(user.sub, user.globalRole, branchId);
+    return this.reportsService.getBranchSales(user.sub, user.globalRole);
   }
 
   @Get('sales/trend')
@@ -214,8 +214,9 @@ export class ReportsController {
   async getInventoryAlerts(
     @Query() filter: ReportFilterDto,
     @CurrentUser() user: JwtPayload,
+    @Headers('authorization') authorization?: string,
   ): Promise<InventoryAlertResponse[]> {
-    return this.reportsService.getInventoryAlerts(filter, user.sub, user.globalRole);
+    return this.reportsService.getInventoryAlerts(filter, user.sub, user.globalRole, authorization);
   }
 
   @Get('inventory/alerts/summary')
@@ -225,6 +226,7 @@ export class ReportsController {
   async getInventoryAlertSummary(
     @Query() filter: ReportFilterDto,
     @CurrentUser() user: JwtPayload,
+    @Headers('authorization') authorization?: string,
   ): Promise<{
     totalAlerts: number;
     lowStockAlerts: number;
@@ -233,6 +235,6 @@ export class ReportsController {
     unresolvedAlerts: number;
     byBranch: Array<{ branchId: string; count: number }>;
   }> {
-    return this.reportsService.getInventoryAlertSummary(filter, user.sub, user.globalRole);
+    return this.reportsService.getInventoryAlertSummary(filter, user.sub, user.globalRole, authorization);
   }
 }

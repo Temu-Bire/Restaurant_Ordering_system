@@ -1,7 +1,6 @@
 import {
   Order,
   OrderItem,
-  RestaurantTable,
   Prisma,
   OrderStatus,
   OrderType,
@@ -9,12 +8,10 @@ import {
 
 export type OrderRecord = Order & {
   items: OrderItem[];
-  table: RestaurantTable | null;
 };
 
 export const orderInclude = {
   items: true,
-  table: true,
 } as const;
 
 export interface OrderItemLineResponse {
@@ -42,7 +39,6 @@ export interface OrderResponse {
   uuid: string;
   number: number;
   date: string;
-  branchId: string;
   type: string;
   status: string;
   paymentStatus: string;
@@ -52,7 +48,7 @@ export interface OrderResponse {
   partySize?: number;
   prepTimeMinutes?: number;
   table?: string;
-  tableCapacity?: number;
+  tableId?: string;
   tableLabel?: string;
   deliveryAddress?: string;
   deliveryDistanceKm?: string;
@@ -95,7 +91,6 @@ export const toOrderResponse = (order: OrderRecord): OrderResponse => {
     uuid: order.id,
     number: order.number,
     date: order.createdAt.toISOString(),
-    branchId: order.branchId,
     type: toApiOrderType(order.type),
     status: toApiOrderStatus(order.status),
     paymentStatus: order.paymentStatus,
@@ -104,8 +99,8 @@ export const toOrderResponse = (order: OrderRecord): OrderResponse => {
     customerPhone: order.customerPhone ?? undefined,
     partySize: order.partySize ?? undefined,
     prepTimeMinutes: order.prepTimeMinutes ?? undefined,
-    table: order.table?.name ?? order.tableLabel ?? undefined,
-    tableCapacity: order.table?.seats ?? undefined,
+    table: order.tableLabel ?? undefined,
+    tableId: order.tableId ?? undefined,
     tableLabel: order.tableLabel ?? undefined,
     deliveryAddress: order.deliveryAddressText ?? undefined,
     deliveryDistanceKm: order.deliveryDistanceKm?.toString?.() ?? undefined,

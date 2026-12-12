@@ -47,7 +47,34 @@ export class CreateOrderDto {
 
   @IsOptional()
   @IsUUID()
+  tableId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  reservationId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  customerName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  customerPhone?: string;
+
+  @IsOptional()
+  @IsUUID()
   addressId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  deliveryAddressText?: string;
 
   @IsOptional()
   @Type(() => Number)
@@ -71,10 +98,6 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(30)
   paymentMethod?: string;
-
-  @IsOptional()
-  @IsUUID()
-  branchId?: string;
 
   @IsOptional()
   @IsUUID()

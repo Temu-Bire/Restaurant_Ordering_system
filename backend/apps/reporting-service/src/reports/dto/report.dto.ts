@@ -24,11 +24,6 @@ export class ReportFilterDto {
   @IsDateString()
   endDate?: string;
 
-  @ApiPropertyOptional({ description: 'Branch ID filter' })
-  @IsOptional()
-  @IsUUID()
-  branchId?: string;
-
   @ApiPropertyOptional({ description: 'Order type filter', enum: OrderType })
   @IsOptional()
   @IsEnum(OrderType)
@@ -71,9 +66,6 @@ export class DailySalesResponse {
   id: string;
 
   @ApiProperty()
-  branchId: string;
-
-  @ApiProperty()
   date: string;
 
   @ApiProperty()
@@ -112,9 +104,6 @@ export class BranchSalesResponse {
   id: string;
 
   @ApiProperty()
-  branchId: string;
-
-  @ApiProperty()
   totalSales: string;
 
   @ApiProperty()
@@ -151,9 +140,6 @@ export class BranchSalesResponse {
 export class OrderStatisticsResponse {
   @ApiProperty()
   id: string;
-
-  @ApiProperty()
-  branchId: string;
 
   @ApiProperty()
   date: string;
@@ -212,9 +198,6 @@ export class MenuItemSalesResponse {
   id: string;
 
   @ApiProperty()
-  branchId: string;
-
-  @ApiProperty()
   foodId: string;
 
   @ApiProperty()
@@ -248,9 +231,6 @@ export class MenuItemSalesResponse {
 export class PaymentStatisticsResponse {
   @ApiProperty()
   id: string;
-
-  @ApiProperty()
-  branchId: string;
 
   @ApiProperty()
   date: string;
@@ -289,9 +269,6 @@ export class PaymentStatisticsResponse {
 export class InventoryAlertResponse {
   @ApiProperty()
   id: string;
-
-  @ApiProperty()
-  branchId: string;
 
   @ApiProperty()
   ingredientId: string;
