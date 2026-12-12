@@ -1,15 +1,9 @@
-export type InventoryCategory =
-  | "ingredients"
-  | "beverages"
-  | "dry_goods"
-  | "packaging"
-  | "supplies";
-
 export type InventoryStatus = "active" | "inactive";
 
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
 export type MovementType =
+  | "PURCHASE"
   | "RECEIVE"
   | "WASTE"
   | "COUNT"
@@ -19,14 +13,12 @@ export type MovementType =
 export interface Ingredient {
   id: string;
   name: string;
-  category: InventoryCategory;
-  sku: string;
+  description?: string | null;
   stock: number;
   minimum: number;
   unit: string;
   unitCost: number;
-  expiryDate?: string | null;
-  storageLocation?: string | null;
+  isActive: boolean;
   status: InventoryStatus;
   stockStatus: StockStatus;
   createdAt: string;
@@ -37,7 +29,6 @@ export interface StockMovement {
   id: string;
   ingredientId: string;
   ingredientName: string;
-  sku?: string;
   unit: string;
   type: MovementType;
   quantityChanged: number;
@@ -51,31 +42,21 @@ export interface StockMovement {
 
 export interface RecipeLine {
   ingredientId: string;
-  quantity: number; // kg or unit used per dish
+  quantity: number;
 }
 
 export interface CreateInventoryItemInput {
   name: string;
-  category?: InventoryCategory;
-  sku?: string;
+  description?: string;
   stock?: number;
   minimum?: number;
   unit?: string;
   unitCost?: number;
-  expiryDate?: string;
-  storageLocation?: string;
-  status?: InventoryStatus;
+  isActive?: boolean;
 }
 
-export const INVENTORY_CATEGORY_LABEL: Record<InventoryCategory, string> = {
-  ingredients: "Ingredients",
-  beverages: "Beverages",
-  dry_goods: "Dry Goods",
-  packaging: "Packaging",
-  supplies: "Supplies",
-};
-
 export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
+  PURCHASE: "Stock Received",
   RECEIVE: "Stock Received",
   WASTE: "Waste / Spoilage",
   COUNT: "Physical Count",

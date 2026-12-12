@@ -7,13 +7,6 @@ export interface DeliveryConfig {
   minDeliveryOrderAmount: number;
 }
 
-export interface DeliveryTier {
-  id: string;
-  minDistance: number;
-  maxDistance: number;
-  fee: number;
-}
-
 export interface DeliveryQuoteRequest {
   latitude: number;
   longitude: number;

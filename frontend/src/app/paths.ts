@@ -6,7 +6,6 @@ export const PATHS = {
   home: "/",
   login: "/login",
   register: "/register",
-  notifications: "/notifications",
 
   customer: {
     root: "/customer",
@@ -26,6 +25,7 @@ export const PATHS = {
     dashboard: "/waiter/dashboard",
     orders: "/waiter/orders",
     tables: "/waiter/tables",
+    reservations: "/waiter/reservations",
     menu: "/waiter/menu",
     payments: "/waiter/payments",
     profile: "/waiter/profile",
@@ -35,34 +35,25 @@ export const PATHS = {
     root: "/chef",
     dashboard: "/chef/dashboard",
     tickets: "/chef/tickets",
+    inventory: "/chef/inventory",
     profile: "/chef/profile",
   },
 
-  branchManager: {
-    root: "/branch-manager",
-    dashboard: "/branch-manager/dashboard",
-    orders: "/branch-manager/orders",
-    menu: "/branch-manager/menu",
-    tables: "/branch-manager/tables",
-    inventory: "/branch-manager/inventory",
-    alerts: "/branch-manager/alerts",
-    staff: "/branch-manager/staff",
-    shifts: "/branch-manager/shifts",
-    reports: "/branch-manager/reports",
-    settings: "/branch-manager/settings",
-    profile: "/branch-manager/profile",
-  },
-
-  superAdmin: {
-    root: "/super-admin",
-    dashboard: "/super-admin/dashboard",
-    branches: "/super-admin/branches",
-    menu: "/super-admin/menu",
-    staff: "/super-admin/staff",
-    users: "/super-admin/users",
-    settings: "/super-admin/settings",
-    reports: "/super-admin/reports",
-    profile: "/super-admin/profile",
+  admin: {
+    root: "/admin",
+    dashboard: "/admin/dashboard",
+    orders: "/admin/orders",
+    menu: "/admin/menu",
+    tables: "/admin/tables",
+    reservations: "/admin/reservations",
+    inventory: "/admin/inventory",
+    alerts: "/admin/alerts",
+    users: "/admin/users",
+    staff: "/admin/staff",
+    reviews: "/admin/reviews",
+    reports: "/admin/reports",
+    settings: "/admin/settings",
+    profile: "/admin/profile",
   },
 } as const;
 
@@ -75,8 +66,7 @@ export const HOME_BY_ROLE: Record<Role, string> = {
   [RoleEnum.CUSTOMER]: PATHS.customer.home,
   [RoleEnum.WAITER]: PATHS.waiter.dashboard,
   [RoleEnum.CHEF]: PATHS.chef.dashboard,
-  [RoleEnum.BRANCH_MANAGER]: PATHS.branchManager.dashboard,
-  [RoleEnum.SUPER_ADMIN]: PATHS.superAdmin.dashboard,
+  [RoleEnum.ADMIN]: PATHS.admin.dashboard,
 };
 
 export function landingPath(user: User, from?: string) {

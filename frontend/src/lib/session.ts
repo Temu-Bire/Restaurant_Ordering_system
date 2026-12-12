@@ -35,10 +35,6 @@ export function getUserRole(): Role | null {
   return readSession()?.user?.role ?? null;
 }
 
-export function getUserBranchId(): string | null {
-  return readSession()?.user?.branchId ?? null;
-}
-
 export function getUserId(): string | null {
   return readSession()?.user?.id ?? null;
 }

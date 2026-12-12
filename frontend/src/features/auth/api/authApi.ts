@@ -17,8 +17,6 @@ interface ApiUser {
   role: string;
   isActive?: boolean;
   avatarUrl?: string | null;
-  branchId?: string | null;
-  branchMemberships?: Array<{ branchId: string; role: string; isDefault: boolean }>;
 }
 
 interface LoginResponse {
@@ -40,12 +38,6 @@ export function toUser(u: ApiUser): User {
     role,
     active: u.isActive ?? true,
     avatarUrl: u.avatarUrl ?? null,
-    branchId: u.branchId ?? null,
-    branchMemberships: u.branchMemberships?.map((m) => ({
-      branchId: m.branchId,
-      role: m.role.toUpperCase() as Role,
-      isDefault: m.isDefault,
-    })),
   };
 }
 

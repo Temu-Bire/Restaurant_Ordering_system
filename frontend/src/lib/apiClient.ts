@@ -5,7 +5,6 @@ import { clearSession, getToken, UNAUTHORIZED_EVENT } from "./session";
 declare module "axios" {
   interface AxiosRequestConfig {
     skipAuth?: boolean;
-    branchId?: string;
     service?: keyof typeof SERVICE_URLS;
   }
 }
@@ -30,13 +29,9 @@ const gatewayUrl = normalizeOrigin(
 const SERVICE_URLS = {
   identity: gatewayUrl,
   catalog: gatewayUrl,
-  inventory: gatewayUrl,
   order: gatewayUrl,
   payment: gatewayUrl,
   kitchen: gatewayUrl,
-  workforce: gatewayUrl,
-  engagement: gatewayUrl,
-  notification: gatewayUrl,
   reporting: gatewayUrl,
 } as const;
 
@@ -59,10 +54,6 @@ function getServiceInstance(service: ServiceName): AxiosInstance {
 
       if (token && !config.skipAuth) {
         config.headers.Authorization = `Bearer ${token}`;
-      }
-
-      if (config.branchId) {
-        config.headers["x-branch-id"] = config.branchId;
       }
 
       return config;
@@ -114,33 +105,29 @@ function createApi(service: ServiceName) {
   const http = getServiceInstance(service);
 
   return {
-    get: <T>(path: string, opts?: { auth?: boolean; branchId?: string }) =>
-      http.get<T>(path, { skipAuth: opts?.auth === false, branchId: opts?.branchId }).then((r) => r.data),
+    get: <T>(path: string, opts?: { auth?: boolean }) =>
+      http.get<T>(path, { skipAuth: opts?.auth === false }).then((r) => r.data),
 
-    post: <T>(path: string, body?: unknown, opts?: { auth?: boolean; branchId?: string }) =>
-      http.post<T>(path, body, { skipAuth: opts?.auth === false, branchId: opts?.branchId }).then((r) => r.data),
+    post: <T>(path: string, body?: unknown, opts?: { auth?: boolean }) =>
+      http.post<T>(path, body, { skipAuth: opts?.auth === false }).then((r) => r.data),
 
-    patch: <T>(path: string, body?: unknown, opts?: { auth?: boolean; branchId?: string }) =>
-      http.patch<T>(path, body, { skipAuth: opts?.auth === false, branchId: opts?.branchId }).then((r) => r.data),
+    patch: <T>(path: string, body?: unknown, opts?: { auth?: boolean }) =>
+      http.patch<T>(path, body, { skipAuth: opts?.auth === false }).then((r) => r.data),
 
-    put: <T>(path: string, body?: unknown, opts?: { auth?: boolean; branchId?: string }) =>
-      http.put<T>(path, body, { skipAuth: opts?.auth === false, branchId: opts?.branchId }).then((r) => r.data),
+    put: <T>(path: string, body?: unknown, opts?: { auth?: boolean }) =>
+      http.put<T>(path, body, { skipAuth: opts?.auth === false }).then((r) => r.data),
 
-    delete: <T>(path: string, opts?: { auth?: boolean; branchId?: string }) =>
-      http.delete<T>(path, { skipAuth: opts?.auth === false, branchId: opts?.branchId }).then((r) => r.data),
+    delete: <T>(path: string, opts?: { auth?: boolean }) =>
+      http.delete<T>(path, { skipAuth: opts?.auth === false }).then((r) => r.data),
   };
 }
 
 export const api = {
   identity: createApi("identity"),
   catalog: createApi("catalog"),
-  inventory: createApi("inventory"),
   order: createApi("order"),
   payment: createApi("payment"),
   kitchen: createApi("kitchen"),
-  workforce: createApi("workforce"),
-  engagement: createApi("engagement"),
-  notification: createApi("notification"),
   reporting: createApi("reporting"),
 };
 

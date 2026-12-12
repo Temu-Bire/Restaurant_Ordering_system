@@ -17,17 +17,22 @@ export interface ReviewOrder {
   createdAt?: string;
 }
 
+export type ReviewStatus = "APPROVED" | "HIDDEN" | "REJECTED";
+
 export interface Review {
   id: string;
   foodId: string;
   orderId: string;
   orderItemId: string;
   userId: string;
-  rating: number; // 1 to 5
+  userName?: string;
+  rating: number;
   comment: string | null;
+  status: ReviewStatus;
   isHidden: boolean;
   moderationReason: string | null;
   moderatedById: string | null;
+  moderatedByName?: string | null;
   moderatedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -43,14 +48,14 @@ export interface Review {
 export interface EligibleOrderItem {
   orderItemId: string;
   orderId: string;
-  orderNumber: number;
-  orderStatus: string;
-  orderDate: string;
   foodId: string;
-  foodName: string;
-  foodPrice: number;
-  foodImagePath: string | null;
-  hasReviewed: boolean;
+  foodName: string | null;
+  orderNumber?: number;
+  orderStatus?: string;
+  orderDate?: string;
+  foodPrice?: number;
+  foodImagePath?: string | null;
+  hasReviewed?: boolean;
   review?: Review | null;
 }
 

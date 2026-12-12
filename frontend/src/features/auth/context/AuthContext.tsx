@@ -10,7 +10,7 @@ import {
 import type { User, Role } from "../../../shared/types/user";
 import * as authApi from "../api/authApi";
 import type { RegisterInput } from "../api/authApi";
-import { hasRole, isStaffRole, isAdminRole, isBranchManagerOrAbove } from "../../../shared/types/user";
+import { hasRole, isStaffRole, isAdminRole } from "../../../shared/types/user";
 
 interface AuthContextType {
   user: User | null;
@@ -21,7 +21,6 @@ interface AuthContextType {
   hasRole: (role: Role) => boolean;
   isStaff: () => boolean;
   isAdmin: () => boolean;
-  isBranchManagerOrAbove: () => boolean;
 }
 
 export const AuthContext = createContext<AuthContextType | null>(null);
@@ -72,11 +71,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return isAdminRole(session.user.role);
   }, [session]);
 
-  const isBranchManagerOrAboveFn = useCallback(() => {
-    if (!session?.user) return false;
-    return isBranchManagerOrAbove(session.user.role);
-  }, [session]);
-
   return (
     <AuthContext.Provider
       value={{
@@ -88,7 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasRole: hasRoleFn,
         isStaff: isStaffFn,
         isAdmin: isAdminFn,
-        isBranchManagerOrAbove: isBranchManagerOrAboveFn,
       }}
     >
       {children}

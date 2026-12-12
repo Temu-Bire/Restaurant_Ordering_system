@@ -11,6 +11,7 @@ export interface FoodItem {
   available: boolean;
   isManuallyAvailable?: boolean;
   isStockOut?: boolean;
+  availableQuantity?: number | null;
   imageUrl?: string | null;
   rating?: number;
   reviewCount?: number;
