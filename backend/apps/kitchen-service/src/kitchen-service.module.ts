@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { CommonModule } from '@app/common/common.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
@@ -24,6 +26,6 @@ import { KitchenServiceService } from './kitchen-service.service.js';
     GatewayModule,
   ],
   controllers: [KitchenServiceController],
-  providers: [KitchenServiceService],
+  providers: [KitchenServiceService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class KitchenServiceModule {}

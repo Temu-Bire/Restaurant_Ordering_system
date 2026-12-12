@@ -11,6 +11,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Public } from '@app/common/auth/public.decorator.js';
 import { PromotionsService } from './promotions.service.js';
 import {
   CreatePromotionDto,
@@ -33,6 +34,7 @@ export class PromotionsController {
     return this.promotionsService.create(dto);
   }
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'List promotions' })
   @ApiResponse({ status: 200, description: 'Paginated list of promotions' })
@@ -40,6 +42,7 @@ export class PromotionsController {
     return this.promotionsService.findAll(query);
   }
 
+  @Public()
   @Get('valid')
   @ApiOperation({ summary: 'Get valid promotions for an order' })
   @ApiResponse({ status: 200, type: [PromotionResponse] })

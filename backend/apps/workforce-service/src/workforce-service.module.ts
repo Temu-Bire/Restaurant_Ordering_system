@@ -1,4 +1,6 @@
 import { Module, OnModuleInit, Logger } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { CommonModule } from '@app/common/common.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
@@ -26,7 +28,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     EventsModule,
   ],
   controllers: [WorkforceServiceController],
-  providers: [WorkforceServiceService],
+  providers: [WorkforceServiceService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class WorkforceServiceModule implements OnModuleInit {
   private readonly logger = new Logger(WorkforceServiceModule.name);

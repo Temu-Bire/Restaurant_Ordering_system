@@ -59,6 +59,7 @@ export class PaymentsController {
     return this.payments.record(dto, user.sub, branchId);
   }
 
+  @Public()
   @Post(':id/verify')
   async verify(
     @Param('id') id: string,
@@ -67,6 +68,7 @@ export class PaymentsController {
     return this.payments.verify(id, dto);
   }
 
+  @Public()
   @Get('verify/:txRef')
   async verifyByTxRef(@Param('txRef') txRef: string): Promise<VerifyPaymentResult> {
     return this.payments.verify(txRef, {

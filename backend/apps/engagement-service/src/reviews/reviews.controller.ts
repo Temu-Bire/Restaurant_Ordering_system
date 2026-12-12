@@ -9,8 +9,15 @@ import {
   Body,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
+import { Public } from '@app/common/auth/public.decorator.js';
+import { Roles } from '@app/common/auth/roles.decorator.js';
+import { RolesGuard } from '@app/common/auth/roles.guard.js';
+import { Role } from '@app/contracts/roles.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 import { ReviewsService } from './reviews.service.js';
 import {
   CreateReviewDto,
@@ -31,7 +38,11 @@ export class ReviewsController {
   @ApiOperation({ summary: 'Create a review' })
   @ApiResponse({ status: 201, type: ReviewResponse })
   @ApiResponse({ status: 400, description: 'Already reviewed this item' })
-  async create(@Body() dto: CreateReviewDto): Promise<ReviewResponse> {
+  async create(
+    @Body() dto: CreateReviewDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ReviewResponse> {
+    dto.userId = user.sub;
     return this.reviewsService.create(dto);
   }
 
@@ -42,6 +53,7 @@ export class ReviewsController {
     return this.reviewsService.findAll(query);
   }
 
+  @Public()
   @Get('food/:foodId')
   @ApiOperation({ summary: 'Get reviews for a food item' })
   @ApiResponse({ status: 200, type: [ReviewResponse] })
@@ -49,6 +61,7 @@ export class ReviewsController {
     return this.reviewsService.findByFoodId(foodId, status);
   }
 
+  @Public()
   @Get('summary/:foodId')
   @ApiOperation({ summary: 'Get review summary for a food item' })
   @ApiResponse({ status: 200, type: ReviewSummaryResponse })
@@ -59,15 +72,15 @@ export class ReviewsController {
   @Get('eligible')
   @ApiOperation({ summary: 'Get eligible order items for review' })
   @ApiResponse({ status: 200, description: 'List of eligible items' })
-  async findEligible(@Query('userId') userId: string): Promise<any[]> {
-    return this.reviewsService.findEligibleItems(userId);
+  async findEligible(@CurrentUser() user: JwtPayload): Promise<any[]> {
+    return this.reviewsService.findEligibleItems(user.sub);
   }
 
   @Get('my')
   @ApiOperation({ summary: 'Get current user reviews' })
   @ApiResponse({ status: 200, type: [ReviewResponse] })
-  async findMy(@Query('userId') userId: string): Promise<ReviewResponse[]> {
-    return this.reviewsService.findMyReviews(userId);
+  async findMy(@CurrentUser() user: JwtPayload): Promise<ReviewResponse[]> {
+    return this.reviewsService.findMyReviews(user.sub);
   }
 
   @Get(':id')
@@ -85,10 +98,10 @@ export class ReviewsController {
   @ApiResponse({ status: 404, description: 'Review not found' })
   async update(
     @Param('id') id: string,
-    @Query('userId') userId: string,
+    @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateReviewDto,
   ): Promise<ReviewResponse> {
-    return this.reviewsService.update(id, userId, dto);
+    return this.reviewsService.update(id, user.sub, dto);
   }
 
   @Delete(':id')
@@ -99,22 +112,22 @@ export class ReviewsController {
   @ApiResponse({ status: 404, description: 'Review not found' })
   async delete(
     @Param('id') id: string,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<void> {
-    return this.reviewsService.delete(id, userId, userRole);
+    return this.reviewsService.delete(id, user.sub, user.globalRole);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER, Role.BRANCH_MANAGER)
   @Patch(':id/moderate')
   @ApiOperation({ summary: 'Moderate review (admin)' })
   @ApiResponse({ status: 200, type: ReviewResponse })
   @ApiResponse({ status: 404, description: 'Review not found' })
   async moderate(
     @Param('id') id: string,
-    @Query('moderatorId') moderatorId: string,
-    @Query('moderatorName') moderatorName: string,
+    @CurrentUser() user: JwtPayload,
     @Body() dto: ModerateReviewDto,
   ): Promise<ReviewResponse> {
-    return this.reviewsService.moderate(id, moderatorId, moderatorName, dto);
+    return this.reviewsService.moderate(id, user.sub, user.email, dto);
   }
 }

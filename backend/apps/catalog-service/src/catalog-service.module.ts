@@ -1,4 +1,7 @@
 import { Module, OnModuleInit, Logger } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { CommonModule } from '@app/common/common.module.js';
+import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { CatalogConfigModule } from './config/config.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
@@ -15,6 +18,7 @@ import { CatalogServiceService } from './catalog-service.service.js';
 
 @Module({
   imports: [
+    CommonModule,
     CatalogConfigModule,
     PrismaModule,
     OutboxModule,
@@ -28,7 +32,7 @@ import { CatalogServiceService } from './catalog-service.service.js';
     SettingsModule,
   ],
   controllers: [CatalogServiceController],
-  providers: [CatalogServiceService],
+  providers: [CatalogServiceService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class CatalogServiceModule implements OnModuleInit {
   private readonly logger = new Logger(CatalogServiceModule.name);
