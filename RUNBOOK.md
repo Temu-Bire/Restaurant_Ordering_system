@@ -7,6 +7,42 @@
 
 ## Quick Start (All Services)
 
+### One Command (Recommended)
+
+From the repository root, after the one-time setup below (`npm install` in `backend/` and `frontend/`, Prisma generate + migrations):
+
+```bash
+node backend/scripts/start-all.mjs    # from repository root
+node scripts/start-all.mjs            # from backend/
+```
+
+Equivalent forms:
+
+```bash
+npm start            # from repository root
+npm run start:all    # from repository root or from backend/
+```
+
+This single command:
+
+1. Starts infrastructure via Docker (`docker compose -f backend/docker-compose.infra.yml up -d`) — PostgreSQL, RabbitMQ, Redis
+2. Builds all 11 backend services into `backend/.run/`
+3. Starts every service (gateway on 3000, identity–reporting on 3011–3020) with prefixed logs in the same terminal
+4. Starts the frontend (`npm run dev`, http://localhost:5173)
+
+Press `Ctrl+C` to stop everything.
+
+Options:
+
+```bash
+node backend/scripts/start-all.mjs --dev             # hot-reload mode (scripts/dev-service.mjs per service)
+node backend/scripts/start-all.mjs --skip-infra      # do not touch Docker infrastructure
+node backend/scripts/start-all.mjs --skip-frontend   # backend services only
+node backend/scripts/start-all.mjs --only=gateway,identity,frontend
+```
+
+> First run still needs the one-time setup in steps 1–2 below (install dependencies, generate Prisma clients, run migrations). The script builds and runs the services but does not run migrations.
+
 ### 1. Start Infrastructure
 ```bash
 cd backend
@@ -232,24 +268,17 @@ Roles available: admin, hq_manager, branch_manager, cashier, waiter, chef, inven
 
 ## Frontend Environment Variables
 
-Create `frontend/.env`:
+Create `frontend/.env` (all HTTP API calls and Socket.IO notifications go through the gateway on port 3000 — the frontend never calls microservice ports directly):
+
 ```
-VITE_API_URL=http://localhost:3000/api
-VITE_API_IDENTITY_URL=http://localhost:3011
-VITE_API_CATALOG_URL=http://localhost:3012
-VITE_API_INVENTORY_URL=http://localhost:3013
-VITE_API_ORDER_URL=http://localhost:3014
-VITE_API_PAYMENT_URL=http://localhost:3015
-VITE_API_KITCHEN_URL=http://localhost:3016
-VITE_API_WORKFORCE_URL=http://localhost:3017
-VITE_API_ENGAGEMENT_URL=http://localhost:3018
-VITE_API_NOTIFICATION_URL=http://localhost:3019
-VITE_API_REPORTING_URL=http://localhost:3020
+VITE_API_GATEWAY_URL=http://localhost:3000
 ```
+
+See `backend/docs/gateway.md` for the gateway routing table, security model, and deployment notes.
 
 ## Known Issues to Fix
 
-1. **API Gateway** - Currently only returns "Hello World", needs proxy routing implementation per `docs/api-map.md`
+1. ~~**API Gateway** - Currently only returns "Hello World", needs proxy routing implementation per `docs/api-map.md`~~ **Done** — the gateway now reverse-proxies all 10 services with JWT verification, branch-membership checks, rate limiting, CORS, correlation logging and health probes. See `backend/docs/gateway.md`.
 2. **engagementApi.ts** - `/loyalty` endpoint doesn't exist, should use `/loyalty/accounts/me` or `/loyalty/balance`
 3. **Missing Routes** - WorkforcePage, KitchenPage, EngagementPage exist but not in router.tsx
 4. **Order Service** - Uses different Prisma output path, ensure client-order is copied correctly
