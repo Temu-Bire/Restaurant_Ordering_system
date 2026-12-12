@@ -1,0 +1,12 @@
+{
+  "name": "restaurant-ordering-system",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "start": "node backend/scripts/start-all.mjs",
+    "start:all": "node backend/scripts/start-all.mjs",
+    "start:dev": "node backend/scripts/start-all.mjs --dev",
+    "start:infra": "docker compose -f backend/docker-compose.infra.yml up -d",
+    "start:frontend": "npm --prefix frontend run dev"
+  }
+}

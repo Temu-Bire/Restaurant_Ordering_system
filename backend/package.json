@@ -16,6 +16,8 @@
     "compile:identity": "node scripts/build-service.mjs identity-service",
     "dev:identity": "npm run compile:identity && node .run/identity-service/apps/identity-service/src/main.js",
     "start:prod": "node dist/apps/api-gateway/main.js",
+    "start:all": "node scripts/start-all.mjs",
+    "start:all:dev": "node scripts/start-all.mjs --dev",
     "lint": "oxlint --type-aware apps/ libs/",
     "test": "vitest run",
     "test:watch": "vitest",
