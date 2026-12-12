@@ -27,12 +27,4 @@ export class CreateUserDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
-
-  @IsString()
-  @IsOptional()
-  branchId?: string;
-
-  @IsEnum(Role)
-  @IsOptional()
-  branchRole?: Role;
 }

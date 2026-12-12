@@ -113,7 +113,7 @@ describe('gateway proxy handler', () => {
 
   it('proxies public routes without a token, preserving query string and correlation id', async () => {
     const res = await fetch(`${gateway.url}/api/menu?take=2`, {
-      headers: { 'x-correlation-id': 'corr-123', 'x-role': 'SUPER_ADMIN', 'x-user-id': 'fake-id' },
+      headers: { 'x-correlation-id': 'corr-123', 'x-role': 'ADMIN', 'x-user-id': 'fake-id' },
     });
     expect(res.status).toBe(200);
     expect(res.headers.get('x-correlation-id')).toBe('corr-123');
@@ -145,7 +145,7 @@ describe('gateway proxy handler', () => {
       headers: {
         authorization: `Bearer ${signToken()}`,
         'x-branch-id': BRANCH_A,
-        'x-role': 'SUPER_ADMIN',
+        'x-role': 'ADMIN',
         'x-user-id': 'someone-else',
       },
     });

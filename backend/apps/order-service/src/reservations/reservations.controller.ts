@@ -62,8 +62,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Get()
   findAll(
@@ -81,8 +80,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Post()
   create(
@@ -105,8 +103,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Get(':id')
   findOne(
@@ -119,8 +116,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Patch(':id')
   update(
@@ -134,8 +130,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Delete(':id')
   cancel(

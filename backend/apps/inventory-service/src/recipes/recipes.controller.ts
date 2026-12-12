@@ -32,7 +32,7 @@ export class RecipesController {
   constructor(private readonly recipes: RecipesService) {}
 
   @Get()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findAll(
     @Query('branchId') branchId?: string,
     @CurrentUser() user: JwtPayload,
@@ -42,7 +42,7 @@ export class RecipesController {
   }
 
   @Get(':foodId')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async getRecipe(
     @Param('foodId') foodId: string,
     @Query('branchId') branchId?: string,
@@ -53,7 +53,7 @@ export class RecipesController {
   }
 
   @Put(':foodId')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async saveRecipe(
     @Param('foodId') foodId: string,
     @Body() dto: SaveRecipeDto,
@@ -64,7 +64,7 @@ export class RecipesController {
   }
 
   @Delete(':foodId/ingredients/:ingredientId')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async deleteRecipeLine(
     @Param('foodId') foodId: string,
     @Param('ingredientId') ingredientId: string,

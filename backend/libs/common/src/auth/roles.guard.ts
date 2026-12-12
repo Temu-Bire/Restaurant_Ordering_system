@@ -98,8 +98,8 @@ export class BranchRoleGuard {
       throw new ForbiddenException('No authenticated user');
     }
 
-    // SUPER_ADMIN can access all branches
-    if (user.globalRole === Role.SUPER_ADMIN) {
+    // ADMIN can access all branches
+    if (user.globalRole === Role.ADMIN) {
       return true;
     }
 

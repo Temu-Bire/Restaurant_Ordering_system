@@ -65,42 +65,23 @@ export class UsersService {
         },
       });
 
-      const memberships: Array<{ branchId: string; role: Role; isDefault: boolean }> = [];
-
-      if (dto.branchId && dto.branchRole) {
-        const membership = await tx.branchMembership.create({
-          data: {
-            userId: created.id,
-            branchId: dto.branchId,
-            role: dto.branchRole,
-            isDefault: true,
-          },
-        });
-        memberships.push({
-          branchId: membership.branchId,
-          role: membership.role as Role,
-          isDefault: membership.isDefault,
-        });
-      }
-
       const event: DomainEvent = {
         id: crypto.randomUUID(),
         type: EVENT_NAMES.USER_REGISTERED,
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: crypto.randomUUID(),
-        branchId: dto.branchId ?? null,
+        branchId: null,
         data: {
           userId: created.id,
           email: created.email,
           fullName: created.fullName,
           globalRole: created.globalRole,
-          branchMemberships: memberships,
         },
       };
 
       await this.outbox.save(event, tx);
-      return { ...created, branchMemberships: memberships };
+      return created;
     });
 
     this.logger.log(`User created: ${user.id} by ${actorId}`);
@@ -127,7 +108,6 @@ export class UsersService {
 
     const users = await this.prisma.user.findMany({
       where,
-      include: { branchMemberships: true },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -137,7 +117,6 @@ export class UsersService {
   async findById(id: string, _actorId: string): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      include: { branchMemberships: true },
     });
     if (!user) {
       throw new NotFoundException('User not found');
@@ -195,8 +174,7 @@ export class UsersService {
           globalRole: nextRole ?? user.globalRole,
           isActive: dto.isActive ?? user.isActive,
         },
-        include: { branchMemberships: true },
-      });
+        });
 
       const event: DomainEvent = {
         id: crypto.randomUUID(),
@@ -234,7 +212,7 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    if (user.globalRole === Role.SUPER_ADMIN) {
+    if (user.globalRole === Role.ADMIN) {
       throw new BadRequestException('Super administrator accounts cannot be deleted');
     }
 
@@ -304,126 +282,13 @@ export class UsersService {
     const updated = await this.prisma.user.update({
       where: { id },
       data: { isActive: true },
-      include: { branchMemberships: true },
     });
 
     this.logger.log(`User enabled: ${id} by ${actorId}`);
     return toPublicUser(updated);
   }
 
-  async getBranchMemberships(userId: string, _actorId: string) {
-    const memberships = await this.prisma.branchMembership.findMany({
-      where: { userId },
-    });
-    return memberships.map((m) => ({
-      branchId: m.branchId,
-      role: m.role,
-      isDefault: m.isDefault,
-    }));
-  }
-
-  async addBranchMembership(
-    userId: string,
-    dto: { branchId: string; role: string; isDefault?: boolean },
-    actorId: string,
-  ) {
-    const actor = await this.prisma.user.findUnique({
-      where: { id: actorId },
-    });
-    if (!actor) {
-      throw new NotFoundException('Actor not found');
-    }
-
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const role = dto.role as Role;
-    if (!this.canAssignRole(actor.globalRole as Role, role)) {
-      throw new ForbiddenException(
-        `Cannot assign role ${dto.role} - insufficient authority`,
-      );
-    }
-
-    const membership = await this.prisma.branchMembership.upsert({
-      where: {
-        userId_branchId: {
-          userId,
-          branchId: dto.branchId,
-        },
-      },
-      update: {
-        role,
-        isDefault: dto.isDefault ?? false,
-      },
-      create: {
-        userId,
-        branchId: dto.branchId,
-        role,
-        isDefault: dto.isDefault ?? false,
-      },
-    });
-
-    this.logger.log(
-      `Branch membership added: user ${userId} -> branch ${dto.branchId} (${dto.role}) by ${actorId}`,
-    );
-
-    return {
-      branchId: membership.branchId,
-      role: membership.role,
-      isDefault: membership.isDefault,
-    };
-  }
-
-  async removeBranchMembership(
-    userId: string,
-    branchId: string,
-    actorId: string,
-  ): Promise<void> {
-    const actor = await this.prisma.user.findUnique({
-      where: { id: actorId },
-    });
-    if (!actor) {
-      throw new NotFoundException('Actor not found');
-    }
-
-    const membership = await this.prisma.branchMembership.findUnique({
-      where: {
-        userId_branchId: {
-          userId,
-          branchId,
-        },
-      },
-    });
-    if (!membership) {
-      throw new NotFoundException('Branch membership not found');
-    }
-
-    await this.prisma.branchMembership.delete({
-      where: {
-        userId_branchId: {
-          userId,
-          branchId,
-        },
-      },
-    });
-
-    this.logger.log(
-      `Branch membership removed: user ${userId} -> branch ${branchId} by ${actorId}`,
-    );
-  }
-
-  private canAssignRole(actorRole: Role, targetRole: Role): boolean {
-    const roleHierarchy: Record<Role, number> = {
-      [Role.SUPER_ADMIN]: 5,
-      [Role.BRANCH_MANAGER]: 4,
-      [Role.WAITER]: 3,
-      [Role.CHEF]: 2,
-      [Role.CUSTOMER]: 1,
-    };
-    return roleHierarchy[actorRole] >= roleHierarchy[targetRole];
+  private canAssignRole(actorRole: Role, _targetRole: Role): boolean {
+    return actorRole === Role.ADMIN;
   }
 }

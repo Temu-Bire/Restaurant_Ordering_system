@@ -35,7 +35,7 @@ export class IngredientsController {
   constructor(private readonly ingredients: IngredientsService) {}
 
   @Get()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findAll(
     @Query() query: IngredientQueryDto,
     @CurrentUser() user: JwtPayload,
@@ -45,21 +45,21 @@ export class IngredientsController {
   }
 
   @Get(':id')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findOne(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
   ) {
     const branchId = this.resolveBranchId(user);
     const item = await this.ingredients.findOne(id);
-    if (item.branchId !== branchId && user.globalRole !== Role.SUPER_ADMIN) {
+    if (item.branchId !== branchId && user.globalRole !== Role.ADMIN) {
       throw new Error('Access denied: ingredient does not belong to your branch');
     }
     return item;
   }
 
   @Post()
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async create(
     @Body() dto: CreateIngredientDto,
     @CurrentUser() user: JwtPayload,
@@ -69,7 +69,7 @@ export class IngredientsController {
   }
 
   @Patch(':id')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateIngredientDto,
@@ -80,7 +80,7 @@ export class IngredientsController {
   }
 
   @Patch(':id/status')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async toggleStatus(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
@@ -90,7 +90,7 @@ export class IngredientsController {
   }
 
   @Delete(':id')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async remove(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,

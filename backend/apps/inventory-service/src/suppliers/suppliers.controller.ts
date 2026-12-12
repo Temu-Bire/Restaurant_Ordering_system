@@ -31,25 +31,25 @@ export class SuppliersController {
   constructor(private readonly suppliers: SuppliersService) {}
 
   @Get()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findAll() {
     return this.suppliers.findAll();
   }
 
   @Get(':id')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findOne(@Param('id') id: string) {
     return this.suppliers.findOne(id);
   }
 
   @Post()
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async create(@Body() dto: CreateSupplierDto) {
     return this.suppliers.create(dto);
   }
 
   @Patch(':id')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateSupplierDto,
@@ -58,7 +58,7 @@ export class SuppliersController {
   }
 
   @Delete(':id')
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async remove(@Param('id') id: string) {
     return this.suppliers.delete(id);
   }

@@ -23,7 +23,7 @@ import { CashSessionsService, CashSessionResponse } from './cash-sessions.servic
 export class CashSessionsController {
   constructor(private readonly cashSessions: CashSessionsService) {}
 
-  @Roles(Role.WAITER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -38,7 +38,7 @@ export class CashSessionsController {
     return this.cashSessions.findAll(page, limit, branchId, status);
   }
 
-  @Roles(Role.WAITER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.ADMIN)
   @Get('branch/:branchId/open')
   async getOpenSession(
     @Param('branchId') branchId: string,
@@ -46,7 +46,7 @@ export class CashSessionsController {
     return this.cashSessions.findByBranch(branchId);
   }
 
-  @Roles(Role.WAITER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.ADMIN)
   @Post()
   async open(
     @Body() dto: OpenCashSessionDto,
@@ -59,7 +59,7 @@ export class CashSessionsController {
     return this.cashSessions.open(dto, user.sub, branchId);
   }
 
-  @Roles(Role.WAITER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.ADMIN)
   @Patch(':id/close')
   async close(
     @Param('id') id: string,

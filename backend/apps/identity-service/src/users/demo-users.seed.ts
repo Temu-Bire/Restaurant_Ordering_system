@@ -2,28 +2,19 @@ import * as bcrypt from 'bcryptjs';
 import { Role } from '@app/contracts';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
-/**
- * Deterministic branch id so demo memberships in identity-service point at the
- * branch seeded by catalog-service.
- */
-export const DEMO_BRANCH_ID =
-  process.env.SEED_DEMO_BRANCH_ID ?? '11111111-1111-4111-8111-111111111111';
-
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'password123';
 
 interface DemoUser {
   email: string;
   fullName: string;
   role: Role;
-  branchScoped: boolean;
 }
 
 const DEMO_USERS: DemoUser[] = [
-  { email: 'admin@habesha.com', fullName: 'Selam Tesfaye', role: Role.SUPER_ADMIN, branchScoped: false },
-  { email: 'staff@habesha.com', fullName: 'Yonas Girma', role: Role.BRANCH_MANAGER, branchScoped: true },
-  { email: 'waiter@habesha.com', fullName: 'Abel Mekonnen', role: Role.WAITER, branchScoped: true },
-  { email: 'chef@habesha.com', fullName: 'Tigist Haile', role: Role.CHEF, branchScoped: true },
-  { email: 'dawit@email.com', fullName: 'Dawit Bekele', role: Role.CUSTOMER, branchScoped: false },
+  { email: 'admin@habesha.com', fullName: 'Selam Tesfaye', role: Role.ADMIN },
+  { email: 'waiter@habesha.com', fullName: 'Abel Mekonnen', role: Role.WAITER },
+  { email: 'chef@habesha.com', fullName: 'Tigist Haile', role: Role.CHEF },
+  { email: 'dawit@email.com', fullName: 'Dawit Bekele', role: Role.CUSTOMER },
 ];
 
 export function isDemoSeedingEnabled(): boolean {
@@ -34,8 +25,8 @@ export function isDemoSeedingEnabled(): boolean {
 }
 
 /**
- * Idempotent: creates missing demo users and their branch memberships without
- * touching existing accounts, so re-running the service is safe.
+ * Idempotent: creates missing demo users without touching existing accounts,
+ * so re-running the service is safe.
  */
 export async function seedDemoUsers(
   prisma: PrismaService,
@@ -53,7 +44,7 @@ export async function seedDemoUsers(
       continue;
     }
 
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         email: demo.email,
         password: passwordHash,
@@ -63,17 +54,6 @@ export async function seedDemoUsers(
       },
     });
     created += 1;
-
-    if (demo.branchScoped) {
-      await prisma.branchMembership.create({
-        data: {
-          userId: user.id,
-          branchId: DEMO_BRANCH_ID,
-          role: demo.role,
-          isDefault: true,
-        },
-      });
-    }
   }
 
   logger.log(

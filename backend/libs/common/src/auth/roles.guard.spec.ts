@@ -23,9 +23,9 @@ describe('RolesGuard', () => {
   });
 
   it('should allow when user has matching global role', () => {
-    reflector.get = vi.fn().mockReturnValue([Role.SUPER_ADMIN]);
+    reflector.get = vi.fn().mockReturnValue([Role.ADMIN]);
     const context = createMockContext({
-      user: { globalRole: Role.SUPER_ADMIN, branchMemberships: [] },
+      user: { globalRole: Role.ADMIN, branchMemberships: [] },
     });
     expect(guard.canActivate(context)).toBe(true);
   });
@@ -42,7 +42,7 @@ describe('RolesGuard', () => {
   });
 
   it('should forbid when user lacks required role', () => {
-    reflector.get = vi.fn().mockReturnValue([Role.SUPER_ADMIN]);
+    reflector.get = vi.fn().mockReturnValue([Role.ADMIN]);
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,
@@ -70,13 +70,13 @@ describe('BranchRoleGuard', () => {
     guard = new BranchRoleGuard(reflector);
   });
 
-  it('should allow SUPER_ADMIN any branch', () => {
+  it('should allow ADMIN any branch', () => {
     reflector.get = vi.fn().mockReturnValue({
       roles: [Role.WAITER],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
-      user: { globalRole: Role.SUPER_ADMIN, branchMemberships: [] },
+      user: { globalRole: Role.ADMIN, branchMemberships: [] },
       params: { branchId: 'b1' },
     });
     expect(guard.canActivate(context)).toBe(true);
@@ -88,7 +88,7 @@ describe('BranchRoleGuard', () => {
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
-      user: { globalRole: Role.BRANCH_MANAGER, branchMemberships: [{ role: Role.WAITER, branchId: 'b2', isDefault: true }] },
+      user: { globalRole: Role.WAITER, branchMemberships: [{ role: Role.WAITER, branchId: 'b2', isDefault: true }] },
       params: { branchId: 'b1' },
     });
     expect(() => guard.canActivate(context)).toThrow();

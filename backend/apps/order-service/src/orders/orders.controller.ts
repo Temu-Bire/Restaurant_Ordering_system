@@ -64,8 +64,7 @@ export class OrdersController {
   @Roles(
     Role.WAITER,
     Role.CHEF,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Get()
   findAll(
@@ -124,8 +123,7 @@ export class OrdersController {
   @Roles(
     Role.WAITER,
     Role.CHEF,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Post('cleanup-holds')
   cleanupHolds(
@@ -141,8 +139,7 @@ export class OrdersController {
   @Roles(
     Role.WAITER,
     Role.CHEF,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Patch(':id/status')
   updateStatus(
@@ -155,8 +152,7 @@ export class OrdersController {
 
   @Roles(
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Patch(':id/handover')
   handover(
@@ -175,8 +171,7 @@ export class OrdersController {
 
   @Roles(
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Patch(':id/table')
   assignTable(

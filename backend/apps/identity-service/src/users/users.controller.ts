@@ -27,7 +27,7 @@ export class UsersController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateUserDto,
@@ -38,21 +38,21 @@ export class UsersController {
 
   @Get()
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async list(@Query() query: UserQueryDto, @CurrentUser() user: JwtPayload) {
     return this.usersService.list(query, user.sub);
   }
 
   @Get(':id')
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findById(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.usersService.findById(id, user.sub);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
@@ -63,7 +63,7 @@ export class UsersController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.usersService.remove(id, user.sub);
@@ -71,7 +71,7 @@ export class UsersController {
 
   @Patch(':id/disable')
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.OK)
   async disable(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.usersService.disable(id, user.sub);
@@ -79,43 +79,9 @@ export class UsersController {
 
   @Patch(':id/enable')
   @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.OK)
   async enable(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.usersService.enable(id, user.sub);
-  }
-
-  @Get(':id/branches')
-  @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
-  async getBranchMemberships(
-    @Param('id') id: string,
-    @CurrentUser() user: JwtPayload,
-  ) {
-    return this.usersService.getBranchMemberships(id, user.sub);
-  }
-
-  @Post(':id/branches')
-  @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
-  @HttpCode(HttpStatus.CREATED)
-  async addBranchMembership(
-    @Param('id') id: string,
-    @Body() dto: { branchId: string; role: string; isDefault?: boolean },
-    @CurrentUser() user: JwtPayload,
-  ) {
-    return this.usersService.addBranchMembership(id, dto, user.sub);
-  }
-
-  @Delete(':id/branches/:branchId')
-  @UseGuards(JwtAuthGuard)
-  @Roles(Role.SUPER_ADMIN)
-  @HttpCode(HttpStatus.OK)
-  async removeBranchMembership(
-    @Param('id') id: string,
-    @Param('branchId') branchId: string,
-    @CurrentUser() user: JwtPayload,
-  ) {
-    return this.usersService.removeBranchMembership(id, branchId, user.sub);
   }
 }

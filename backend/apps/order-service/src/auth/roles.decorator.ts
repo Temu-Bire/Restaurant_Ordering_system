@@ -11,7 +11,7 @@ export const BRANCH_ROLE_KEY = 'branchRole';
 
 /**
  * Decorator to mark a route as requiring specific roles.
- * Usage: @Roles(Role.WAITER, Role.BRANCH_MANAGER)
+ * Usage: @Roles(Role.WAITER, Role.ADMIN)
  */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 

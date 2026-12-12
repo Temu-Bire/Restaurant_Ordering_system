@@ -32,7 +32,7 @@ export class TransfersController {
   constructor(private readonly transfers: TransfersService) {}
 
   @Get()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findAll(
     @Query('branchId') branchId?: string,
     @CurrentUser() user: JwtPayload,
@@ -41,13 +41,13 @@ export class TransfersController {
   }
 
   @Get(':id')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findOne(@Param('id') id: string) {
     return this.transfers.findOne(id);
   }
 
   @Post()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async create(
     @Body() dto: CreateTransferDto,
     @CurrentUser() user: JwtPayload,
@@ -57,7 +57,7 @@ export class TransfersController {
   }
 
   @Patch(':id/approve')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async approve(
     @Param('id') id: string,
     @Body() dto: ApproveTransferDto,
@@ -68,7 +68,7 @@ export class TransfersController {
   }
 
   @Patch(':id/receive')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async receive(
     @Param('id') id: string,
     @Body() dto: ReceiveTransferDto,
@@ -79,7 +79,7 @@ export class TransfersController {
   }
 
   @Patch(':id/cancel')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async cancel(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,

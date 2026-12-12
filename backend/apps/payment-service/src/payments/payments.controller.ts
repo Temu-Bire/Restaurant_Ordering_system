@@ -29,7 +29,7 @@ import { PaymentResponse, PaymentListResponse } from './dto/payment-response.dto
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
-  @Roles(Role.WAITER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -46,7 +46,7 @@ export class PaymentsController {
     return this.payments.findAll(page, limit, branchId, status as any);
   }
 
-  @Roles(Role.WAITER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.ADMIN)
   @Post()
   async record(
     @Body() dto: RecordPaymentDto,

@@ -56,18 +56,18 @@ export class IdentityServiceModule implements OnModuleInit {
             email: seedEmail,
             password: hashedPassword,
             fullName: 'System Administrator',
-            globalRole: 'SUPER_ADMIN',
+            globalRole: 'ADMIN',
             isActive: true,
           },
         });
 
-        this.logger.log(`SUPER_ADMIN seed created: ${seedEmail}`);
+        this.logger.log(`ADMIN seed created: ${seedEmail}`);
       } else {
-        this.logger.log(`SUPER_ADMIN seed already exists: ${seedEmail}`);
+        this.logger.log(`ADMIN seed already exists: ${seedEmail}`);
       }
     } else {
       this.logger.warn(
-        'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD not set - skipping SUPER_ADMIN seed',
+        'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD not set - skipping ADMIN seed',
       );
     }
 

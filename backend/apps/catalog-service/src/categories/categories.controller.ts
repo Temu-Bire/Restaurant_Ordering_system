@@ -32,14 +32,14 @@ export class CategoriesController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @Post()
   create(@Body() dto: CreateCategoryDto, @CurrentUser() user: JwtPayload) {
     return this.categories.create(dto, user.sub);
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -50,7 +50,7 @@ export class CategoriesController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @Delete(':id')
   remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {

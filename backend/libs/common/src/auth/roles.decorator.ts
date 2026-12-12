@@ -5,7 +5,7 @@ import { GqlExecutionContext } from '@nestjs/graphql';
 
 /**
  * Decorator to mark a route as requiring specific roles.
- * Usage: @Roles(Role.WAITER, Role.BRANCH_MANAGER)
+ * Usage: @Roles(Role.WAITER, Role.ADMIN)
  */
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
 

@@ -53,7 +53,7 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
-    const globalRole = dto.globalRole ?? Role.CUSTOMER;
+    const globalRole = Role.CUSTOMER;
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created: any = await tx.user.create({
@@ -79,7 +79,6 @@ export class AuthService {
           email: created.email,
           fullName: created.fullName,
           globalRole: created.globalRole,
-          branchMemberships: [],
         },
       };
 
@@ -91,7 +90,6 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       globalRole: user.globalRole,
-      branchMemberships: [],
     };
     const token = this.jwtService.sign(payload);
 
@@ -99,7 +97,7 @@ export class AuthService {
     return {
       accessToken: token,
       token,
-      user: toPublicUser({ ...user, branchMemberships: [] }),
+      user: toPublicUser(user),
     };
   }
 
@@ -110,7 +108,6 @@ export class AuthService {
   }> {
     const user: any = await this.prisma.user.findUnique({
       where: { email: dto.email },
-      include: { branchMemberships: true },
     });
 
     if (!user) {
@@ -130,11 +127,6 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       globalRole: user.globalRole,
-      branchMemberships: (user.branchMemberships ?? []).map((m: any) => ({
-        branchId: m.branchId,
-        role: m.role,
-        isDefault: m.isDefault,
-      })),
     };
 
     const token = this.jwtService.sign(payload);
@@ -146,7 +138,6 @@ export class AuthService {
   async getProfile(userId: string): Promise<PublicUser> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { branchMemberships: true },
     });
 
     if (!user) {
@@ -183,8 +174,7 @@ export class AuthService {
           address: dto.address?.trim() ? dto.address.trim() : null,
           email: dto.email ?? user.email,
         },
-        include: { branchMemberships: true },
-      });
+        });
 
       const event: DomainEvent = {
         id: crypto.randomUUID(),
@@ -250,8 +240,7 @@ export class AuthService {
       const updated = await this.prisma.user.update({
         where: { id: userId },
         data: { avatarUrl },
-        include: { branchMemberships: true },
-      });
+        });
 
       if (previousAvatar && previousAvatar !== avatarUrl) {
         await this.deleteAvatarFile(previousAvatar);
@@ -277,7 +266,6 @@ export class AuthService {
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: { avatarUrl: null },
-      include: { branchMemberships: true },
     });
 
     return toPublicUser(updated);

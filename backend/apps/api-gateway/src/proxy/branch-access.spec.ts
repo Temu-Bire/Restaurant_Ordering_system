@@ -16,8 +16,8 @@ describe('evaluateBranchAccess', () => {
     expect(evaluateBranchAccess(payload(), undefined).allowed).toBe(true);
   });
 
-  it('allows SUPER_ADMIN at any branch', () => {
-    expect(evaluateBranchAccess(payload({ globalRole: Role.SUPER_ADMIN }), 'branch-b').allowed).toBe(true);
+  it('allows ADMIN at any branch', () => {
+    expect(evaluateBranchAccess(payload({ globalRole: Role.ADMIN }), 'branch-b').allowed).toBe(true);
   });
 
   it('allows a member at their own branch', () => {

@@ -45,7 +45,7 @@ export class BranchesController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @Post()
   create(@Body() dto: CreateBranchDto, @CurrentUser() user: JwtPayload) {
     return this.branches.create(dto, user.sub);
@@ -53,7 +53,7 @@ export class BranchesController {
 
   @ApiBearerAuth()
   @BranchRole({
-    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.BRANCH_MANAGER],
+    roles: [RoleEnum.ADMIN],
     branchIdParam: 'id',
   })
   @Patch(':id')
@@ -67,7 +67,7 @@ export class BranchesController {
 
   @ApiBearerAuth()
   @BranchRole({
-    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.BRANCH_MANAGER],
+    roles: [RoleEnum.ADMIN],
     branchIdParam: 'id',
   })
   @Patch(':id/activate')
@@ -77,7 +77,7 @@ export class BranchesController {
 
   @ApiBearerAuth()
   @BranchRole({
-    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.BRANCH_MANAGER],
+    roles: [RoleEnum.ADMIN],
     branchIdParam: 'id',
   })
   @Patch(':id/deactivate')

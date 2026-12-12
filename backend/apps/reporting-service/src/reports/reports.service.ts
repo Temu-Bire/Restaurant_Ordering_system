@@ -49,16 +49,16 @@ export class ReportsService {
 
   // Check branch access for the user
   async checkBranchAccess(userId: string, userRole: string, branchId?: string): Promise<string[]> {
-    // SUPER_ADMIN can access all branches
-    if (['SUPER_ADMIN'].includes(userRole)) {
+    // ADMIN can access all branches
+    if (['ADMIN'].includes(userRole)) {
       if (branchId) return [branchId];
       // Return all branches - in practice, this would query catalog service
       // For now, return empty array meaning no branch filter
       return [];
     }
 
-    // BRANCH_MANAGER can only access their assigned branch
-    if (userRole === 'BRANCH_MANAGER') {
+    // ADMIN can only access their assigned branch
+    if (userRole === 'ADMIN') {
       // In a real implementation, this would come from user's branch memberships
       // For MVP, we'll require branchId to be provided and validate it
       if (!branchId) {

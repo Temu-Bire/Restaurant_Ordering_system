@@ -13,7 +13,7 @@ export function evaluateBranchAccess(
     return { allowed: true };
   }
 
-  if (user.globalRole === Role.SUPER_ADMIN) {
+  if (user.globalRole === Role.ADMIN) {
     return { allowed: true };
   }
 

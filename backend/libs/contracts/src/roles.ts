@@ -15,19 +15,18 @@ export enum LegacyRole {
  * Never trust user headers from the gateway.
  */
 export enum Role {
-  SUPER_ADMIN = 'SUPER_ADMIN',        // Can manage all branches and settings
-  BRANCH_MANAGER = 'BRANCH_MANAGER', // Can manage a single branch
-  WAITER = 'WAITER',                  // Can take orders, manage tables, and process payments
-  CHEF = 'CHEF',                      // Can manage kitchen tickets
-  CUSTOMER = 'CUSTOMER',              // Can place orders, view own data
+  ADMIN = 'ADMIN',       // Manage users, menu, stock, tables, reservations, reports, review moderation
+  WAITER = 'WAITER',     // Walk-in/dine-in/takeaway orders, tables, assist payments, track status
+  CHEF = 'CHEF',         // View/accept/prepare kitchen orders, update ingredient stock
+  CUSTOMER = 'CUSTOMER', // Browse menu, order/pay, addresses, reservations, reviews
 }
 
 /**
  * Mapping from legacy monolith roles to new microservices roles.
- * ADMIN -> SUPER_ADMIN, STAFF -> WAITER, CUSTOMER -> CUSTOMER.
+ * ADMIN -> ADMIN, STAFF -> WAITER, CUSTOMER -> CUSTOMER.
  */
 export const LEGACY_TO_NEW_ROLE: Record<LegacyRole, Role> = {
-  [LegacyRole.ADMIN]: Role.SUPER_ADMIN,
+  [LegacyRole.ADMIN]: Role.ADMIN,
   [LegacyRole.STAFF]: Role.WAITER,
   [LegacyRole.CUSTOMER]: Role.CUSTOMER,
 };
@@ -50,14 +49,14 @@ export interface JwtPayload {
   sub: string; // User ID
   email: string;
   globalRole: Role;
-  branchMemberships: BranchMembership[];
+  branchMemberships?: BranchMembership[];
   iat?: number;
   exp?: number;
 }
 
 /**
  * Default branch ID constant.
- * Used when no branch is specified (for SUPER_ADMIN global scope).
+ * Used when no branch is specified (for ADMIN global scope).
  * In event envelopes, branchId is null when the event is global.
  */
 export const DEFAULT_BRANCH_ID = 'default';

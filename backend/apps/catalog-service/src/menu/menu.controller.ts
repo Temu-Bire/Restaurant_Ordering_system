@@ -64,7 +64,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @Post()
   create(
     @Body() dto: CreateMenuItemDto,
@@ -74,7 +74,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -85,7 +85,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @Delete(':id')
   remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
@@ -94,7 +94,7 @@ export class MenuController {
 
   @ApiBearerAuth()
   @BranchRole({
-    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.BRANCH_MANAGER],
+    roles: [RoleEnum.ADMIN],
     branchIdParam: 'branchId',
   })
   @Patch(':id/manual-availability')
@@ -110,7 +110,7 @@ export class MenuController {
 
   @ApiBearerAuth()
   @BranchRole({
-    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.BRANCH_MANAGER],
+    roles: [RoleEnum.ADMIN],
     branchIdParam: 'branchId',
   })
   @Patch(':id/branch-override')
@@ -125,7 +125,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {

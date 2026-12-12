@@ -31,7 +31,7 @@ export class PurchaseOrdersController {
   constructor(private readonly purchaseOrders: PurchaseOrdersService) {}
 
   @Get()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findAll(
     @Query('branchId') branchId?: string,
     @CurrentUser() user: JwtPayload,
@@ -40,13 +40,13 @@ export class PurchaseOrdersController {
   }
 
   @Get(':id')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async findOne(@Param('id') id: string) {
     return this.purchaseOrders.findOne(id);
   }
 
   @Post()
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async create(
     @Body() dto: CreatePurchaseOrderDto,
     @CurrentUser() user: JwtPayload,
@@ -56,7 +56,7 @@ export class PurchaseOrdersController {
   }
 
   @Post(':id/receive')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async receive(
     @Param('id') id: string,
     @Body() dto: ReceivePurchaseOrderDto,
@@ -67,7 +67,7 @@ export class PurchaseOrdersController {
   }
 
   @Patch(':id/status')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async updateStatus(
     @Param('id') id: string,
     @Body('status') status: string,

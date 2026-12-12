@@ -32,7 +32,7 @@ export class ShiftsController {
   constructor(private readonly shifts: ShiftsService) {}
 
   // Shift CRUD
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -43,11 +43,11 @@ export class ShiftsController {
     @CurrentUser() user: JwtPayload,
     @Headers('x-branch-id') headerBranchId?: string,
   ): Promise<{ data: ShiftResponse[]; meta: any }> {
-    const effectiveBranchId = user.globalRole === Role.BRANCH_MANAGER ? (headerBranchId || query.branchId) : query.branchId;
+    const effectiveBranchId = user.globalRole === Role.ADMIN ? (headerBranchId || query.branchId) : query.branchId;
     return this.shifts.findAllShifts({ ...query, branchId: effectiveBranchId });
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('templates/:id')
   async findShiftById(
     @Param('id') id: string,
@@ -55,7 +55,7 @@ export class ShiftsController {
     return this.shifts.findShiftById(id);
   }
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Post()
   async createShift(
     @Body() dto: CreateShiftDto,
@@ -63,7 +63,7 @@ export class ShiftsController {
     return this.shifts.createShift(dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch('templates/:id')
   async updateShift(
     @Param('id') id: string,
@@ -72,7 +72,7 @@ export class ShiftsController {
     return this.shifts.updateShift(id, dto);
   }
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Delete('templates/:id')
   async deleteShift(
     @Param('id') id: string,
@@ -81,7 +81,7 @@ export class ShiftsController {
   }
 
   // Shift Assignment CRUD
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('assignments')
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -96,11 +96,11 @@ export class ShiftsController {
     @CurrentUser() user: JwtPayload,
     @Headers('x-branch-id') headerBranchId?: string,
   ): Promise<{ data: ShiftAssignmentResponse[]; meta: any }> {
-    const effectiveBranchId = user.globalRole === Role.BRANCH_MANAGER ? (headerBranchId || query.branchId) : query.branchId;
+    const effectiveBranchId = user.globalRole === Role.ADMIN ? (headerBranchId || query.branchId) : query.branchId;
     return this.shifts.findAllAssignments({ ...query, branchId: effectiveBranchId });
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('assignments/:id')
   async findAssignmentById(
     @Param('id') id: string,
@@ -108,7 +108,7 @@ export class ShiftsController {
     return this.shifts.findAssignmentById(id);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Post('assignments')
   async createAssignment(
     @Body() dto: CreateShiftAssignmentDto,
@@ -116,7 +116,7 @@ export class ShiftsController {
     return this.shifts.createAssignment(dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch('assignments/:id')
   async updateAssignment(
     @Param('id') id: string,
@@ -125,7 +125,7 @@ export class ShiftsController {
     return this.shifts.updateAssignment(id, dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Delete('assignments/:id')
   async deleteAssignment(
     @Param('id') id: string,
@@ -134,7 +134,7 @@ export class ShiftsController {
   }
 
   // Schedule views
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('schedule/daily')
   @ApiQuery({ name: 'date', required: true, type: String, example: '2024-01-15' })
   @ApiQuery({ name: 'branchId', required: false, type: String })
@@ -147,14 +147,14 @@ export class ShiftsController {
     if (!date) {
       throw new BadRequestException('Date query parameter is required');
     }
-    const effectiveBranchId = user.globalRole === Role.BRANCH_MANAGER ? (headerBranchId || queryBranchId) : queryBranchId;
+    const effectiveBranchId = user.globalRole === Role.ADMIN ? (headerBranchId || queryBranchId) : queryBranchId;
     if (!effectiveBranchId) {
       throw new BadRequestException('Branch ID is required');
     }
     return this.shifts.getDailySchedule(effectiveBranchId, date);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('schedule/weekly')
   @ApiQuery({ name: 'startDate', required: true, type: String, example: '2024-01-15' })
   @ApiQuery({ name: 'branchId', required: false, type: String })
@@ -167,14 +167,14 @@ export class ShiftsController {
     if (!startDate) {
       throw new BadRequestException('Start date query parameter is required');
     }
-    const effectiveBranchId = user.globalRole === Role.BRANCH_MANAGER ? (headerBranchId || queryBranchId) : queryBranchId;
+    const effectiveBranchId = user.globalRole === Role.ADMIN ? (headerBranchId || queryBranchId) : queryBranchId;
     if (!effectiveBranchId) {
       throw new BadRequestException('Branch ID is required');
     }
     return this.shifts.getWeeklySchedule(effectiveBranchId, startDate);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('schedule/monthly')
   @ApiQuery({ name: 'year', required: true, type: Number, example: 2024 })
   @ApiQuery({ name: 'month', required: true, type: Number, example: 1 })
@@ -189,14 +189,14 @@ export class ShiftsController {
     if (!year || !month) {
       throw new BadRequestException('Year and month query parameters are required');
     }
-    const effectiveBranchId = user.globalRole === Role.BRANCH_MANAGER ? (headerBranchId || queryBranchId) : queryBranchId;
+    const effectiveBranchId = user.globalRole === Role.ADMIN ? (headerBranchId || queryBranchId) : queryBranchId;
     if (!effectiveBranchId) {
       throw new BadRequestException('Branch ID is required');
     }
     return this.shifts.getMonthlySchedule(effectiveBranchId, year, month);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.WAITER, Role.CHEF)
+  @Roles(Role.ADMIN, Role.WAITER, Role.CHEF)
   @Get('schedule/employee/:employeeId')
   @ApiQuery({ name: 'startDate', required: true, type: String, example: '2024-01-15' })
   @ApiQuery({ name: 'endDate', required: true, type: String, example: '2024-01-31' })
@@ -211,7 +211,7 @@ export class ShiftsController {
     }
 
     // Employees can only view their own schedule unless they are managers
-    const isManager = [Role.BRANCH_MANAGER, Role.SUPER_ADMIN].includes(user.globalRole);
+    const isManager = [Role.ADMIN].includes(user.globalRole);
     if (!isManager) {
       const employee = await this.shifts.findAssignmentById(employeeId).then(() => null); // We need to check via employee service
       // For now, allow if they have access to the employee record

@@ -24,7 +24,7 @@ import { StationsService, StationResponse } from './stations.service.js';
 export class StationsController {
   constructor(private readonly stations: StationsService) {}
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -42,7 +42,7 @@ export class StationsController {
     return this.stations.findAll(branchId, page, limit, isActive);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Get('type/:type')
   async findByType(
     @Param('type') type: string,
@@ -54,7 +54,7 @@ export class StationsController {
     return this.stations.findByType(branchId, type as any);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Post()
   async create(
     @Body() dto: CreateStationDto,
@@ -66,7 +66,7 @@ export class StationsController {
     return this.stations.create(branchId, dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -79,7 +79,7 @@ export class StationsController {
     return this.stations.update(id, branchId, dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Delete(':id')
   async delete(
     @Param('id') id: string,

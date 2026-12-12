@@ -25,7 +25,7 @@ import { EmployeesService, EmployeeResponse } from './employees.service.js';
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -37,12 +37,12 @@ export class EmployeesController {
     @CurrentUser() user: JwtPayload,
     @Headers('x-branch-id') headerBranchId?: string,
   ): Promise<{ data: EmployeeResponse[]; meta: any }> {
-    // Branch filtering: use header branchId if user is BRANCH_MANAGER
-    const effectiveBranchId = user.globalRole === Role.BRANCH_MANAGER ? (headerBranchId || query.branchId) : query.branchId;
+    // Branch filtering: use header branchId if user is ADMIN
+    const effectiveBranchId = user.globalRole === Role.ADMIN ? (headerBranchId || query.branchId) : query.branchId;
     return this.employees.findAll({ ...query, branchId: effectiveBranchId });
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get(':id')
   async findById(
     @Param('id') id: string,
@@ -50,7 +50,7 @@ export class EmployeesController {
     return this.employees.findById(id);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('user/:userId')
   async findByUserId(
     @Param('userId') userId: string,
@@ -58,7 +58,7 @@ export class EmployeesController {
     return this.employees.findByUserId(userId);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Get('code/:employeeCode')
   async findByEmployeeCode(
     @Param('employeeCode') employeeCode: string,
@@ -66,7 +66,7 @@ export class EmployeesController {
     return this.employees.findByEmployeeCode(employeeCode);
   }
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Post()
   async create(
     @Body() dto: CreateEmployeeDto,
@@ -74,7 +74,7 @@ export class EmployeesController {
     return this.employees.create(dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -83,7 +83,7 @@ export class EmployeesController {
     return this.employees.update(id, dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch(':id/deactivate')
   async deactivate(
     @Param('id') id: string,
@@ -91,7 +91,7 @@ export class EmployeesController {
     return this.employees.deactivate(id);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch(':id/activate')
   async activate(
     @Param('id') id: string,
@@ -99,7 +99,7 @@ export class EmployeesController {
     return this.employees.activate(id);
   }
 
-  @Roles(Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Delete(':id')
   async delete(
     @Param('id') id: string,

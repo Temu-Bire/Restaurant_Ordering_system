@@ -36,7 +36,7 @@ export class StockController {
   constructor(private readonly stock: StockService) {}
 
   @Post(':ingredientId/receive')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async receive(
     @Param('ingredientId') ingredientId: string,
     @Body() dto: ReceiveStockDto,
@@ -47,7 +47,7 @@ export class StockController {
   }
 
   @Post(':ingredientId/adjust')
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   async adjust(
     @Param('ingredientId') ingredientId: string,
     @Body() dto: AdjustStockDto,
@@ -58,7 +58,7 @@ export class StockController {
   }
 
   @Post(':ingredientId/deduct')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async deduct(
     @Param('ingredientId') ingredientId: string,
     @Body() dto: DeductStockDto,
@@ -69,7 +69,7 @@ export class StockController {
   }
 
   @Post(':ingredientId/reserve')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async reserve(
     @Param('ingredientId') ingredientId: string,
     @Body() dto: ReserveStockDto,
@@ -80,7 +80,7 @@ export class StockController {
   }
 
   @Post(':ingredientId/release')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async release(
     @Param('ingredientId') ingredientId: string,
     @Body() dto: ReleaseStockDto,
@@ -91,14 +91,14 @@ export class StockController {
   }
 
   @Post('transfer')
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   async transfer(
     @Body() dto: TransferStockDto,
     @CurrentUser() user: JwtPayload,
   ) {
     const branchId = this.resolveBranchId(user);
-    if (dto.sourceBranchId !== branchId && user.globalRole !== Role.SUPER_ADMIN) {
-      throw new Error('Can only transfer from your own branch unless SUPER_ADMIN');
+    if (dto.sourceBranchId !== branchId && user.globalRole !== Role.ADMIN) {
+      throw new Error('Can only transfer from your own branch unless ADMIN');
     }
     return this.stock.transferStock(dto, branchId, user.sub, user.email);
   }

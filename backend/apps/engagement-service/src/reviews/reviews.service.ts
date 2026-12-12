@@ -185,7 +185,7 @@ export class ReviewsService {
 
     // Owner can delete, admins can delete
     const isOwner = review.userId === userId;
-    const isAdmin = ['SUPER_ADMIN', 'BRANCH_MANAGER'].includes(userRole);
+    const isAdmin = ['ADMIN'].includes(userRole);
     
     if (!isOwner && !isAdmin) {
       throw new ForbiddenException('You can only delete your own reviews');

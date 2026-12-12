@@ -118,7 +118,7 @@ export class ReviewsController {
   }
 
   @UseGuards(RolesGuard)
-  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
+  @Roles(Role.ADMIN)
   @Patch(':id/moderate')
   @ApiOperation({ summary: 'Moderate review (admin)' })
   @ApiResponse({ status: 200, type: ReviewResponse })

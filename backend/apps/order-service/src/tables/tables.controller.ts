@@ -60,7 +60,7 @@ export class TablesController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Post()
   create(
     @Body() dto: CreateTableDto,
@@ -76,7 +76,7 @@ export class TablesController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -95,8 +95,7 @@ export class TablesController {
   @ApiBearerAuth()
   @Roles(
     Role.WAITER,
-    Role.BRANCH_MANAGER,
-    Role.SUPER_ADMIN,
+    Role.ADMIN,
   )
   @Patch(':id/status')
   updateStatus(
@@ -115,7 +114,7 @@ export class TablesController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @Delete(':id')
   remove(

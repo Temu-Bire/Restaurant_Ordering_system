@@ -88,7 +88,7 @@ export class WorkforceEventConsumer implements OnModuleInit {
     branchId: string | null,
   ): Promise<void> {
     // If user has branch memberships with staff roles, create employee records
-    const staffRoles = ['BRANCH_MANAGER', 'WAITER', 'CHEF'];
+    const staffRoles = ['ADMIN', 'WAITER', 'CHEF'];
     
     for (const membership of data.branchMemberships) {
       if (staffRoles.includes(membership.role)) {
@@ -144,7 +144,7 @@ export class WorkforceEventConsumer implements OnModuleInit {
 
   private roleToPosition(role: string): string {
     const roleMap: Record<string, string> = {
-      BRANCH_MANAGER: 'Branch Manager',
+      ADMIN: 'Branch Manager',
       WAITER: 'Waiter',
       CHEF: 'Chef',
     };

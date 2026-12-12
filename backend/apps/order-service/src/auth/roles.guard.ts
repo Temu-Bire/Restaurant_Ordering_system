@@ -16,7 +16,7 @@ export const BRANCH_ROLE_KEY = 'branchRole';
  * Role Guard.
  * Checks that the authenticated user has one of the required roles.
  * Supports both globalRole and branch-scoped roles from the JWT.
- * SUPER_ADMIN is treated as having every role.
+ * ADMIN is treated as having every role.
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -45,7 +45,7 @@ export class RolesGuard implements CanActivate {
     }
 
     // Global admins have every role.
-    if (user.globalRole === Role.SUPER_ADMIN) {
+    if (user.globalRole === Role.ADMIN) {
       return true;
     }
 
@@ -98,8 +98,8 @@ export class BranchRoleGuard implements CanActivate {
       throw new ForbiddenException('No authenticated user');
     }
 
-    // SUPER_ADMIN can access all branches.
-    if (user.globalRole === Role.SUPER_ADMIN) {
+    // ADMIN can access all branches.
+    if (user.globalRole === Role.ADMIN) {
       return true;
     }
 

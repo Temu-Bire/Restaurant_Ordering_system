@@ -21,7 +21,6 @@ model User {
   avatarUrl         String?
 
   addresses         Address[]
-  branchMemberships BranchMembership[]
 
   @@index([email])
   @@index([globalRole])
@@ -50,21 +49,6 @@ model Address {
   @@index([userId])
 }
 
-model BranchMembership {
-  id            String   @id @default(uuid())
-  userId        String
-  branchId      String   // Plain ID reference to catalog-service Branch
-  role          Role     @default(WAITER)
-  isDefault     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([branchId])
-  @@unique([userId, branchId])
-}
-
 // Legacy roles kept separate for migration only
 enum LegacyRole {
   CUSTOMER
@@ -73,8 +57,7 @@ enum LegacyRole {
 }
 
 enum Role {
-  SUPER_ADMIN
-  BRANCH_MANAGER
+  ADMIN
   WAITER
   CHEF
   CUSTOMER

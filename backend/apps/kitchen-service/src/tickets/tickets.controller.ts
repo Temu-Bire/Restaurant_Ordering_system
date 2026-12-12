@@ -23,7 +23,7 @@ import { TicketsService, TicketResponse, TicketItemResponse } from './tickets.se
 export class TicketsController {
   constructor(private readonly tickets: TicketsService) {}
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -42,7 +42,7 @@ export class TicketsController {
     return this.tickets.findAll(branchId, page, limit, status as any, tableId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Get('order/:orderId')
   async findByOrder(
     @Param('orderId') orderId: string,
@@ -54,7 +54,7 @@ export class TicketsController {
     return this.tickets.findByOrderId(orderId, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Get('station/:stationId')
   async findByStation(
     @Param('stationId') stationId: string,
@@ -67,7 +67,7 @@ export class TicketsController {
     return this.tickets.findByStation(branchId, stationId, status as any);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Get(':id')
   async findById(
     @Param('id') id: string,
@@ -79,7 +79,7 @@ export class TicketsController {
     return this.tickets.findById(id, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Post()
   async create(
     @Body() dto: CreateTicketDto,
@@ -91,7 +91,7 @@ export class TicketsController {
     return this.tickets.create(branchId, dto);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -104,7 +104,7 @@ export class TicketsController {
     return this.tickets.update(id, branchId, dto);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/start')
   async start(
     @Param('id') id: string,
@@ -116,7 +116,7 @@ export class TicketsController {
     return this.tickets.startTicket(id, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/complete')
   async complete(
     @Param('id') id: string,
@@ -128,7 +128,7 @@ export class TicketsController {
     return this.tickets.completeTicket(id, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/serve')
   async serve(
     @Param('id') id: string,
@@ -140,7 +140,7 @@ export class TicketsController {
     return this.tickets.serveTicket(id, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':id/cancel')
   async cancel(
     @Param('id') id: string,
@@ -152,7 +152,7 @@ export class TicketsController {
     return this.tickets.cancelTicket(id, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':ticketId/items/:itemId')
   async updateItem(
     @Param('ticketId') ticketId: string,
@@ -166,7 +166,7 @@ export class TicketsController {
     return this.tickets.updateItem(ticketId, itemId, branchId, dto);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':ticketId/items/:itemId/start')
   async startItem(
     @Param('ticketId') ticketId: string,
@@ -179,7 +179,7 @@ export class TicketsController {
     return this.tickets.startItem(ticketId, itemId, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':ticketId/items/:itemId/complete')
   async completeItem(
     @Param('ticketId') ticketId: string,
@@ -192,7 +192,7 @@ export class TicketsController {
     return this.tickets.completeItem(ticketId, itemId, branchId);
   }
 
-  @Roles(Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.CHEF, Role.ADMIN)
   @Patch(':ticketId/items/:itemId/cancel')
   async cancelItem(
     @Param('ticketId') ticketId: string,
