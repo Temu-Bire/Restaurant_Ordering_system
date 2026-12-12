@@ -241,7 +241,6 @@ export class OrderCheckoutService {
             data: this.buildOrderPlacedPayload(order, lines, correlationId),
             occurredAt: new Date().toISOString(),
             correlationId,
-            branchId: null,
           },
           tx,
         );
@@ -288,7 +287,6 @@ export class OrderCheckoutService {
       tableId: order.tableId ?? undefined,
       tableLabel: order.tableLabel ?? undefined,
       partySize: order.partySize ?? undefined,
-      branchId: '',
       items: lines.map((line, index) => ({
         orderItemId: order.items?.[index]?.id ?? '',
         foodId: line.foodId,

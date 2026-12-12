@@ -32,7 +32,6 @@ interface OrderPlacedData {
   tableId?: string;
   tableLabel?: string;
   partySize?: number;
-  branchId: string;
   items: OrderItemData[];
 }
 
@@ -40,7 +39,6 @@ interface OrderConfirmedData {
   orderId: string;
   orderNumber: number;
   customerId: string;
-  branchId: string;
   confirmedAt: string;
   items: OrderItemData[];
   prepTimeMinutes?: number;
@@ -50,7 +48,6 @@ interface OrderCompletedData {
   orderId: string;
   orderNumber: number;
   customerId: string;
-  branchId: string;
   completedAt: string;
   total: string;
 }
@@ -59,7 +56,6 @@ interface OrderCancelledData {
   orderId: string;
   orderNumber: number;
   customerId: string;
-  branchId: string;
   cancelledAt: string;
   reason?: string;
 }
@@ -73,7 +69,6 @@ interface PaymentSucceededData {
   currency: string;
   method: string;
   transactionId?: string;
-  branchId: string;
   succeededAt: string;
 }
 
@@ -86,7 +81,6 @@ interface PaymentFailedData {
   currency: string;
   method: string;
   reason: string;
-  branchId: string;
   failedAt: string;
 }
 
@@ -98,7 +92,6 @@ interface PaymentRefundedData {
   amount: string;
   currency: string;
   reason: string;
-  branchId: string;
   refundedAt: string;
 }
 
@@ -108,7 +101,6 @@ interface KitchenTicketReadyData {
   orderNumber: number;
   tableLabel?: string;
   type: string;
-  branchId: string;
   items: Array<{
     ticketItemId: string;
     foodId: string;
@@ -160,7 +152,7 @@ export class ReportingEventConsumer implements OnModuleInit {
     exchange: string,
     queueSuffix: string,
     eventType: string,
-    handler: (data: any, correlationId: string, branchId: string | null) => Promise<void>,
+    handler: (data: any, correlationId: string) => Promise<void>,
   ): Promise<void> {
     await this.messaging.subscribe(
       exchange,
@@ -178,7 +170,7 @@ export class ReportingEventConsumer implements OnModuleInit {
             return;
           }
 
-          await handler.call(this, event.data, event.correlationId, event.branchId);
+          await handler.call(this, event.data, event.correlationId);
 
           // Mark as processed
           await this.prisma.processedEvent.create({
@@ -203,7 +195,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handleOrderPlaced(
     data: OrderPlacedData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.orderId);
     
@@ -233,7 +224,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handleOrderConfirmed(
     data: OrderConfirmedData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.confirmedAt);
     
@@ -248,7 +238,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handleOrderCompleted(
     data: OrderCompletedData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.completedAt);
     const total = new Prisma.Decimal(data.total);
@@ -279,7 +268,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handleOrderCancelled(
     data: OrderCancelledData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.cancelledAt);
     
@@ -308,7 +296,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handlePaymentSucceeded(
     data: PaymentSucceededData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.succeededAt);
     const amount = new Prisma.Decimal(data.amount);
@@ -336,7 +323,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handlePaymentFailed(
     data: PaymentFailedData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.failedAt);
     
@@ -352,7 +338,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handlePaymentRefunded(
     data: PaymentRefundedData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     const date = this.getBusinessDate(data.refundedAt);
     const amount = new Prisma.Decimal(data.amount);
@@ -383,7 +368,6 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async handleKitchenTicketReady(
     data: KitchenTicketReadyData,
     correlationId: string,
-    branchId: string | null,
   ): Promise<void> {
     this.logger.log(`Kitchen ticket ready for order ${data.orderId}`);
   }

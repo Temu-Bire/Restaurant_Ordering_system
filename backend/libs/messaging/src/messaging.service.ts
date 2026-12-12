@@ -24,7 +24,7 @@ export class MessagingService {
   async publish(
     exchange: string,
     routingKey: string,
-    event: { id: string; type: string; data: unknown; correlationId?: string; branchId?: string | null },
+    event: { id: string; type: string; data: unknown; correlationId?: string },
     options?: { delayMs?: number; expiration?: string },
   ): Promise<void> {
     await this.publisher.publish(exchange, routingKey, event, options);
@@ -38,7 +38,7 @@ export class MessagingService {
     queue: string,
     routingKey: string,
     handler: (
-      event: { id: string; type: string; data: unknown; correlationId: string; branchId: string | null },
+      event: { id: string; type: string; data: unknown; correlationId: string },
       ctx: { consumerService: string },
     ) => Promise<void>,
     consumerService: string,
@@ -51,7 +51,7 @@ export class MessagingService {
    * Call within a Prisma transaction for atomicity.
    */
   async saveToOutbox(
-    event: { id?: string; type: string; version: number; data: unknown; occurredAt: string; correlationId: string; branchId: string | null },
+    event: { id?: string; type: string; version: number; data: unknown; occurredAt: string; correlationId: string },
     tx?: unknown,
   ): Promise<string> {
     if (!this.outbox) {

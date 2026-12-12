@@ -533,12 +533,10 @@ export class PaymentsService {
         amount: payment.amount.toString(),
         currency: payment.currency,
         method: payment.method,
-        branchId: '',
         requestedAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId,
-      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);
@@ -558,12 +556,10 @@ export class PaymentsService {
         currency: payment.currency,
         method: payment.method,
         transactionId: payment.transactionId,
-        branchId: '',
         succeededAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId,
-      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);
@@ -583,12 +579,10 @@ export class PaymentsService {
         currency: payment.currency,
         method: payment.method,
         reason: outcome,
-        branchId: '',
         failedAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId,
-      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);
@@ -607,12 +601,10 @@ export class PaymentsService {
         amount: payment.amount.toString(),
         currency: payment.currency,
         reason,
-        branchId: '',
         refundedAt: new Date().toISOString(),
       },
       occurredAt: new Date().toISOString(),
       correlationId: payment.id,
-      branchId: '',
     };
 
     await this.transactionalOutbox.save(event);

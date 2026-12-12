@@ -107,11 +107,9 @@ export class MenuService {
           imagePath: food.imagePath,
           isAvailable: food.isAvailable,
           categoryId: food.categoryId,
-          branchId: null,
         },
         occurredAt: new Date().toISOString(),
         correlationId: actorId,
-        branchId: null,
       });
 
       return toMenuItemResponse(food, this.appUrl);
@@ -156,11 +154,9 @@ export class MenuService {
           ...(dto.description !== undefined && { description: dto.description }),
           ...(dto.price !== undefined && { price: food.price.toString() }),
           ...(dto.categoryId !== undefined && { categoryId: dto.categoryId }),
-          branchId: null,
         },
         occurredAt: new Date().toISOString(),
         correlationId: actorId,
-        branchId: null,
       });
 
       return toMenuItemResponse(food, this.appUrl);
@@ -188,10 +184,9 @@ export class MenuService {
       await this.outbox.save({
         type: EVENT_NAMES.MENU_ITEM_DELETED,
         version: 1,
-        data: { foodId: id, branchId: null },
+        data: { foodId: id },
         occurredAt: new Date().toISOString(),
         correlationId: actorId,
-        branchId: null,
       });
     } catch (error) {
       if (isPrismaError(error, 'P2025')) {
@@ -229,11 +224,9 @@ export class MenuService {
       data: {
         foodId: id,
         isAvailable: availability,
-        branchId: null,
       },
       occurredAt: new Date().toISOString(),
       correlationId: actorId,
-      branchId: null,
     });
 
     return toMenuItemResponse(food, this.appUrl);

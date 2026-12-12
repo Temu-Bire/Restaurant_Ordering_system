@@ -80,7 +80,7 @@ export class ReportingOutboxStorage implements OutboxStorage {
       payload: e.payload as unknown,
       occurredAt: e.occurredAt,
       correlationId: e.correlationId,
-      branchId: e.branchId,
+      branchId: null,
       processed: e.processed,
       processedAt: e.processedAt ?? undefined,
       retryCount: e.retryCount,

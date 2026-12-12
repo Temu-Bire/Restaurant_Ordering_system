@@ -21,11 +21,6 @@ function getHttpRequest(context: ExecutionContext): AuthenticatedRequest {
   return context.switchToHttp().getRequest<AuthenticatedRequest>();
 }
 
-/**
- * Role Guard.
- * Checks that the authenticated user has one of the required roles.
- * Supports both globalRole and branch-scoped roles from JWT.
- */
 @Injectable()
 export class RolesGuard {
   private readonly logger = new Logger(RolesGuard.name);
@@ -49,86 +44,13 @@ export class RolesGuard {
       throw new ForbiddenException('No authenticated user');
     }
 
-    // Check global role first
     if (user.globalRole && requiredRoles.includes(user.globalRole)) {
       return true;
     }
 
-    // Check branch-scoped roles
-    const userRoles = user.branchMemberships?.map((m) => m.role) ?? [];
-    const hasRole = requiredRoles.some((r) => userRoles.includes(r));
-
-    if (!hasRole) {
-      this.logger.warn(
-        `User lacks required roles. Required: ${requiredRoles.join(', ')}, User roles: ${userRoles.join(', ')}`,
-      );
-      throw new ForbiddenException('Insufficient role permissions');
-    }
-
-    return true;
-  }
-}
-
-/**
- * Branch Role Guard.
- * Checks that the user has a specific role at a specific branch.
- * The branchId can come from the request params, query, or body.
- */
-@Injectable()
-export class BranchRoleGuard {
-  private readonly logger = new Logger(BranchRoleGuard.name);
-
-  constructor(private readonly reflector: Reflector) {}
-
-  canActivate(context: ExecutionContext): boolean {
-    const config = this.reflector.get<{
-      roles: Role[];
-      branchIdParam?: string; // param name for branchId, defaults to 'branchId'
-    }>('branchRole', context.getHandler());
-
-    if (!config) {
-      return true;
-    }
-
-    const req = getHttpRequest(context);
-    const user = req.user;
-
-    if (!user) {
-      this.logger.warn('No user attached to request');
-      throw new ForbiddenException('No authenticated user');
-    }
-
-    // ADMIN can access all branches
-    if (user.globalRole === Role.ADMIN) {
-      return true;
-    }
-
-    const branchId =
-      req.params[config.branchIdParam ?? 'branchId'] ??
-      req.query[config.branchIdParam ?? 'branchId'] ??
-      (req.body as any)?.[config.branchIdParam ?? 'branchId'];
-
-    if (!branchId) {
-      this.logger.warn('No branchId in request');
-      throw new ForbiddenException('Branch context required');
-    }
-
-    const membership = user.branchMemberships?.find(
-      (m) => m.branchId === branchId,
+    this.logger.warn(
+      `User lacks required roles. Required: ${requiredRoles.join(', ')}, User role: ${user.globalRole ?? 'none'}`,
     );
-
-    if (!membership) {
-      this.logger.warn(`User has no membership at branch ${branchId}`);
-      throw new ForbiddenException('No access to this branch');
-    }
-
-    if (!config.roles.includes(membership.role)) {
-      this.logger.warn(
-        `User role ${membership.role} at branch ${branchId} not in required roles ${config.roles.join(', ')}`,
-      );
-      throw new ForbiddenException('Insufficient branch role');
-    }
-
-    return true;
+    throw new ForbiddenException('Insufficient role permissions');
   }
 }

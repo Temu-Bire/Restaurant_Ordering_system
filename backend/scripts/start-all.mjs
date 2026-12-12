@@ -12,13 +12,9 @@ const SERVICES = [
   { key: 'gateway', project: 'api-gateway', port: 3000 },
   { key: 'identity', project: 'identity-service', port: 3011 },
   { key: 'catalog', project: 'catalog-service', port: 3012 },
-  { key: 'inventory', project: 'inventory-service', port: 3013 },
   { key: 'order', project: 'order-service', port: 3014 },
   { key: 'payment', project: 'payment-service', port: 3015 },
   { key: 'kitchen', project: 'kitchen-service', port: 3016 },
-  { key: 'workforce', project: 'workforce-service', port: 3017 },
-  { key: 'engagement', project: 'engagement-service', port: 3018 },
-  { key: 'notification', project: 'notification-service', port: 3019 },
   { key: 'reporting', project: 'reporting-service', port: 3020 },
 ];
 

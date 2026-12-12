@@ -514,7 +514,7 @@ export class ReportsService {
     outOfStockAlerts: number;
     restoredAlerts: number;
     unresolvedAlerts: number;
-    byBranch: Array<{ branchId: string; count: number }>;
+    byBranch: Array<{ count: number }>;
   }> {
     this.assertReportsAccess(userRole);
     const lowStock = await this.fetchLowStock(authorization);

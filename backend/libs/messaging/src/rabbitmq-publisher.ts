@@ -52,7 +52,7 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
   async publish(
     exchange: string,
     routingKey: string,
-    event: { id: string; type: string; data: unknown; correlationId?: string; branchId?: string | null },
+    event: { id: string; type: string; data: unknown; correlationId?: string },
     options?: { delayMs?: number; expiration?: string },
   ): Promise<void> {
     if (!this.channel) {
@@ -67,7 +67,6 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
         type: event.type,
         data: event.data,
         correlationId: event.correlationId,
-        branchId: event.branchId,
         timestamp: new Date().toISOString(),
       }),
     );
@@ -100,7 +99,6 @@ export class RabbitMqPublisher implements OnModuleInit, OnModuleDestroy {
           type: entry.eventType,
           data: entry.payload,
           correlationId: entry.correlationId,
-          branchId: entry.branchId,
         });
 
         await this.outboxStorage.markProcessed(entry.id);

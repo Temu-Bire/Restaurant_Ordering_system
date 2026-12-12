@@ -49,15 +49,6 @@
         "tsConfigPath": "libs/contracts/tsconfig.lib.json"
       }
     },
-    "engagement-service": {
-      "type": "application",
-      "root": "apps/engagement-service",
-      "entryFile": "main",
-      "sourceRoot": "apps/engagement-service/src",
-      "compilerOptions": {
-        "tsConfigPath": "apps/engagement-service/tsconfig.app.json"
-      }
-    },
     "identity-service": {
       "type": "application",
       "root": "apps/identity-service",
@@ -65,15 +56,6 @@
       "sourceRoot": "apps/identity-service/src",
       "compilerOptions": {
         "tsConfigPath": "apps/identity-service/tsconfig.app.json"
-      }
-    },
-    "inventory-service": {
-      "type": "application",
-      "root": "apps/inventory-service",
-      "entryFile": "main",
-      "sourceRoot": "apps/inventory-service/src",
-      "compilerOptions": {
-        "tsConfigPath": "apps/inventory-service/tsconfig.app.json"
       }
     },
     "kitchen-service": {
@@ -92,15 +74,6 @@
       "sourceRoot": "libs/messaging/src",
       "compilerOptions": {
         "tsConfigPath": "libs/messaging/tsconfig.lib.json"
-      }
-    },
-    "notification-service": {
-      "type": "application",
-      "root": "apps/notification-service",
-      "entryFile": "main",
-      "sourceRoot": "apps/notification-service/src",
-      "compilerOptions": {
-        "tsConfigPath": "apps/notification-service/tsconfig.app.json"
       }
     },
     "order-service": {
@@ -128,15 +101,6 @@
       "sourceRoot": "apps/reporting-service/src",
       "compilerOptions": {
         "tsConfigPath": "apps/reporting-service/tsconfig.app.json"
-      }
-    },
-    "workforce-service": {
-      "type": "application",
-      "root": "apps/workforce-service",
-      "entryFile": "main",
-      "sourceRoot": "apps/workforce-service/src",
-      "compilerOptions": {
-        "tsConfigPath": "apps/workforce-service/tsconfig.app.json"
       }
     }
   }

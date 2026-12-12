@@ -181,11 +181,9 @@ export class ReservationsService {
             customerName: created.customerName,
             partySize: created.partySize,
             reservationAt: created.reservationAt.toISOString(),
-            branchId: null,
           },
           occurredAt: new Date().toISOString(),
           correlationId: actor.id,
-          branchId: null,
         },
         tx,
       );
@@ -271,12 +269,10 @@ export class ReservationsService {
             data: {
               reservationId: row.id,
               tableId: row.tableId,
-              branchId: null,
               cancelledAt: new Date().toISOString(),
             },
             occurredAt: new Date().toISOString(),
             correlationId: actor.id,
-            branchId: null,
           },
           tx,
         );

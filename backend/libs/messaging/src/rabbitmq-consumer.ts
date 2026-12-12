@@ -50,7 +50,7 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
     queue: string,
     routingKey: string,
     handler: (
-      event: { id: string; type: string; data: unknown; correlationId: string; branchId: string | null },
+      event: { id: string; type: string; data: unknown; correlationId: string },
       ctx: { consumerService: string },
     ) => Promise<void>,
     consumerService: string,
@@ -100,7 +100,6 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
               type: event.type,
               data: event.data,
               correlationId: event.correlationId,
-              branchId: event.branchId,
             },
             { consumerService },
           );

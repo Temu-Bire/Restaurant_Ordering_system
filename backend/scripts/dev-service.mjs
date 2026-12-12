@@ -15,13 +15,9 @@ if (!service) {
 const serviceMap = {
   'identity': 'identity-service',
   'catalog': 'catalog-service',
-  'inventory': 'inventory-service',
   'order': 'order-service',
   'payment': 'payment-service',
   'kitchen': 'kitchen-service',
-  'workforce': 'workforce-service',
-  'engagement': 'engagement-service',
-  'notification': 'notification-service',
   'reporting': 'reporting-service',
   'gateway': 'api-gateway',
 };

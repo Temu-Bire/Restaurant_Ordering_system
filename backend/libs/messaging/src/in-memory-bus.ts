@@ -10,7 +10,6 @@ export interface DomainEvent {
   version: number;
   occurredAt: string;
   correlationId: string;
-  branchId: string | null;
   data: unknown;
 }
 

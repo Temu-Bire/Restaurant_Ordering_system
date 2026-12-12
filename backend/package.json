@@ -29,13 +29,9 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "start:dev:identity": "node scripts/dev-service.mjs identity",
     "start:dev:catalog": "node scripts/dev-service.mjs catalog",
-    "start:dev:inventory": "node scripts/dev-service.mjs inventory",
     "start:dev:order": "node scripts/dev-service.mjs order",
     "start:dev:payment": "node scripts/dev-service.mjs payment",
     "start:dev:kitchen": "node scripts/dev-service.mjs kitchen",
-    "start:dev:workforce": "node scripts/dev-service.mjs workforce",
-    "start:dev:engagement": "node scripts/dev-service.mjs engagement",
-    "start:dev:notification": "node scripts/dev-service.mjs notification",
     "start:dev:reporting": "node scripts/dev-service.mjs reporting",
     "start:dev:gateway": "node scripts/dev-service.mjs gateway"
   },

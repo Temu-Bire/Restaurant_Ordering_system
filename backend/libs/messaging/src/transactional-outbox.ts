@@ -39,7 +39,7 @@ export class TransactionalOutbox {
       payload: event.data,
       occurredAt: new Date(event.occurredAt),
       correlationId: event.correlationId,
-      branchId: event.branchId,
+      branchId: null,
       processed: false,
       retryCount: 0,
     };

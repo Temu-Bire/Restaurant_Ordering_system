@@ -61,8 +61,8 @@ async function listen(server: http.Server): Promise<string> {
 function baseConfig(upstreamUrl: string, overrides: Partial<GatewayProxyConfig> = {}): GatewayProxyConfig {
   const services = {} as Record<ServiceKey, string>;
   (Object.keys({
-    identity: 1, catalog: 1, inventory: 1, order: 1, payment: 1,
-    kitchen: 1, workforce: 1, engagement: 1, notification: 1, reporting: 1,
+    identity: 1, catalog: 1, order: 1, payment: 1,
+    kitchen: 1, reporting: 1,
   }) as ServiceKey[]).forEach((key) => { services[key] = upstreamUrl; });
   return {
     services,
@@ -157,14 +157,6 @@ describe('gateway proxy handler', () => {
     expect(upstream.seen[0].headers.authorization).toContain('Bearer ');
   });
 
-  it('denies cross-branch access for a branch member', async () => {
-    const res = await fetch(`${gateway.url}/api/orders`, {
-      headers: { authorization: `Bearer ${signToken()}`, 'x-branch-id': BRANCH_B },
-    });
-    expect(res.status).toBe(403);
-    expect(upstream.seen).toHaveLength(0);
-  });
-
   it('forwards JSON request bodies unchanged', async () => {
     const res = await fetch(`${gateway.url}/api/orders`, {
       method: 'POST',
@@ -206,11 +198,11 @@ describe('gateway proxy handler', () => {
   it('returns sanitized 502 when the upstream is unavailable', async () => {
     const down = await startGateway(
       baseConfig(upstreamUrl, {
-        services: { ...baseConfig(upstreamUrl).services, notification: 'http://127.0.0.1:59998' },
+        services: { ...baseConfig(upstreamUrl).services, reporting: 'http://127.0.0.1:59998' },
       }),
     );
     try {
-      const res = await fetch(`${down.url}/api/notifications`, {
+      const res = await fetch(`${down.url}/api/reports/overview`, {
         headers: { authorization: `Bearer ${signToken()}` },
       });
       expect(res.status).toBe(502);
@@ -270,10 +262,4 @@ describe('gateway proxy handler', () => {
     expect(text).toContain('fallthrough');
   });
 
-  it('forwards socket.io polling requests to the notification service without a bearer token', async () => {
-    const res = await fetch(`${gateway.url}/socket.io/?EIO=4&transport=polling&t=abc`);
-    expect(res.status).toBe(200);
-    expect(upstream.seen).toHaveLength(1);
-    expect(upstream.seen[0].url).toBe('/socket.io/?EIO=4&transport=polling&t=abc');
-  });
 });

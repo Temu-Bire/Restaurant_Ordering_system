@@ -73,7 +73,6 @@ export class AuthService {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: crypto.randomUUID(),
-        branchId: null,
         data: {
           userId: created.id,
           email: created.email,
@@ -182,7 +181,6 @@ export class AuthService {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: crypto.randomUUID(),
-        branchId: null,
         data: {
           userId: updatedUser.id,
           email: updatedUser.email,
@@ -311,7 +309,6 @@ export class AuthService {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: crypto.randomUUID(),
-        branchId: null,
         data: {
           userId,
           disabledBy: actorId,

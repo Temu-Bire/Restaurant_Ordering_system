@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import type { JwtPayload } from '@app/contracts/roles.js';
 import { resolveServiceKey, type ServiceKey } from './service-routes.js';
 import { extractBearerToken, JwtVerificationError, verifyHs256Jwt } from './jwt-verify.js';
-import { evaluateBranchAccess } from './branch-access.js';
 import { FixedWindowRateLimiter } from './rate-limiter.js';
 import { isAuthEndpoint, isPublicRoute } from './public-routes.js';
 import { probeUpstreams } from './health-check.js';
@@ -128,10 +127,9 @@ export function createGatewayProxyHandler(config: GatewayProxyConfig) {
     const isUploadPath = UPLOAD_SERVICE_BY_PATH_PREFIX.some((entry) =>
       pathname.startsWith(entry.prefix),
     );
-    const isSocketPath = pathname === '/socket.io' || pathname.startsWith('/socket.io/');
     const isApiPath = pathname === '/api' || pathname.startsWith('/api/');
 
-    if (!isApiPath && !isUploadPath && !isSocketPath) {
+    if (!isApiPath && !isUploadPath) {
       next();
       return;
     }
@@ -149,12 +147,10 @@ export function createGatewayProxyHandler(config: GatewayProxyConfig) {
         : remoteAddress;
 
     const isAuthRateLimited = isApiPath && isAuthEndpoint(pathname.slice('/api'.length));
-    const rateLimit = isSocketPath
-      ? { allowed: true, remaining: config.rateLimitMax, retryAfterSec: 0 }
-      : limiter.take(
-          isAuthRateLimited ? `auth:${clientIp}` : `global:${clientIp}`,
-          isAuthRateLimited ? config.authRateLimitMax : config.rateLimitMax,
-        );
+    const rateLimit = limiter.take(
+      isAuthRateLimited ? `auth:${clientIp}` : `global:${clientIp}`,
+      isAuthRateLimited ? config.authRateLimitMax : config.rateLimitMax,
+    );
     if (!rateLimit.allowed) {
       log(JSON.stringify({ event: 'gateway_rate_limited', correlationId, method, path: pathname, clientIp }));
       sendJsonError(res, 429, 'Too many requests', correlationId, {
@@ -167,11 +163,7 @@ export function createGatewayProxyHandler(config: GatewayProxyConfig) {
     let routePath: string;
     let upstreamPath: string;
 
-    if (isSocketPath) {
-      serviceKey = 'notification';
-      routePath = pathname;
-      upstreamPath = pathname;
-    } else if (isUploadPath) {
+    if (isUploadPath) {
       serviceKey = UPLOAD_SERVICE_BY_PATH_PREFIX.find((entry) =>
         pathname.startsWith(entry.prefix),
       )?.service;
@@ -215,22 +207,6 @@ export function createGatewayProxyHandler(config: GatewayProxyConfig) {
           return;
         }
         throw err;
-      }
-
-      const requestedBranchId = req.headers['x-branch-id'];
-      const branchId = typeof requestedBranchId === 'string' ? requestedBranchId : undefined;
-      const decision = evaluateBranchAccess(payload, branchId);
-      if (!decision.allowed) {
-        log(JSON.stringify({
-          event: 'gateway_branch_denied',
-          correlationId,
-          method,
-          service,
-          userId: payload.sub,
-          reason: decision.reason,
-        }));
-        sendJsonError(res, 403, 'Forbidden', correlationId);
-        return;
       }
     } else if (config.jwtSecret) {
       const token = extractBearerToken(authorization);

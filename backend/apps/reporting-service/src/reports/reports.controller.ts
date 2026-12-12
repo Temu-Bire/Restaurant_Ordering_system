@@ -233,7 +233,7 @@ export class ReportsController {
     outOfStockAlerts: number;
     restoredAlerts: number;
     unresolvedAlerts: number;
-    byBranch: Array<{ branchId: string; count: number }>;
+    byBranch: Array<{ count: number }>;
   }> {
     return this.reportsService.getInventoryAlertSummary(filter, user.sub, user.globalRole, authorization);
   }

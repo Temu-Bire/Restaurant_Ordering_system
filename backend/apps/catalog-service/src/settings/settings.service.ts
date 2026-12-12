@@ -152,11 +152,9 @@ export class SettingsService {
       data: {
         key: 'global',
         value: dto,
-        branchId: null,
       },
       occurredAt: new Date().toISOString(),
       correlationId: actorId,
-      branchId: null,
     });
 
     return toSettingsResponse(settings);

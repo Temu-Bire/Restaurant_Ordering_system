@@ -25,7 +25,6 @@ describe('InMemoryBus', () => {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: 'corr1',
-        branchId: 'b1',
         data: { orderId: 'ord1' },
       });
 
@@ -45,7 +44,6 @@ describe('InMemoryBus', () => {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: 'corr1',
-        branchId: null,
         data: { ingredientId: 'ing1' },
       });
 
@@ -59,7 +57,6 @@ describe('InMemoryBus', () => {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: 'corr1',
-        branchId: 'b1',
         data: { orderId: 'ord1' },
       });
 
@@ -76,7 +73,6 @@ describe('InMemoryBus', () => {
         version: 1,
         occurredAt: new Date().toISOString(),
         correlationId: 'corr1',
-        branchId: 'b1',
         data: { orderId: 'ord1' },
       });
 
@@ -96,7 +92,6 @@ describe('InMemoryBus', () => {
         payload: { orderId: 'ord1' },
         occurredAt: new Date(),
         correlationId: 'corr1',
-        branchId: 'b1',
         processed: false,
         retryCount: 0,
       });
@@ -117,7 +112,6 @@ describe('InMemoryBus', () => {
         payload: { orderId: 'ord1' },
         occurredAt: new Date(),
         correlationId: 'corr1',
-        branchId: 'b1',
         processed: false,
         retryCount: 0,
       });
@@ -143,7 +137,6 @@ describe('InMemoryBus', () => {
         payload: { orderId: 'ord1' },
         occurredAt: new Date(),
         correlationId: 'corr1',
-        branchId: 'b1',
         processed: false,
         retryCount: 0,
       });
@@ -163,7 +156,6 @@ describe('InMemoryBus', () => {
         payload: { orderId: 'ord1' },
         occurredAt: new Date(),
         correlationId: 'corr1',
-        branchId: 'b1',
         processed: false,
         retryCount: 0,
       });

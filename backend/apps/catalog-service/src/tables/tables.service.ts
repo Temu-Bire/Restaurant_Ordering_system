@@ -111,11 +111,9 @@ export class TablesService {
             tableId: table.id,
             tableName: table.name,
             status: table.status,
-            branchId: null,
           },
           occurredAt: new Date().toISOString(),
           correlationId: actorId,
-          branchId: null,
         },
         tx,
       );
