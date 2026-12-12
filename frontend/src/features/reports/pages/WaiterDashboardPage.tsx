@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Utensils, Truck, CheckCircle2, AlertTriangle, Users, Clock, Bell, MapPin } from "lucide-react";
+import { Zap, CreditCard, Banknote, Utensils, Truck, CheckCircle2, AlertTriangle, Users, Clock, Bell, MapPin } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Card from "../../../shared/components/ui/Card";
@@ -8,6 +8,7 @@ import Button from "../../../shared/components/ui/Button";
 import StatCard from "../../../shared/components/ui/StatCard";
 import OrderRow from "../../orders/components/OrderRow";
 import OrderDetailsModal from "../../orders/components/OrderDetailsModal";
+import StaffAvailabilityControls from "../../menu/components/StaffAvailabilityControls";
 import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
 import { updateOrderStatus } from "../../orders/api/ordersApi";
 import { updateTableStatus } from "../../tables/api/tablesApi";
@@ -98,7 +99,7 @@ export default function WaiterDashboardPage() {
     <>
       <PageHeader
         title="Waiter Dashboard"
-        description={`Your tables & order tracking · ${today}`}
+        description={`Your tables, orders & payments · ${today}`}
       />
 
       {tableNotice && (
@@ -133,8 +134,14 @@ export default function WaiterDashboardPage() {
         </div>
       )}
 
-      {/* Waiter KPI Cards - Focus on Tables & Service */}
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 mb-6">
+      {/* Waiter KPI Cards - Focus on Tables, Service & Payments */}
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-6">
+        <StatCard
+          label="Action Required"
+          value={counts.actionRequired}
+          tone="primary"
+          icon={<Zap className="size-5" />}
+        />
         <StatCard
           label="My Active Tables"
           value={tables.occupied}
@@ -201,6 +208,35 @@ export default function WaiterDashboardPage() {
           </div>
         </section>
 
+        {/* All Orders Requiring Action */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-foreground">Orders Requiring Action</h2>
+            <Link
+              to="/waiter/orders"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Full Order Board →
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {!data.orders?.recent || data.orders.recent.length === 0 ? (
+              <Card className="py-8 text-center text-sm text-muted rounded-2xl">
+                No active orders at the moment.
+              </Card>
+            ) : (
+              data.orders.recent.map((order) => (
+                <OrderRow
+                  key={order.id}
+                  order={order}
+                  onClick={() => setSelectedOrder(order)}
+                />
+              ))
+            )}
+          </div>
+        </section>
+
         {/* Right Column: My Tables Overview */}
         <section className="space-y-6">
           {/* My Tables Status */}
@@ -215,7 +251,7 @@ export default function WaiterDashboardPage() {
           >
             {tables.list && tables.list.length > 0 ? (
               <>
-                <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                <div className="grid grid-cols-4 gap-2 text-center text-xs">
                   <div className="rounded-lg bg-emerald-500/10 p-2">
                     <span className="text-[10px] text-muted block">Available</span>
                     <span className="font-black text-emerald-600 dark:text-emerald-400">
@@ -226,6 +262,18 @@ export default function WaiterDashboardPage() {
                     <span className="text-[10px] text-muted block">Occupied</span>
                     <span className="font-black text-rose-600 dark:text-rose-400">
                       {tables.occupied}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-blue-500/10 p-2">
+                    <span className="text-[10px] text-muted block">Cleaning</span>
+                    <span className="font-black text-blue-600 dark:text-blue-400">
+                      {tables.cleaning}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-amber-500/10 p-2">
+                    <span className="text-[10px] text-muted block">Reserved</span>
+                    <span className="font-black text-amber-600 dark:text-amber-400">
+                      {tables.reserved}
                     </span>
                   </div>
                 </div>
@@ -280,8 +328,46 @@ export default function WaiterDashboardPage() {
             )}
           </Card>
 
+          {/* Quick Menu Food Availability Switcher */}
+          <StaffAvailabilityControls />
+
+          {/* Payment Quick Stats */}
+          <Card
+            title="Today's Payment Summary"
+            action={
+              <Link to="/waiter/payments" className="text-xs font-semibold text-primary hover:underline">
+                Record Payment →
+              </Link>
+            }
+            className="rounded-2xl shadow-xs"
+          >
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-lg bg-surface-secondary p-3">
+                <CreditCard className="size-5 mx-auto text-primary mb-1" />
+                <p className="text-xs text-muted">Card</p>
+                <p className="text-lg font-black text-primary">—</p>
+              </div>
+              <div className="rounded-lg bg-surface-secondary p-3">
+                <Banknote className="size-5 mx-auto text-emerald-500 mb-1" />
+                <p className="text-xs text-muted">Cash</p>
+                <p className="text-lg font-black text-emerald-500">—</p>
+              </div>
+              <div className="rounded-lg bg-surface-secondary p-3">
+                <Users className="size-5 mx-auto text-blue-500 mb-1" />
+                <p className="text-xs text-muted">Mobile</p>
+                <p className="text-lg font-black text-blue-500">—</p>
+              </div>
+            </div>
+          </Card>
+
           {/* Quick Actions */}
           <Card title="Quick Actions" className="rounded-2xl shadow-xs space-y-2">
+            <Link to="/waiter/payments" className="block">
+              <Button variant="outline" className="w-full justify-start gap-2">
+                <CreditCard className="size-4" />
+                <span>Record Payment</span>
+              </Button>
+            </Link>
             <Link to="/waiter/orders" className="block">
               <Button variant="outline" className="w-full justify-start gap-2">
                 <Utensils className="size-4" />

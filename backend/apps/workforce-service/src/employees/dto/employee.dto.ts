@@ -16,7 +16,7 @@ export class CreateEmployeeDto {
   @IsString()
   branchId: string;
 
-  @ApiProperty({ example: 'Cashier' })
+  @ApiProperty({ example: 'Waiter' })
   @IsString()
   @MaxLength(100)
   position: string;
@@ -43,7 +43,7 @@ export class UpdateEmployeeDto {
   @IsString()
   branchId?: string;
 
-  @ApiPropertyOptional({ example: 'Senior Cashier' })
+  @ApiPropertyOptional({ example: 'Senior Waiter' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -77,7 +77,7 @@ export class EmployeeQueryDto {
   @IsOptional()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ example: 'cashier' })
+  @ApiPropertyOptional({ example: 'waiter' })
   @IsOptional()
   @IsString()
   search?: string;

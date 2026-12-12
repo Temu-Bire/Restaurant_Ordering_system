@@ -50,6 +50,7 @@ export default function SuperAdminDashboardPage() {
 
   const today = data.today;
   const inventory = data.inventory;
+  const delivery = data.delivery;
   const report = data.report;
 
   return (
@@ -84,6 +85,18 @@ export default function SuperAdminDashboardPage() {
             <Button variant="outline" size="sm" className="inline-flex items-center gap-1.5">
               <Building2 className="size-4" />
               <span>All Branches</span>
+            </Button>
+          </Link>
+          <Link to="/super-admin/menu">
+            <Button variant="outline" size="sm" className="inline-flex items-center gap-1.5">
+              <UtensilsCrossed className="size-4" />
+              <span>Menu Management</span>
+            </Button>
+          </Link>
+          <Link to="/super-admin/staff">
+            <Button variant="outline" size="sm" className="inline-flex items-center gap-1.5">
+              <Users className="size-4" />
+              <span>Staff Management</span>
             </Button>
           </Link>
         </div>
@@ -307,6 +320,40 @@ export default function SuperAdminDashboardPage() {
               <p className="text-xs text-muted text-center py-2">
                 Manage individual tenant branches from the Branches page.
               </p>
+            </div>
+          </Card>
+
+          {/* Delivery Operations Overview */}
+          <Card
+            title="Delivery Operations (Consolidated)"
+            action={
+              <Link to="/super-admin/settings" className="text-xs font-semibold text-primary hover:underline">
+                Configure →
+              </Link>
+            }
+            className="rounded-2xl shadow-xs"
+          >
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between py-1 border-b border-border">
+                <span className="text-muted">Total Delivery Orders:</span>
+                <span className="font-bold text-foreground">{delivery.totalToday}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-border">
+                <span className="text-muted">Active Deliveries:</span>
+                <span className="font-bold text-primary">{delivery.activeDeliveries}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-border">
+                <span className="text-muted">Completed Deliveries:</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  {delivery.deliveredToday}
+                </span>
+              </div>
+              <div className="flex justify-between py-1 pt-2">
+                <span className="text-muted font-bold">Delivery Fees Collected:</span>
+                <span className="font-bold text-primary font-mono">
+                  {formatCurrency(delivery.feesCollectedToday)}
+                </span>
+              </div>
             </div>
           </Card>
 

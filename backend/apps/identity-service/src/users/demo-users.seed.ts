@@ -20,12 +20,9 @@ interface DemoUser {
 
 const DEMO_USERS: DemoUser[] = [
   { email: 'admin@habesha.com', fullName: 'Selam Tesfaye', role: Role.SUPER_ADMIN, branchScoped: false },
-  { email: 'hq@habesha.com', fullName: 'Meron Alemu', role: Role.HQ_MANAGER, branchScoped: false },
   { email: 'staff@habesha.com', fullName: 'Yonas Girma', role: Role.BRANCH_MANAGER, branchScoped: true },
-  { email: 'cashier@habesha.com', fullName: 'Hanna Bekele', role: Role.CASHIER, branchScoped: true },
   { email: 'waiter@habesha.com', fullName: 'Abel Mekonnen', role: Role.WAITER, branchScoped: true },
   { email: 'chef@habesha.com', fullName: 'Tigist Haile', role: Role.CHEF, branchScoped: true },
-  { email: 'inventory@habesha.com', fullName: 'Samuel Tadesse', role: Role.INVENTORY_CLERK, branchScoped: true },
   { email: 'dawit@email.com', fullName: 'Dawit Bekele', role: Role.CUSTOMER, branchScoped: false },
 ];
 

@@ -62,11 +62,9 @@ export class OrdersController {
   ) {}
 
   @Roles(
-    Role.CASHIER,
     Role.WAITER,
     Role.CHEF,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Get()
@@ -124,11 +122,9 @@ export class OrdersController {
   }
 
   @Roles(
-    Role.CASHIER,
     Role.WAITER,
     Role.CHEF,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Post('cleanup-holds')
@@ -143,11 +139,9 @@ export class OrdersController {
   }
 
   @Roles(
-    Role.CASHIER,
     Role.WAITER,
     Role.CHEF,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Patch(':id/status')
@@ -160,10 +154,8 @@ export class OrdersController {
   }
 
   @Roles(
-    Role.CASHIER,
     Role.WAITER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Patch(':id/handover')
@@ -183,9 +175,7 @@ export class OrdersController {
 
   @Roles(
     Role.WAITER,
-    Role.CASHIER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Patch(':id/table')

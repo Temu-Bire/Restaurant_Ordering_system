@@ -31,11 +31,11 @@ describe('RolesGuard', () => {
   });
 
   it('should allow when user has matching branch role', () => {
-    reflector.get = vi.fn().mockReturnValue([Role.CASHIER]);
+    reflector.get = vi.fn().mockReturnValue([Role.WAITER]);
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,
-        branchMemberships: [{ role: Role.CASHIER, branchId: 'b1' }],
+        branchMemberships: [{ role: Role.WAITER, branchId: 'b1' }],
       },
     });
     expect(guard.canActivate(context)).toBe(true);
@@ -53,7 +53,7 @@ describe('RolesGuard', () => {
   });
 
   it('should forbid when no user attached', () => {
-    reflector.get = vi.fn().mockReturnValue([Role.CASHIER]);
+    reflector.get = vi.fn().mockReturnValue([Role.WAITER]);
     const context = createMockContext({});
     expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
   });
@@ -72,7 +72,7 @@ describe('BranchRoleGuard', () => {
 
   it('should allow SUPER_ADMIN any branch', () => {
     reflector.get = vi.fn().mockReturnValue({
-      roles: [Role.CASHIER],
+      roles: [Role.WAITER],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
@@ -82,27 +82,27 @@ describe('BranchRoleGuard', () => {
     expect(guard.canActivate(context)).toBe(true);
   });
 
-  it('should allow HQ_MANAGER any branch', () => {
+  it('should deny a non-admin global role at a foreign branch', () => {
     reflector.get = vi.fn().mockReturnValue({
-      roles: [Role.CASHIER],
+      roles: [Role.WAITER],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
-      user: { globalRole: Role.HQ_MANAGER, branchMemberships: [] },
+      user: { globalRole: Role.BRANCH_MANAGER, branchMemberships: [{ role: Role.WAITER, branchId: 'b2', isDefault: true }] },
       params: { branchId: 'b1' },
     });
-    expect(guard.canActivate(context)).toBe(true);
+    expect(() => guard.canActivate(context)).toThrow();
   });
 
   it('should allow user with matching role at branch', () => {
     reflector.get = vi.fn().mockReturnValue({
-      roles: [Role.CASHIER],
+      roles: [Role.WAITER],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,
-        branchMemberships: [{ role: Role.CASHIER, branchId: 'b1', isDefault: true }],
+        branchMemberships: [{ role: Role.WAITER, branchId: 'b1', isDefault: true }],
       },
       params: { branchId: 'b1' },
     });
@@ -111,13 +111,13 @@ describe('BranchRoleGuard', () => {
 
   it('should forbid wrong branch', () => {
     reflector.get = vi.fn().mockReturnValue({
-      roles: [Role.CASHIER],
+      roles: [Role.WAITER],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
       user: {
         globalRole: Role.CUSTOMER,
-        branchMemberships: [{ role: Role.CASHIER, branchId: 'b1', isDefault: true }],
+        branchMemberships: [{ role: Role.WAITER, branchId: 'b1', isDefault: true }],
       },
       params: { branchId: 'b2' }, // different branch
     });
@@ -126,7 +126,7 @@ describe('BranchRoleGuard', () => {
 
   it('should forbid wrong role at branch', () => {
     reflector.get = vi.fn().mockReturnValue({
-      roles: [Role.CASHIER],
+      roles: [Role.CHEF],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({
@@ -141,7 +141,7 @@ describe('BranchRoleGuard', () => {
 
   it('should forbid no branch membership', () => {
     reflector.get = vi.fn().mockReturnValue({
-      roles: [Role.CASHIER],
+      roles: [Role.WAITER],
       branchIdParam: 'branchId',
     });
     const context = createMockContext({

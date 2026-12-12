@@ -1,5 +1,5 @@
 import PaymentsPage from "./PaymentsPage";
 
-export default function CashierPaymentsPage() {
+export default function WaiterPaymentsPage() {
   return <PaymentsPage role="staff" />;
 }

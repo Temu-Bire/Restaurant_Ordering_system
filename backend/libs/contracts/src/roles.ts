@@ -16,22 +16,19 @@ export enum LegacyRole {
  */
 export enum Role {
   SUPER_ADMIN = 'SUPER_ADMIN',        // Can manage all branches and settings
-  HQ_MANAGER = 'HQ_MANAGER',          // Can manage multiple branches
   BRANCH_MANAGER = 'BRANCH_MANAGER', // Can manage a single branch
-  CASHIER = 'CASHIER',                // Can process payments and orders
-  WAITER = 'WAITER',                  // Can take orders and manage tables
+  WAITER = 'WAITER',                  // Can take orders, manage tables, and process payments
   CHEF = 'CHEF',                      // Can manage kitchen tickets
-  INVENTORY_CLERK = 'INVENTORY_CLERK', // Can manage inventory
   CUSTOMER = 'CUSTOMER',              // Can place orders, view own data
 }
 
 /**
  * Mapping from legacy monolith roles to new microservices roles.
- * ADMIN -> SUPER_ADMIN, STAFF -> CASHIER, CUSTOMER -> CUSTOMER.
+ * ADMIN -> SUPER_ADMIN, STAFF -> WAITER, CUSTOMER -> CUSTOMER.
  */
 export const LEGACY_TO_NEW_ROLE: Record<LegacyRole, Role> = {
   [LegacyRole.ADMIN]: Role.SUPER_ADMIN,
-  [LegacyRole.STAFF]: Role.CASHIER,
+  [LegacyRole.STAFF]: Role.WAITER,
   [LegacyRole.CUSTOMER]: Role.CUSTOMER,
 };
 
@@ -60,7 +57,7 @@ export interface JwtPayload {
 
 /**
  * Default branch ID constant.
- * Used when no branch is specified (for SUPER_ADMIN / HQ_MANAGER global scope).
+ * Used when no branch is specified (for SUPER_ADMIN global scope).
  * In event envelopes, branchId is null when the event is global.
  */
 export const DEFAULT_BRANCH_ID = 'default';

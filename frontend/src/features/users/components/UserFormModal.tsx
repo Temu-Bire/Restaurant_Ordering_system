@@ -31,7 +31,7 @@ export default function UserFormModal({
 }: UserFormModalProps) {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
-  const [role, setRole] = useState<RoleType>(user?.role ?? Role.CASHIER);
+  const [role, setRole] = useState<RoleType>(user?.role ?? Role.WAITER);
   const [status, setStatus] = useState(
     user && !user.active ? "disabled" : "active"
   );
@@ -43,7 +43,7 @@ export default function UserFormModal({
     password?: string;
   }>({});
 
-  const locked = user?.role === Role.SUPER_ADMIN || user?.role === Role.HQ_MANAGER;
+  const locked = user?.role === Role.SUPER_ADMIN;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

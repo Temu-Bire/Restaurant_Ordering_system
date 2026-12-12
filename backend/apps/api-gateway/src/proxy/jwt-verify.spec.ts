@@ -15,8 +15,8 @@ function validPayload(overrides: Record<string, unknown> = {}): Record<string, u
   return {
     sub: 'user-1',
     email: 'cashier@example.com',
-    globalRole: 'CASHIER',
-    branchMemberships: [{ branchId: 'branch-a', role: 'CASHIER', isDefault: true }],
+    globalRole: 'WAITER',
+    branchMemberships: [{ branchId: 'branch-a', role: 'WAITER', isDefault: true }],
     iat: now,
     exp: now + 3600,
     ...overrides,
@@ -27,7 +27,7 @@ describe('verifyHs256Jwt', () => {
   it('accepts a valid token', () => {
     const payload = verifyHs256Jwt(sign(validPayload()), SECRET);
     expect(payload.sub).toBe('user-1');
-    expect(payload.globalRole).toBe('CASHIER');
+    expect(payload.globalRole).toBe('WAITER');
   });
 
   it('rejects an expired token', () => {

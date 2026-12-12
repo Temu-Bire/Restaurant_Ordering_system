@@ -128,10 +128,7 @@ export class OrderQueryService {
     if (actor.role === 'CUSTOMER') {
       return null;
     }
-    if (
-      actor.globalRole === 'SUPER_ADMIN' ||
-      actor.globalRole === 'HQ_MANAGER'
-    ) {
+    if (actor.globalRole === 'SUPER_ADMIN') {
       return null;
     }
     const defaultMembership = actor.branchMemberships?.find((m) => m.isDefault);
@@ -139,10 +136,7 @@ export class OrderQueryService {
   }
 
   private branchFilter(actor: Actor): string | null {
-    if (
-      actor.globalRole === 'SUPER_ADMIN' ||
-      actor.globalRole === 'HQ_MANAGER'
-    ) {
+    if (actor.globalRole === 'SUPER_ADMIN') {
       return null;
     }
     if (actor.role === 'CUSTOMER') {

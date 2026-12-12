@@ -71,8 +71,8 @@ export class PaymentEventConsumer implements OnModuleInit {
     if (method === 'MOBILE' || method === 'CARD') {
       await this.paymentsService.initiate(orderId, { provider: 'Chapa' }, customerId, 'CUSTOMER', branchId ?? data.branchId);
     } else if (method === 'CASH') {
-      // Cash payments are recorded manually by cashier, no auto-initiation
-      this.logger.log(`Cash payment requested for order ${orderId}, awaiting cashier to record`);
+      // Cash payments are recorded manually by the waiter, no auto-initiation
+      this.logger.log(`Cash payment requested for order ${orderId}, awaiting waiter to record`);
     }
   }
 

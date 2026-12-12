@@ -94,12 +94,9 @@ export default function UsersPage() {
         cell: (u) => {
           const roleBadgeMap: Record<string, import("../../../shared/components/ui/Badge").BadgeVariant> = {
             [Role.CUSTOMER]: "customer",
-            [Role.CASHIER]: "staff",
             [Role.WAITER]: "staff",
             [Role.CHEF]: "staff",
-            [Role.INVENTORY_CLERK]: "staff",
             [Role.BRANCH_MANAGER]: "admin",
-            [Role.HQ_MANAGER]: "admin",
             [Role.SUPER_ADMIN]: "admin",
           };
           return <Badge variant={roleBadgeMap[u.role] ?? "neutral"}>{ROLE_LABEL[u.role]}</Badge>;
@@ -125,7 +122,7 @@ export default function UsersPage() {
           >
             <Pencil className="size-4" />
           </button>
-          {u.role !== Role.SUPER_ADMIN && u.role !== Role.HQ_MANAGER && (
+          {u.role !== Role.SUPER_ADMIN && (
             <button
               onClick={() => deleteUser(u)}
               aria-label={`Delete ${u.name}`}
@@ -161,12 +158,9 @@ export default function UsersPage() {
           tabs={[
             { value: "all", label: "All" },
             { value: Role.CUSTOMER, label: "Customers" },
-            { value: Role.CASHIER, label: "Cashiers" },
             { value: Role.WAITER, label: "Waiters" },
             { value: Role.CHEF, label: "Chefs" },
-            { value: Role.INVENTORY_CLERK, label: "Inventory Clerks" },
             { value: Role.BRANCH_MANAGER, label: "Branch Managers" },
-            { value: Role.HQ_MANAGER, label: "HQ Managers" },
             { value: Role.SUPER_ADMIN, label: "Super Admins" },
           ]}
         />

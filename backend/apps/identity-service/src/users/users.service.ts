@@ -418,13 +418,10 @@ export class UsersService {
 
   private canAssignRole(actorRole: Role, targetRole: Role): boolean {
     const roleHierarchy: Record<Role, number> = {
-      [Role.SUPER_ADMIN]: 7,
-      [Role.HQ_MANAGER]: 6,
-      [Role.BRANCH_MANAGER]: 5,
-      [Role.CASHIER]: 4,
+      [Role.SUPER_ADMIN]: 5,
+      [Role.BRANCH_MANAGER]: 4,
       [Role.WAITER]: 3,
-      [Role.CHEF]: 3,
-      [Role.INVENTORY_CLERK]: 3,
+      [Role.CHEF]: 2,
       [Role.CUSTOMER]: 1,
     };
     return roleHierarchy[actorRole] >= roleHierarchy[targetRole];

@@ -6,6 +6,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 import { ReportsService } from './reports.service.js';
 import {
   ReportFilterDto,
@@ -36,10 +38,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getSalesOverview(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SalesOverviewResponse> {
-    return this.reportsService.getSalesOverview(filter, userId, userRole);
+    return this.reportsService.getSalesOverview(filter, user.sub, user.globalRole);
   }
 
   @Get('dashboard/admin')
@@ -47,10 +48,10 @@ export class ReportsController {
   @ApiResponse({ status: 200, description: 'Admin dashboard data' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getAdminDashboard(
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
+    @Query('branchId') branchId?: string,
   ): Promise<any> {
-    return this.reportsService.getAdminDashboard(userId, userRole);
+    return this.reportsService.getAdminDashboard(user.sub, user.globalRole, branchId);
   }
 
   @Get('dashboard/staff')
@@ -58,11 +59,10 @@ export class ReportsController {
   @ApiResponse({ status: 200, description: 'Staff dashboard data' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions or branch access denied' })
   async getStaffDashboard(
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
     @Query('branchId') branchId: string,
   ): Promise<any> {
-    return this.reportsService.getStaffDashboard(userId, userRole, branchId);
+    return this.reportsService.getStaffDashboard(user.sub, user.globalRole, branchId);
   }
 
   // ============================================================================
@@ -75,10 +75,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getDailySales(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<DailySalesResponse[]> {
-    return this.reportsService.getDailySales(filter, userId, userRole);
+    return this.reportsService.getDailySales(filter, user.sub, user.globalRole);
   }
 
   @Get('sales/branch')
@@ -86,11 +85,10 @@ export class ReportsController {
   @ApiResponse({ status: 200, type: [BranchSalesResponse] })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getBranchSales(
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
     @Query('branchId') branchId?: string,
   ): Promise<BranchSalesResponse[]> {
-    return this.reportsService.getBranchSales(userId, userRole, branchId);
+    return this.reportsService.getBranchSales(user.sub, user.globalRole, branchId);
   }
 
   @Get('sales/trend')
@@ -99,10 +97,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getSalesTrend(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SalesTrendResponse[]> {
-    return this.reportsService.getSalesTrend(filter, userId, userRole);
+    return this.reportsService.getSalesTrend(filter, user.sub, user.globalRole);
   }
 
   // ============================================================================
@@ -115,10 +112,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getOrderStatistics(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<OrderStatisticsResponse[]> {
-    return this.reportsService.getOrderStatistics(filter, userId, userRole);
+    return this.reportsService.getOrderStatistics(filter, user.sub, user.globalRole);
   }
 
   // ============================================================================
@@ -131,10 +127,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getMenuItemSales(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<MenuItemSalesResponse[]> {
-    return this.reportsService.getMenuItemSales(filter, userId, userRole);
+    return this.reportsService.getMenuItemSales(filter, user.sub, user.globalRole);
   }
 
   @Get('menu/top')
@@ -143,11 +138,10 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getTopSellingItems(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
     @Query('limit') limit?: number,
   ): Promise<TopMenuItemResponse[]> {
-    return this.reportsService.getTopSellingItems(filter, userId, userRole, limit || 10);
+    return this.reportsService.getTopSellingItems(filter, user.sub, user.globalRole, limit || 10);
   }
 
   @Get('menu/least')
@@ -156,11 +150,10 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getLeastSellingItems(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
     @Query('limit') limit?: number,
   ): Promise<TopMenuItemResponse[]> {
-    return this.reportsService.getLeastSellingItems(filter, userId, userRole, limit || 10);
+    return this.reportsService.getLeastSellingItems(filter, user.sub, user.globalRole, limit || 10);
   }
 
   @Get('menu/categories')
@@ -169,10 +162,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getCategoryPerformance(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Array<{ categoryName: string; totalRevenue: string; totalQuantity: number; itemCount: number }>> {
-    return this.reportsService.getCategoryPerformance(filter, userId, userRole);
+    return this.reportsService.getCategoryPerformance(filter, user.sub, user.globalRole);
   }
 
   // ============================================================================
@@ -185,10 +177,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getPaymentStatistics(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<PaymentStatisticsResponse[]> {
-    return this.reportsService.getPaymentStatistics(filter, userId, userRole);
+    return this.reportsService.getPaymentStatistics(filter, user.sub, user.globalRole);
   }
 
   @Get('payments/summary')
@@ -197,8 +188,7 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getPaymentSummary(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<{
     totalPayments: number;
     successfulPayments: number;
@@ -210,7 +200,7 @@ export class ReportsController {
     refundAmount: string;
     successRate: number;
   }> {
-    return this.reportsService.getPaymentSummary(filter, userId, userRole);
+    return this.reportsService.getPaymentSummary(filter, user.sub, user.globalRole);
   }
 
   // ============================================================================
@@ -223,10 +213,9 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getInventoryAlerts(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<InventoryAlertResponse[]> {
-    return this.reportsService.getInventoryAlerts(filter, userId, userRole);
+    return this.reportsService.getInventoryAlerts(filter, user.sub, user.globalRole);
   }
 
   @Get('inventory/alerts/summary')
@@ -235,8 +224,7 @@ export class ReportsController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getInventoryAlertSummary(
     @Query() filter: ReportFilterDto,
-    @Query('userId') userId: string,
-    @Query('userRole') userRole: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<{
     totalAlerts: number;
     lowStockAlerts: number;
@@ -245,6 +233,6 @@ export class ReportsController {
     unresolvedAlerts: number;
     byBranch: Array<{ branchId: string; count: number }>;
   }> {
-    return this.reportsService.getInventoryAlertSummary(filter, userId, userRole);
+    return this.reportsService.getInventoryAlertSummary(filter, user.sub, user.globalRole);
   }
 }

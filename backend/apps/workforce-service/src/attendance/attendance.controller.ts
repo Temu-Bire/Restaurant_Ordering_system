@@ -22,7 +22,7 @@ import { AttendanceService, TimeClockEntryResponse } from './attendance.service.
 export class AttendanceController {
   constructor(private readonly attendance: AttendanceService) {}
 
-  @Roles(Role.CASHIER, Role.WAITER, Role.CHEF, Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Post('clock-in')
   async clockIn(
     @Body() dto: ClockInDto,
@@ -46,7 +46,7 @@ export class AttendanceController {
     return this.attendance.clockIn(employee.id, branchId, dto, user.sub);
   }
 
-  @Roles(Role.CASHIER, Role.WAITER, Role.CHEF, Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Post('clock-out')
   async clockOut(
     @Body() dto: ClockOutDto,
@@ -70,7 +70,7 @@ export class AttendanceController {
     return this.attendance.clockOut(employee.id, branchId, dto);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -89,7 +89,7 @@ export class AttendanceController {
     return this.attendance.findAll({ ...query, branchId: effectiveBranchId });
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Get('open')
   async getOpenClockIns(
     @Headers('x-branch-id') branchId?: string,
@@ -100,7 +100,7 @@ export class AttendanceController {
     return this.attendance.getOpenClockIns(branchId);
   }
 
-  @Roles(Role.CASHIER, Role.WAITER, Role.CHEF, Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.WAITER, Role.CHEF, Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Get('status')
   @ApiQuery({ name: 'date', required: false, type: String })
   async getMyStatus(
@@ -122,7 +122,7 @@ export class AttendanceController {
     return this.attendance.getAttendanceStatus(employee.id, targetDate);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Get('employee/:employeeId')
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
@@ -134,7 +134,7 @@ export class AttendanceController {
     return this.attendance.findByEmployeeId(employeeId, startDate, endDate);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Get('branch/:branchId')
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
@@ -146,7 +146,7 @@ export class AttendanceController {
     return this.attendance.findByBranchId(branchId, startDate, endDate);
   }
 
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Get(':id')
   async findById(
     @Param('id') id: string,

@@ -35,7 +35,7 @@ export class IngredientsController {
   constructor(private readonly ingredients: IngredientsService) {}
 
   @Get()
-  @Roles(Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   async findAll(
     @Query() query: IngredientQueryDto,
     @CurrentUser() user: JwtPayload,
@@ -45,21 +45,21 @@ export class IngredientsController {
   }
 
   @Get(':id')
-  @Roles(Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   async findOne(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
   ) {
     const branchId = this.resolveBranchId(user);
     const item = await this.ingredients.findOne(id);
-    if (item.branchId !== branchId && user.globalRole !== Role.SUPER_ADMIN && user.globalRole !== Role.HQ_MANAGER) {
+    if (item.branchId !== branchId && user.globalRole !== Role.SUPER_ADMIN) {
       throw new Error('Access denied: ingredient does not belong to your branch');
     }
     return item;
   }
 
   @Post()
-  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER, Role.BRANCH_MANAGER)
+  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
   async create(
     @Body() dto: CreateIngredientDto,
     @CurrentUser() user: JwtPayload,
@@ -69,7 +69,7 @@ export class IngredientsController {
   }
 
   @Patch(':id')
-  @Roles(Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateIngredientDto,
@@ -80,7 +80,7 @@ export class IngredientsController {
   }
 
   @Patch(':id/status')
-  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER, Role.BRANCH_MANAGER)
+  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
   async toggleStatus(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
@@ -90,7 +90,7 @@ export class IngredientsController {
   }
 
   @Delete(':id')
-  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER, Role.BRANCH_MANAGER)
+  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
   async remove(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,

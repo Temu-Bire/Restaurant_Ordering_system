@@ -19,10 +19,10 @@ This document maps every route from the original monolith (now removed; see git 
 
 | Path | Method | Roles | Owner Service | Notes |
 |------|--------|-------|---------------|-------|
-| `/users` | GET | SUPER_ADMIN, HQ_MANAGER | identity-service | List all users |
-| `/users` | POST | SUPER_ADMIN, HQ_MANAGER | identity-service | Create user (admin) |
-| `/users/:id` | PATCH | SUPER_ADMIN, HQ_MANAGER | identity-service | Update user |
-| `/users/:id` | DELETE | SUPER_ADMIN, HQ_MANAGER | identity-service | Delete user |
+| `/users` | GET | SUPER_ADMIN | identity-service | List all users |
+| `/users` | POST | SUPER_ADMIN | identity-service | Create user (admin) |
+| `/users/:id` | PATCH | SUPER_ADMIN | identity-service | Update user |
+| `/users/:id` | DELETE | SUPER_ADMIN | identity-service | Delete user |
 
 ## Address Routes
 
@@ -41,41 +41,41 @@ This document maps every route from the original monolith (now removed; see git 
 |------|--------|-------|---------------|-------|
 | `/menu` | GET | Public | catalog-service | List all food items |
 | `/menu/:id` | GET | Public | catalog-service | Get specific food item |
-| `/menu` | POST | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Create food item |
-| `/menu/:id` | PATCH | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Update food item |
-| `/menu/:id` | DELETE | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Delete food item |
-| `/menu/:id/availability` | PATCH | CASHIER, WAITER, BRANCH_MANAGER | catalog-service | Update food availability |
-| `/menu/:id/image` | POST/PATCH | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Upload food image |
+| `/menu` | POST | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Create food item |
+| `/menu/:id` | PATCH | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Update food item |
+| `/menu/:id` | DELETE | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Delete food item |
+| `/menu/:id/availability` | PATCH | WAITER, BRANCH_MANAGER | catalog-service | Update food availability |
+| `/menu/:id/image` | POST/PATCH | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Upload food image |
 
 ## Category Routes
 
 | Path | Method | Roles | Owner Service | Notes |
 |------|--------|-------|---------------|-------|
 | `/categories` | GET | Public | catalog-service | List all categories |
-| `/categories` | POST | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Create category |
-| `/categories/:id` | PATCH | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Update category |
-| `/categories/:id` | DELETE | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | catalog-service | Delete category |
+| `/categories` | POST | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Create category |
+| `/categories/:id` | PATCH | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Update category |
+| `/categories/:id` | DELETE | SUPER_ADMIN, BRANCH_MANAGER | catalog-service | Delete category |
 
 ## Order Routes
 
 | Path | Method | Roles | Owner Service | Notes |
 |------|--------|-------|---------------|-------|
-| `/orders` | GET | CASHIER, WAITER, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | order-service | List all orders (paginated) |
+| `/orders` | GET | WAITER, BRANCH_MANAGER, SUPER_ADMIN | order-service | List all orders (paginated) |
 | `/orders/mine` | GET | CUSTOMER | order-service | List current user's orders |
 | `/orders/:id` | GET | Authenticated | order-service | Get specific order |
 | `/orders` | POST | CUSTOMER | order-service | Create order |
-| `/orders/:id/status` | PATCH | CASHIER, WAITER, BRANCH_MANAGER | order-service | Update order status |
-| `/orders/:id/handover` | PATCH | CASHIER, WAITER | order-service | Handover order (delivery/pickup) |
+| `/orders/:id/status` | PATCH | WAITER, BRANCH_MANAGER | order-service | Update order status |
+| `/orders/:id/handover` | PATCH | WAITER | order-service | Handover order (delivery/pickup) |
 | `/orders/:id/cancel` | POST | CUSTOMER | order-service | Cancel order |
 | `/orders/:id/table` | PATCH | WAITER, BRANCH_MANAGER | order-service | Assign table to order |
-| `/orders/cleanup-holds` | POST | CASHIER, WAITER, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | order-service | Cleanup expired table holds |
+| `/orders/cleanup-holds` | POST | WAITER, BRANCH_MANAGER, SUPER_ADMIN | order-service | Cleanup expired table holds |
 
 ## Payment Routes
 
 | Path | Method | Roles | Owner Service | Notes |
 |------|--------|-------|---------------|-------|
-| `/payments` | GET | CASHIER, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | payment-service | List all payments |
-| `/payments` | POST | CASHIER, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | payment-service | Record manual payment |
+| `/payments` | GET | WAITER, BRANCH_MANAGER, SUPER_ADMIN | payment-service | List all payments |
+| `/payments` | POST | WAITER, BRANCH_MANAGER, SUPER_ADMIN | payment-service | Record manual payment |
 | `/payments/:id/verify` | POST | Public | payment-service | Verify payment |
 | `/payments/verify/:txRef` | GET | Public | payment-service | Verify payment by transaction reference |
 | `/payments/order/:orderId/initiate` | POST | Authenticated | payment-service | Initiate payment for order |
@@ -85,19 +85,19 @@ This document maps every route from the original monolith (now removed; see git 
 
 | Path | Method | Roles | Owner Service | Notes |
 |------|--------|-------|---------------|-------|
-| `/inventory` | GET | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | List inventory items |
-| `/inventory/movements` | GET | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | List stock movements |
-| `/inventory/recipes` | GET | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | List recipes |
-| `/inventory/:id` | GET | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | Get specific inventory item |
-| `/inventory` | POST | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | inventory-service | Create inventory item |
-| `/inventory/:id` | PATCH | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | Update inventory item |
-| `/inventory/:id/status` | PATCH | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | inventory-service | Toggle inventory item status |
-| `/inventory/:id` | DELETE | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | inventory-service | Delete inventory item |
-| `/inventory/:id/receive` | POST | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | Receive stock |
-| `/inventory/:id/waste` | POST | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | Record waste |
-| `/inventory/:id/count` | POST | INVENTORY_CLERK, BRANCH_MANAGER, SUPER_ADMIN, HQ_MANAGER | inventory-service | Stock count |
-| `/inventory/:id/adjust` | POST | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | inventory-service | Manual adjustment |
-| `/inventory/recipes/:foodId` | PUT | SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER | inventory-service | Save recipe for food |
+| `/inventory` | GET | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | List inventory items |
+| `/inventory/movements` | GET | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | List stock movements |
+| `/inventory/recipes` | GET | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | List recipes |
+| `/inventory/:id` | GET | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | Get specific inventory item |
+| `/inventory` | POST | SUPER_ADMIN, BRANCH_MANAGER | inventory-service | Create inventory item |
+| `/inventory/:id` | PATCH | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | Update inventory item |
+| `/inventory/:id/status` | PATCH | SUPER_ADMIN, BRANCH_MANAGER | inventory-service | Toggle inventory item status |
+| `/inventory/:id` | DELETE | SUPER_ADMIN, BRANCH_MANAGER | inventory-service | Delete inventory item |
+| `/inventory/:id/receive` | POST | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | Receive stock |
+| `/inventory/:id/waste` | POST | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | Record waste |
+| `/inventory/:id/count` | POST | BRANCH_MANAGER, SUPER_ADMIN | inventory-service | Stock count |
+| `/inventory/:id/adjust` | POST | SUPER_ADMIN, BRANCH_MANAGER | inventory-service | Manual adjustment |
+| `/inventory/recipes/:foodId` | PUT | SUPER_ADMIN, BRANCH_MANAGER | inventory-service | Save recipe for food |
 
 ## Table Routes
 

@@ -31,25 +31,25 @@ export class SuppliersController {
   constructor(private readonly suppliers: SuppliersService) {}
 
   @Get()
-  @Roles(Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   async findAll() {
     return this.suppliers.findAll();
   }
 
   @Get(':id')
-  @Roles(Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   async findOne(@Param('id') id: string) {
     return this.suppliers.findOne(id);
   }
 
   @Post()
-  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER, Role.BRANCH_MANAGER)
+  @Roles(Role.SUPER_ADMIN, Role.BRANCH_MANAGER)
   async create(@Body() dto: CreateSupplierDto) {
     return this.suppliers.create(dto);
   }
 
   @Patch(':id')
-  @Roles(Role.INVENTORY_CLERK, Role.BRANCH_MANAGER, Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateSupplierDto,
@@ -58,7 +58,7 @@ export class SuppliersController {
   }
 
   @Delete(':id')
-  @Roles(Role.SUPER_ADMIN, Role.HQ_MANAGER)
+  @Roles(Role.SUPER_ADMIN)
   async remove(@Param('id') id: string) {
     return this.suppliers.delete(id);
   }

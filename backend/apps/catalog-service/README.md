@@ -48,7 +48,7 @@ See `.env.example` for required variables. Key variables:
 |--------|------|------|-------|-------------|
 | `GET` | `/branches` | Public | - | List branches with pagination |
 | `GET` | `/branches/:id` | Public | - | Get branch details |
-| `POST` | `/branches` | Bearer | SUPER_ADMIN, HQ_MANAGER | Create branch |
+| `POST` | `/branches` | Bearer | SUPER_ADMIN | Create branch |
 | `PATCH` | `/branches/:id` | Bearer | Branch access | Update branch |
 | `PATCH` | `/branches/:id/activate` | Bearer | Branch access | Activate branch |
 | `PATCH` | `/branches/:id/deactivate` | Bearer | Branch access | Deactivate branch |
@@ -58,9 +58,9 @@ See `.env.example` for required variables. Key variables:
 | Method | Path | Auth | Roles | Description |
 |--------|------|------|-------|-------------|
 | `GET` | `/categories` | Public | - | List categories (ordered) |
-| `POST` | `/categories` | Bearer | SUPER_ADMIN, HQ_MANAGER | Create category |
-| `PATCH` | `/categories/:id` | Bearer | SUPER_ADMIN, HQ_MANAGER | Update category |
-| `DELETE` | `/categories/:id` | Bearer | SUPER_ADMIN, HQ_MANAGER | Delete category (if empty) |
+| `POST` | `/categories` | Bearer | SUPER_ADMIN | Create category |
+| `PATCH` | `/categories/:id` | Bearer | SUPER_ADMIN | Update category |
+| `DELETE` | `/categories/:id` | Bearer | SUPER_ADMIN | Delete category (if empty) |
 
 ### Menu Items
 
@@ -68,12 +68,12 @@ See `.env.example` for required variables. Key variables:
 |--------|------|------|-------|-------------|
 | `GET` | `/menu` | Public | - | List menu items (paginated, filterable, searchable) |
 | `GET` | `/menu/:id` | Public | - | Get menu item details |
-| `POST` | `/menu` | Bearer | SUPER_ADMIN, HQ_MANAGER | Create menu item |
-| `PATCH` | `/menu/:id` | Bearer | SUPER_ADMIN, HQ_MANAGER | Update menu item |
-| `DELETE` | `/menu/:id` | Bearer | SUPER_ADMIN, HQ_MANAGER | Delete menu item |
+| `POST` | `/menu` | Bearer | SUPER_ADMIN | Create menu item |
+| `PATCH` | `/menu/:id` | Bearer | SUPER_ADMIN | Update menu item |
+| `DELETE` | `/menu/:id` | Bearer | SUPER_ADMIN | Delete menu item |
 | `PATCH` | `/menu/:id/manual-availability` | Bearer | Branch access | Toggle manual availability |
 | `PATCH` | `/menu/:id/branch-override` | Bearer | Branch access | Set branch-specific price/availability |
-| `POST` | `/menu/:id/image` | Bearer | SUPER_ADMIN, HQ_MANAGER | Upload menu item image |
+| `POST` | `/menu/:id/image` | Bearer | SUPER_ADMIN | Upload menu item image |
 
 **Query parameters for `GET /menu`**: `page`, `limit`, `categoryId`, `branchId`, `isAvailable`, `search`
 
@@ -82,7 +82,7 @@ See `.env.example` for required variables. Key variables:
 | Method | Path | Auth | Roles | Description |
 |--------|------|------|-------|-------------|
 | `GET` | `/settings` | Public | - | Get global restaurant settings |
-| `PATCH` | `/settings` | Bearer | SUPER_ADMIN, HQ_MANAGER | Update global settings |
+| `PATCH` | `/settings` | Bearer | SUPER_ADMIN | Update global settings |
 | `GET` | `/settings/branch/:branchId` | Public | - | Get branch-specific settings |
 | `PATCH` | `/settings/branch/:branchId` | Bearer | Branch access | Update branch settings |
 
@@ -96,9 +96,8 @@ See `.env.example` for required variables. Key variables:
 | Role | Capabilities |
 |------|-------------|
 | `SUPER_ADMIN` | Full access to all branches and settings |
-| `HQ_MANAGER` | Manage multiple branches |
 | `BRANCH_MANAGER` | Manage a single branch (must be member) |
-| `CASHIER`, `WAITER`, `CHEF`, `CUSTOMER` | Read-only public catalog access |
+| `WAITER`, `CHEF`, `CUSTOMER` | Read-only public catalog access |
 
 Branch-based access: `BRANCH_MANAGER` can only manage branches they are a member of (verified via JWT `branchMemberships`).
 

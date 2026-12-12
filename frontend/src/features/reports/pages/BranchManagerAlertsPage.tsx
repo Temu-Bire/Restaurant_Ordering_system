@@ -19,7 +19,7 @@ import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 
 type AlertFilter = "all" | "out_of_stock" | "low_stock";
 
-export default function InventoryClerkAlertsPage() {
+export default function BranchManagerAlertsPage() {
   const { t } = useTranslation();
   const [data, setData] = useState<StaffDashboardData | null>(null);
   const [filter, setFilter] = useState<AlertFilter>("all");
@@ -170,7 +170,7 @@ export default function InventoryClerkAlertsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Link to="/inventory-clerk/inventory" className="text-xs font-bold text-primary hover:underline">
+                  <Link to="/branch-manager/inventory" className="text-xs font-bold text-primary hover:underline">
                     Manage
                   </Link>
                   <Button

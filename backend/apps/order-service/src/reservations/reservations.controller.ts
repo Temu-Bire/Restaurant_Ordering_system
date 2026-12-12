@@ -62,9 +62,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.CASHIER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Get()
@@ -83,9 +81,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.CASHIER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Post()
@@ -109,9 +105,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.CASHIER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Get(':id')
@@ -125,9 +119,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.CASHIER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Patch(':id')
@@ -142,9 +134,7 @@ export class ReservationsController {
   @Roles(
     Role.CUSTOMER,
     Role.WAITER,
-    Role.CASHIER,
     Role.BRANCH_MANAGER,
-    Role.HQ_MANAGER,
     Role.SUPER_ADMIN,
   )
   @Delete(':id')

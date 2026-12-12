@@ -49,8 +49,8 @@ export class ReportsService {
 
   // Check branch access for the user
   async checkBranchAccess(userId: string, userRole: string, branchId?: string): Promise<string[]> {
-    // SUPER_ADMIN and HQ_MANAGER can access all branches
-    if (['SUPER_ADMIN', 'HQ_MANAGER'].includes(userRole)) {
+    // SUPER_ADMIN can access all branches
+    if (['SUPER_ADMIN'].includes(userRole)) {
       if (branchId) return [branchId];
       // Return all branches - in practice, this would query catalog service
       // For now, return empty array meaning no branch filter
@@ -575,8 +575,8 @@ export class ReportsService {
   // Dashboard
   // ============================================================================
 
-  async getAdminDashboard(userId: string, userRole: string): Promise<any> {
-    const allowedBranches = await this.checkBranchAccess(userId, userRole);
+  async getAdminDashboard(userId: string, userRole: string, branchId?: string): Promise<any> {
+    const allowedBranches = await this.checkBranchAccess(userId, userRole, branchId);
     const branchFilter = allowedBranches.length > 0 ? { branchId: { in: allowedBranches } } : {};
 
     // Get today's data (Addis Ababa timezone)

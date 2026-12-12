@@ -54,8 +54,8 @@ describe('JwtAuthGuard', () => {
     jwtService.verify = vi.fn().mockReturnValue({
       sub: 'user1',
       email: 'test@example.com',
-      globalRole: 'CASHIER',
-      branchMemberships: [{ branchId: 'b1', role: 'CASHIER', isDefault: true }],
+      globalRole: 'WAITER',
+      branchMemberships: [{ branchId: 'b1', role: 'WAITER', isDefault: true }],
     });
 
     const context = httpContext({

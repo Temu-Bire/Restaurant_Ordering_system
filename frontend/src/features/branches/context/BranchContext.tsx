@@ -48,11 +48,7 @@ export function BranchProvider({ children }: { children: ReactNode }) {
 
   const canSwitchBranch = useMemo(() => {
     if (!user) return true;
-    return (
-      user.role === Role.CUSTOMER ||
-      user.role === Role.SUPER_ADMIN ||
-      user.role === Role.HQ_MANAGER
-    );
+    return user.role === Role.CUSTOMER || user.role === Role.SUPER_ADMIN;
   }, [user]);
 
   const refreshBranches = useCallback(async () => {

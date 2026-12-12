@@ -1,6 +1,6 @@
 import MenuManagementPage from "./MenuManagementPage";
 
-export default function HQManagerMenuPage() {
+export default function SuperAdminMenuPage() {
   return (
     <MenuManagementPage
       title="Global Menu Management"

@@ -56,7 +56,7 @@ export class DeliveryController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Patch('config')
   updateConfig(
     @Body() dto: UpdateDeliveryConfigDto,
@@ -80,7 +80,7 @@ export class DeliveryController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Post('tiers')
   createTier(
     @Body() dto: CreateDeliveryTierDto,
@@ -95,7 +95,7 @@ export class DeliveryController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @Patch('tiers/:id')
   updateTier(
     @Param('id', ParseUUIDPipe) id: string,
@@ -112,7 +112,7 @@ export class DeliveryController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.BRANCH_MANAGER, Role.HQ_MANAGER, Role.SUPER_ADMIN)
+  @Roles(Role.BRANCH_MANAGER, Role.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @Delete('tiers/:id')
   deleteTier(

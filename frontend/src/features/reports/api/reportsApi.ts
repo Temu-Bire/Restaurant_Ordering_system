@@ -1,4 +1,6 @@
 import { api } from "../../../lib/apiClient";
+import { getUserBranchId, getUserRole } from "../../../lib/session";
+import { Role } from "../../../shared/types/user";
 import type {
   AdminDashboardData,
   AnalyticsData,
@@ -22,11 +24,20 @@ export async function getReport(period: Period): Promise<ReportData> {
 }
 
 export async function getAdminDashboard(period: Period = "weekly"): Promise<AdminDashboardData> {
-  return api.reporting.get<AdminDashboardData>(`/dashboard/admin?period=${period}`);
+  const params = new URLSearchParams({ period });
+  // Reporting derives the caller role from the JWT; branch managers must
+  // scope the report to their branch.
+  if (getUserRole() === Role.BRANCH_MANAGER) {
+    const branchId = getUserBranchId();
+    if (branchId) params.set("branchId", branchId);
+  }
+  return api.reporting.get<AdminDashboardData>(`/dashboard/admin?${params.toString()}`);
 }
 
 export async function getStaffDashboard(): Promise<StaffDashboardData> {
-  return api.reporting.get<StaffDashboardData>("/dashboard/staff");
+  const branchId = getUserBranchId();
+  const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+  return api.reporting.get<StaffDashboardData>(`/dashboard/staff${qs}`);
 }
 
 export async function getAnalytics(filters: AnalyticsFilterParams): Promise<AnalyticsData> {

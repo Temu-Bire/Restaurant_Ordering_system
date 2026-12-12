@@ -82,6 +82,12 @@ export default function BranchManagerDashboardPage() {
               <span>Staff Management</span>
             </Button>
           </Link>
+          <Link to="/branch-manager/alerts">
+            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
+              <AlertTriangle className="size-4" />
+              <span>Alerts History</span>
+            </Button>
+          </Link>
         </div>
 
         <div className="w-full sm:w-56">

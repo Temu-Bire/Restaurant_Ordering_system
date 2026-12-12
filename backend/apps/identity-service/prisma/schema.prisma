@@ -54,7 +54,7 @@ model BranchMembership {
   id            String   @id @default(uuid())
   userId        String
   branchId      String   // Plain ID reference to catalog-service Branch
-  role          Role     @default(CASHIER)
+  role          Role     @default(WAITER)
   isDefault     Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -74,12 +74,9 @@ enum LegacyRole {
 
 enum Role {
   SUPER_ADMIN
-  HQ_MANAGER
   BRANCH_MANAGER
-  CASHIER
   WAITER
   CHEF
-  INVENTORY_CLERK
   CUSTOMER
 }
 

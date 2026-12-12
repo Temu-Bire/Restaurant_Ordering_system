@@ -29,7 +29,7 @@ export class SettingsController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.SUPER_ADMIN, RoleEnum.HQ_MANAGER)
+  @Roles(RoleEnum.SUPER_ADMIN)
   @Patch()
   update(@Body() dto: UpdateSettingsDto, @CurrentUser() user: JwtPayload) {
     return this.settings.update(dto, user.sub);
@@ -43,7 +43,7 @@ export class SettingsController {
 
   @ApiBearerAuth()
   @BranchRole({
-    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.HQ_MANAGER, RoleEnum.BRANCH_MANAGER],
+    roles: [RoleEnum.SUPER_ADMIN, RoleEnum.BRANCH_MANAGER],
     branchIdParam: 'branchId',
   })
   @Patch('branch/:branchId')

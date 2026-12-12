@@ -14,8 +14,8 @@ function signToken(overrides: Record<string, unknown> = {}): string {
   const signingInput = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({
     sub: 'user-1',
     email: 'cashier@example.com',
-    globalRole: 'CASHIER',
-    branchMemberships: [{ branchId: BRANCH_A, role: 'CASHIER', isDefault: true }],
+    globalRole: 'WAITER',
+    branchMemberships: [{ branchId: BRANCH_A, role: 'WAITER', isDefault: true }],
     iat: now,
     exp: now + 3600,
     ...overrides,

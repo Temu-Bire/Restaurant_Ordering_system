@@ -14,7 +14,7 @@ This document maps every model and enum from the monolith schema to its owning s
 
 **Enums:**
 - `LegacyRole` - Legacy roles from monolith (CUSTOMER, STAFF, ADMIN) for migration only
-- `Role` - New granular roles (SUPER_ADMIN, HQ_MANAGER, BRANCH_MANAGER, CASHIER, WAITER, CHEF, INVENTORY_CLERK)
+- `Role` - New granular roles (SUPER_ADMIN, BRANCH_MANAGER, WAITER, CHEF, CUSTOMER)
 
 **Cross-service relations:**
 - `User` → `Order` (orders): Plain ID `customerId` in Order service
@@ -176,7 +176,7 @@ This document maps every model and enum from the monolith schema to its owning s
 - `Review` → `Order`: Plain ID `orderId` with snapshot (orderNumber)
 - `Review` → `OrderItem`: Plain ID `orderItemId` with snapshot (itemName)
 
-**Moderation:** Branch managers moderate their branch's reviews. SUPER_ADMIN and HQ_MANAGER moderate all reviews.
+**Moderation:** Branch managers moderate their branch's reviews. SUPER_ADMIN and SUPER_ADMIN moderate all reviews.
 
 ### notification-service
 **Purpose:** Sending notifications to users (email, SMS, push, in-app).

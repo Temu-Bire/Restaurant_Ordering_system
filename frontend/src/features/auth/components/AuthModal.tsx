@@ -118,7 +118,7 @@ export default function AuthModal({
       } else {
         if (redirectTo) {
           navigate(redirectTo);
-        } else if (loggedUser.role === Role.SUPER_ADMIN || loggedUser.role === Role.HQ_MANAGER || loggedUser.role === Role.BRANCH_MANAGER || loggedUser.role === Role.CASHIER || loggedUser.role === Role.WAITER || loggedUser.role === Role.CHEF || loggedUser.role === Role.INVENTORY_CLERK) {
+        } else if (loggedUser.role !== Role.CUSTOMER) {
           navigate(HOME_BY_ROLE[loggedUser.role]);
         } else {
           // Customer default destination when logging in
@@ -166,7 +166,7 @@ export default function AuthModal({
           onSuccess();
         } else if (redirectTo) {
           navigate(redirectTo);
-        } else if (loggedUser.role === Role.SUPER_ADMIN || loggedUser.role === Role.HQ_MANAGER || loggedUser.role === Role.BRANCH_MANAGER || loggedUser.role === Role.CASHIER || loggedUser.role === Role.WAITER || loggedUser.role === Role.CHEF || loggedUser.role === Role.INVENTORY_CLERK) {
+        } else if (loggedUser.role !== Role.CUSTOMER) {
           navigate(HOME_BY_ROLE[loggedUser.role]);
         } else {
           navigate("/customer/menu");

@@ -21,22 +21,13 @@ export const PATHS = {
     reservations: "/customer/reservations",
   },
 
-  cashier: {
-    root: "/cashier",
-    dashboard: "/cashier/dashboard",
-    orders: "/cashier/orders",
-    menu: "/cashier/menu",
-    tables: "/cashier/tables",
-    payments: "/cashier/payments",
-    profile: "/cashier/profile",
-  },
-
   waiter: {
     root: "/waiter",
     dashboard: "/waiter/dashboard",
     orders: "/waiter/orders",
     tables: "/waiter/tables",
     menu: "/waiter/menu",
+    payments: "/waiter/payments",
     profile: "/waiter/profile",
   },
 
@@ -47,14 +38,6 @@ export const PATHS = {
     profile: "/chef/profile",
   },
 
-  inventoryClerk: {
-    root: "/inventory-clerk",
-    dashboard: "/inventory-clerk/dashboard",
-    inventory: "/inventory-clerk/inventory",
-    alerts: "/inventory-clerk/alerts",
-    profile: "/inventory-clerk/profile",
-  },
-
   branchManager: {
     root: "/branch-manager",
     dashboard: "/branch-manager/dashboard",
@@ -62,6 +45,7 @@ export const PATHS = {
     menu: "/branch-manager/menu",
     tables: "/branch-manager/tables",
     inventory: "/branch-manager/inventory",
+    alerts: "/branch-manager/alerts",
     staff: "/branch-manager/staff",
     shifts: "/branch-manager/shifts",
     reports: "/branch-manager/reports",
@@ -69,21 +53,12 @@ export const PATHS = {
     profile: "/branch-manager/profile",
   },
 
-  hqManager: {
-    root: "/hq-manager",
-    dashboard: "/hq-manager/dashboard",
-    branches: "/hq-manager/branches",
-    menu: "/hq-manager/menu",
-    staff: "/hq-manager/staff",
-    reports: "/hq-manager/reports",
-    settings: "/hq-manager/settings",
-    profile: "/hq-manager/profile",
-  },
-
   superAdmin: {
     root: "/super-admin",
     dashboard: "/super-admin/dashboard",
     branches: "/super-admin/branches",
+    menu: "/super-admin/menu",
+    staff: "/super-admin/staff",
     users: "/super-admin/users",
     settings: "/super-admin/settings",
     reports: "/super-admin/reports",
@@ -98,12 +73,9 @@ export const receiptPath = (id: string) =>
 
 export const HOME_BY_ROLE: Record<Role, string> = {
   [RoleEnum.CUSTOMER]: PATHS.customer.home,
-  [RoleEnum.CASHIER]: PATHS.cashier.dashboard,
   [RoleEnum.WAITER]: PATHS.waiter.dashboard,
   [RoleEnum.CHEF]: PATHS.chef.dashboard,
-  [RoleEnum.INVENTORY_CLERK]: PATHS.inventoryClerk.dashboard,
   [RoleEnum.BRANCH_MANAGER]: PATHS.branchManager.dashboard,
-  [RoleEnum.HQ_MANAGER]: PATHS.hqManager.dashboard,
   [RoleEnum.SUPER_ADMIN]: PATHS.superAdmin.dashboard,
 };
 

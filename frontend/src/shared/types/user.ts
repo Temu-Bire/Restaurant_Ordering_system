@@ -5,12 +5,9 @@
  */
 export const Role = {
   SUPER_ADMIN: "SUPER_ADMIN",        // Can manage all branches and settings
-  HQ_MANAGER: "HQ_MANAGER",          // Can manage multiple branches
   BRANCH_MANAGER: "BRANCH_MANAGER",  // Can manage a single branch
-  CASHIER: "CASHIER",                // Can process payments and orders
-  WAITER: "WAITER",                  // Can take orders and manage tables
+  WAITER: "WAITER",                  // Can take orders, manage tables, and process payments
   CHEF: "CHEF",                      // Can manage kitchen tickets
-  INVENTORY_CLERK: "INVENTORY_CLERK", // Can manage inventory
   CUSTOMER: "CUSTOMER",              // Can place orders, view own data
 } as const;
 
@@ -29,12 +26,9 @@ export interface User {
 
 export const ROLE_LABEL: Record<Role, string> = {
   [Role.SUPER_ADMIN]: "Super Admin",
-  [Role.HQ_MANAGER]: "HQ Manager",
   [Role.BRANCH_MANAGER]: "Branch Manager",
-  [Role.CASHIER]: "Cashier",
   [Role.WAITER]: "Waiter",
   [Role.CHEF]: "Chef",
-  [Role.INVENTORY_CLERK]: "Inventory Clerk",
   [Role.CUSTOMER]: "Customer",
 };
 
@@ -44,13 +38,10 @@ export const roleOptions = (Object.keys(ROLE_LABEL) as Role[]).map((value) => ({
 }));
 
 export const ROLE_HIERARCHY: Record<Role, number> = {
-  [Role.SUPER_ADMIN]: 8,
-  [Role.HQ_MANAGER]: 7,
-  [Role.BRANCH_MANAGER]: 6,
-  [Role.CASHIER]: 5,
-  [Role.WAITER]: 4,
-  [Role.CHEF]: 3,
-  [Role.INVENTORY_CLERK]: 2,
+  [Role.SUPER_ADMIN]: 5,
+  [Role.BRANCH_MANAGER]: 4,
+  [Role.WAITER]: 3,
+  [Role.CHEF]: 2,
   [Role.CUSTOMER]: 1,
 };
 
@@ -63,9 +54,9 @@ export function isStaffRole(role: Role): boolean {
 }
 
 export function isAdminRole(role: Role): boolean {
-  return role === Role.SUPER_ADMIN || role === Role.HQ_MANAGER;
+  return role === Role.SUPER_ADMIN;
 }
 
 export function isBranchManagerOrAbove(role: Role): boolean {
-  return role === Role.SUPER_ADMIN || role === Role.HQ_MANAGER || role === Role.BRANCH_MANAGER;
+  return role === Role.SUPER_ADMIN || role === Role.BRANCH_MANAGER;
 }

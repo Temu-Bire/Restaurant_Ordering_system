@@ -82,6 +82,24 @@ npx prisma migrate deploy --schema=apps/notification-service/prisma/schema.prism
 npx prisma migrate deploy --schema=apps/reporting-service/prisma/schema.prisma
 ```
 
+### 2b. Seed Catalog & Order Demo Data (optional)
+
+Idempotent seeds (safe to re-run) creating at least 3 rows in every business
+table of the Catalog and Order services. `Settings` is a singleton (1 row by
+design); `Outbox`/`Inbox` are runtime infra tables and are not seeded.
+
+```bash
+cd backend
+npm.cmd run seed:catalog       # Branch, Category, Food, BranchFoodOverride, BranchSettings, Settings
+npm.cmd run seed:order         # Order, OrderItem, RestaurantTable, Reservation, DeliveryTier, DeliveryConfig
+npm.cmd run seed:catalog-order # both
+```
+
+`backend/apps/catalog-service/prisma/seed.mjs` and
+`backend/apps/order-service/prisma/seed.mjs` use fixed demo UUIDs. Branch IDs
+match the identity demo users' branch memberships
+(`11111111-1111-4111-8111-111111111111` = Main Branch).
+
 ### 3. Build All Services
 ```bash
 cd backend
@@ -261,10 +279,10 @@ Copy-Item -Path "node_modules\@prisma\client-<service>" -Destination ".run\<serv
 | Role | Email | Password |
 |------|-------|----------|
 | Super Admin | admin@example.com | ChangeThisStrongPassword123! |
-| Demo Users | <role>@habesha.com | password123 |
+| Demo Users | admin@habesha.com (super admin), staff@habesha.com (branch manager), waiter@habesha.com, chef@habesha.com | password123 |
 | Demo Users | dawit@email.com | password123 |
 
-Roles available: admin, hq_manager, branch_manager, cashier, waiter, chef, inventory_clerk, customer
+Roles available: super_admin, branch_manager, waiter, chef, customer
 
 ## Frontend Environment Variables
 

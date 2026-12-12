@@ -64,7 +64,7 @@ Public routes at the gateway (mirroring `@Public()` in services): `POST /auth/re
 
 For authenticated, non-public requests the gateway additionally evaluates the requested `x-branch-id` against the **verified token's** `branchMemberships`:
 
-- `SUPER_ADMIN` / `HQ_MANAGER` global role → any branch allowed (services still enforce their own role rules).
+- `SUPER_ADMIN` global role → any branch allowed (services still enforce their own role rules).
 - User with staff memberships → requested branch must be one of their memberships, else `403`.
 - Pure `CUSTOMER` (no staff membership) → branch header is treated as browsing context; resource ownership (own orders/addresses/reviews) remains enforced by the owning service from the token `sub`.
 - Staff global role with **no** memberships embedded in the token → allowed through; the service's own `BranchRoleGuard`/`RolesGuard` is the enforcement point (fallback avoids breaking staff tokens issued before memberships existed).
@@ -74,7 +74,7 @@ The gateway never trusts frontend role routing and never invents identity header
 
 ### Service-level hardening (Phase 6)
 
-Catalog, payment, kitchen, workforce, engagement, notification and reporting now register the shared `JwtAuthGuard` globally (`APP_GUARD`), so direct-to-service calls without a valid token get `401` just like identity/order/inventory always did. Genuinely public endpoints were marked `@Public()` where missing (payment verify-by-tx-ref/verify, engagement food reviews/summary, promotion list/valid). The engagement reviews controller now derives `userId`/`moderatorId` from the verified token (`@CurrentUser()`) instead of trusting query parameters, and moderation requires `SUPER_ADMIN`/`HQ_MANAGER`/`BRANCH_MANAGER` via `RolesGuard`.
+Catalog, payment, kitchen, workforce, engagement, notification and reporting now register the shared `JwtAuthGuard` globally (`APP_GUARD`), so direct-to-service calls without a valid token get `401` just like identity/order/inventory always did. Genuinely public endpoints were marked `@Public()` where missing (payment verify-by-tx-ref/verify, engagement food reviews/summary, promotion list/valid). The engagement reviews controller now derives `userId`/`moderatorId` from the verified token (`@CurrentUser()`) instead of trusting query parameters, and moderation requires `SUPER_ADMIN`/`SUPER_ADMIN`/`BRANCH_MANAGER` via `RolesGuard`.
 
 ## Service-to-service security
 
@@ -146,7 +146,7 @@ npm exec vitest run apps/api-gateway/src/proxy   # gateway unit + integration te
 npm test                                          # full backend suite
 ```
 
-Gateway tests cover: all-route proxying against a stub upstream, public vs protected routes, valid/expired/wrong-secret/`alg=none`/malformed/is/aud tokens, branch membership allow/deny, fake identity-header stripping, JSON + multipart body forwarding, query preservation, correlation ids, 404 unknown paths, sanitized 502, 504 timeout, 413 limits, auth rate limiting, and security headers. Integration was also smoke-tested live: login through the gateway as a seeded cashier, own-branch `200`, other-branch `403`, no/bad token `401`, public menu `200`, and direct-to-service unauthenticated calls now `401` on the seven hardened services.
+Gateway tests cover: all-route proxying against a stub upstream, public vs protected routes, valid/expired/wrong-secret/`alg=none`/malformed/is/aud tokens, branch membership allow/deny, fake identity-header stripping, JSON + multipart body forwarding, query preservation, correlation ids, 404 unknown paths, sanitized 502, 504 timeout, 413 limits, auth rate limiting, and security headers. Integration was also smoke-tested live: login through the gateway as a seeded WAITER, own-branch `200`, other-branch `403`, no/bad token `401`, public menu `200`, and direct-to-service unauthenticated calls now `401` on the seven hardened services.
 
 ## Deployment notes
 

@@ -64,9 +64,9 @@ describe('UsersService', () => {
       email: 'newuser@example.com',
       password: 'Password123!',
       fullName: 'New User',
-      globalRole: Role.CASHIER,
+      globalRole: Role.WAITER,
       branchId: 'branch-1',
-      branchRole: Role.CASHIER,
+      branchRole: Role.WAITER,
     };
 
     it('should create a new user successfully', async () => {
@@ -77,14 +77,14 @@ describe('UsersService', () => {
         id: 'user-1',
         ...createDto,
         password: 'hashed',
-        globalRole: Role.CASHIER,
+        globalRole: Role.WAITER,
         isActive: true,
         branchMemberships: [],
       });
       prisma.branchMembership.create.mockResolvedValue({
         userId: 'user-1',
         branchId: 'branch-1',
-        role: Role.CASHIER,
+        role: Role.WAITER,
         isDefault: true,
       });
 
@@ -111,7 +111,7 @@ describe('UsersService', () => {
     });
 
     it('should throw ForbiddenException when assigning higher role', async () => {
-      const lowActor = { ...actor, globalRole: Role.CASHIER };
+      const lowActor = { ...actor, globalRole: Role.WAITER };
       const highRoleDto = { ...createDto, globalRole: Role.SUPER_ADMIN };
 
       prisma.user.findUnique
@@ -130,14 +130,14 @@ describe('UsersService', () => {
         email: createDto.email,
         fullName: createDto.fullName,
         password: 'hashed',
-        globalRole: Role.CASHIER,
+        globalRole: Role.WAITER,
         isActive: true,
         branchMemberships: [],
       });
       prisma.branchMembership.create.mockResolvedValue({
         userId: 'user-1',
         branchId: 'branch-1',
-        role: Role.CASHIER,
+        role: Role.WAITER,
         isDefault: true,
       });
 
@@ -153,7 +153,7 @@ describe('UsersService', () => {
     const actor = { id: 'actor-1', globalRole: Role.SUPER_ADMIN, branchMemberships: [] };
     const users = [
       { id: 'user-1', email: 'user1@example.com', fullName: 'User 1', globalRole: Role.CUSTOMER, isActive: true, branchMemberships: [] },
-      { id: 'user-2', email: 'user2@example.com', fullName: 'User 2', globalRole: Role.CASHIER, isActive: true, branchMemberships: [] },
+      { id: 'user-2', email: 'user2@example.com', fullName: 'User 2', globalRole: Role.WAITER, isActive: true, branchMemberships: [] },
     ];
 
     it('should return all users as an array', async () => {
@@ -190,11 +190,11 @@ describe('UsersService', () => {
       prisma.user.findMany.mockResolvedValue([users[1]]);
       prisma.user.count.mockResolvedValue(1);
 
-      await service.list({ globalRole: Role.CASHIER, page: 1, limit: 10 }, actor.id);
+      await service.list({ globalRole: Role.WAITER, page: 1, limit: 10 }, actor.id);
 
       expect(prisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ globalRole: Role.CASHIER }),
+          where: expect.objectContaining({ globalRole: Role.WAITER }),
         }),
       );
     });
@@ -237,7 +237,7 @@ describe('UsersService', () => {
     });
 
     it('should throw ForbiddenException when assigning higher role', async () => {
-      const lowActor = { ...actor, globalRole: Role.CASHIER };
+      const lowActor = { ...actor, globalRole: Role.WAITER };
       prisma.user.findUnique
         .mockResolvedValueOnce(lowActor)
         .mockResolvedValueOnce(user);
@@ -312,7 +312,7 @@ describe('UsersService', () => {
     it('should get branch memberships', async () => {
       prisma.user.findUnique.mockResolvedValue(actor);
       prisma.branchMembership.findMany.mockResolvedValue([
-        { branchId: 'branch-1', role: Role.CASHIER, isDefault: true },
+        { branchId: 'branch-1', role: Role.WAITER, isDefault: true },
       ]);
 
       const result = await service.getBranchMemberships('user-1', actor.id);
@@ -327,18 +327,18 @@ describe('UsersService', () => {
         .mockResolvedValueOnce(user);
       prisma.branchMembership.upsert.mockResolvedValue({
         branchId: 'branch-1',
-        role: Role.CASHIER,
+        role: Role.WAITER,
         isDefault: true,
       });
 
-      const result = await service.addBranchMembership('user-1', { branchId: 'branch-1', role: Role.CASHIER, isDefault: true }, actor.id);
+      const result = await service.addBranchMembership('user-1', { branchId: 'branch-1', role: Role.WAITER, isDefault: true }, actor.id);
 
       expect(result.branchId).toBe('branch-1');
-      expect(result.role).toBe(Role.CASHIER);
+      expect(result.role).toBe(Role.WAITER);
     });
 
     it('should throw ForbiddenException when assigning higher branch role', async () => {
-      const lowActor = { ...actor, globalRole: Role.CASHIER };
+      const lowActor = { ...actor, globalRole: Role.WAITER };
       prisma.user.findUnique
         .mockResolvedValueOnce(lowActor)
         .mockResolvedValueOnce(user);

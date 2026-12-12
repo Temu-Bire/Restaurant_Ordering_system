@@ -5,8 +5,8 @@ function payload(overrides: Partial<JwtPayload> = {}): JwtPayload {
   return {
     sub: 'user-1',
     email: 'user@example.com',
-    globalRole: Role.CASHIER,
-    branchMemberships: [{ branchId: 'branch-a', role: Role.CASHIER, isDefault: true }],
+    globalRole: Role.WAITER,
+    branchMemberships: [{ branchId: 'branch-a', role: Role.WAITER, isDefault: true }],
     ...overrides,
   };
 }
@@ -16,16 +16,15 @@ describe('evaluateBranchAccess', () => {
     expect(evaluateBranchAccess(payload(), undefined).allowed).toBe(true);
   });
 
-  it('allows SUPER_ADMIN and HQ_MANAGER at any branch', () => {
+  it('allows SUPER_ADMIN at any branch', () => {
     expect(evaluateBranchAccess(payload({ globalRole: Role.SUPER_ADMIN }), 'branch-b').allowed).toBe(true);
-    expect(evaluateBranchAccess(payload({ globalRole: Role.HQ_MANAGER }), 'branch-b').allowed).toBe(true);
   });
 
   it('allows a member at their own branch', () => {
     expect(evaluateBranchAccess(payload(), 'branch-a').allowed).toBe(true);
   });
 
-  it('denies a cashier at another branch where they have no membership', () => {
+  it('denies a waiter at another branch where they have no membership', () => {
     const decision = evaluateBranchAccess(payload(), 'branch-b');
     expect(decision.allowed).toBe(false);
   });
