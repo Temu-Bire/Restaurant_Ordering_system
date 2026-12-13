@@ -1,316 +1,91 @@
 # Schema Split for Microservices Architecture
 
-This document maps every model and enum from the monolith schema to its owning service in the microservices architecture, and explains how cross-service relations are handled.
+The system is branchless: one restaurant, one global menu and settings. There are no branches, branch memberships, or per-branch overrides anywhere. All services share one PostgreSQL database (`restaurant_ordering`), each owning its own schema via `?schema=<service>`. Cross-service references are plain IDs with denormalized snapshots — never cross-schema joins or foreign keys.
 
 ## Service Ownership
 
-### identity-service
-**Purpose:** User management, authentication, and customer profiles.
-
-**Models:**
-- `User` - User accounts, credentials, and profile data
-- `Address` - Customer delivery addresses (owned by User)
-- `BranchMembership` - Links users to branches with role at that branch (plain branchId reference to catalog-service)
-
-**Enums:**
-- `LegacyRole` - Legacy roles from monolith (CUSTOMER, STAFF, ADMIN) for migration only
-- `Role` - New granular roles (SUPER_ADMIN, BRANCH_MANAGER, WAITER, CHEF, CUSTOMER)
-
-**Cross-service relations:**
-- `User` → `Order` (orders): Plain ID `customerId` in Order service
-- `User` → `Order` (handoverStaff): Plain ID `handoverStaffId` in Order service
-- `User` → `Payment` (customer): Plain ID `customerId` in Payment service
-- `User` → `Payment` (recordedBy): Plain ID `recordedById` in Payment service
-- `User` → `Review` (user): Plain ID `userId` in Engagement service
-- `User` → `Review` (moderatedBy): Plain ID `moderatedById` in Engagement service
-- `User` → `StockMovement` (user): Plain ID `userId` in Inventory service
-- `User` → `Notification` (recipient): Plain ID `recipientUserId` in Notification service
-- `Address` → `Order`: Plain ID `addressId` in Order service with snapshot data (deliveryAddressText, deliveryDistanceKm)
-- `BranchMembership` → `Branch`: Plain ID `branchId` from catalog-service
-
-### catalog-service
-**Purpose:** Menu management, restaurant configuration, branch management, and delivery settings.
-
-**Models:**
-- `Category` - Food categories
-- `Food` - Menu items with pricing and availability
-- `Branch` - Restaurant branches (address, phone, location, etc.)
-- `BranchFoodOverride` - Branch-specific price or availability overrides for food items
-- `BranchSettings` - Branch-specific settings (tax rates, delivery fees, etc.)
-- `DeliveryTier` - Delivery fee tiers based on distance
-- `Settings` - Global restaurant settings (tax rates, currency, etc.)
-
-**Enums:**
-- None (all related enums are in other services)
-
-**Cross-service relations:**
-- `Food` → `OrderItem`: Plain ID `foodId` in Order service with snapshot data (name, unitPrice at order time - never rewritten on past orders)
-- `Food` → `Review`: Plain ID `foodId` in Engagement service
-- `Settings` - Used by all services but owned by catalog. Services subscribe to `settings.changed` events for updates.
-- `Branch` - Referenced by BranchMembership in identity-service (plain branchId)
-
-**Branch overrides:** Food and Settings have branch-specific overrides using separate tables (BranchFoodOverride, BranchSettings). Query time merges base table with override table where override exists.
-
-### order-service
-**Purpose:** Order lifecycle, table management, reservations, and delivery configuration.
-
-**Models:**
-- `Order` - Orders with items, totals, and status (includes branchId)
-- `OrderItem` - Individual items in an order
-- `RestaurantTable` - Dining tables for dine-in orders (includes branchId)
-- `Reservation` - Table reservations for dine-in (includes branchId)
-- `DeliveryTier` - Delivery fee tiers based on distance (includes branchId)
-- `DeliveryConfig` - Branch-specific delivery configuration (includes branchId)
-
-**Enums:**
-- `OrderStatus` - PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED, SERVED, PICKED_UP, OUT_FOR_DELIVERY, DELIVERED
-- `OrderType` - DINE_IN, TAKEAWAY, DELIVERY
-- `TableStatus` - FREE, OCCUPIED, RESERVED, AVAILABLE, CLEANING
-
-**Cross-service relations:**
-- `Order` → `User` (customer): Plain ID `customerId` with snapshot (customerName, customerPhone from user profile at order time)
-- `Order` → `User` (handoverStaff): Plain ID `handoverStaffId` with snapshot (staffName)
-- `Order` → `Address`: Plain ID `addressId` with snapshot (deliveryAddressText, deliveryDistanceKm, full address details)
-- `Order` → `RestaurantTable`: Local relation (same service)
-- `Order` → `Payment`: Plain ID `paymentId` in Order service (1:1 relation, retries allowed as new transaction references)
-- `OrderItem` → `Food`: Plain ID `foodId` with snapshot (name, unitPrice at order time - never rewritten on past orders)
-- `OrderItem` → `Review`: Plain ID `reviewId` in Engagement service
-
-**Stock reservation:** Order service owns the 15-minute soft reserve timeout on order placement. Inventory service handles the actual stock deduction on order confirmation and release on cancellation.
-
-### kitchen-service
-**Purpose:** Kitchen operations, preparation tickets, and cooking status.
-
-**Models:**
-- None in current schema - needs new models for:
-  - `KitchenTicket` - Represents an order in the kitchen
-  - `TicketItem` - Individual items being prepared
-  - `PreparationStatus` - IN_QUEUE, PREPARING, READY, SERVED
-
-**Enums:**
-- New enum needed for preparation status
-
-**Cross-service relations:**
-- `KitchenTicket` → `Order`: Plain ID `orderId` with snapshot (orderNumber, tableLabel, type, specialInstructions)
-- `KitchenTicket` → `Food`: Plain ID `foodId` with snapshot (name)
-
-### payment-service
-**Purpose:** Payment processing, refunds, and payment methods.
-
-**Models:**
-- `Payment` - Payment records with provider and status (includes branchId)
-
-**Enums:**
-- `PaymentStatus` - UNPAID, PENDING, PAID, FAILED, EXPIRED, REFUNDED
-- `PaymentMethod` - CASH, CARD, MOBILE
-
-**Cross-service relations:**
-- `Payment` → `Order`: Plain ID `orderId` with snapshot (orderNumber, total amount)
-- `Payment` → `User` (customer): Plain ID `customerId` with snapshot (customerName, email)
-- `Payment` → `User` (recordedBy): Plain ID `recordedById` with snapshot (staffName)
+### identity-service (schema: identity, port 3011)
 
-### inventory-service
-**Purpose:** Stock management, recipes, suppliers, purchasing, and transfers.
+Purpose: user management, authentication, customer profiles.
 
-**Models:**
-- `Ingredient` - Inventory items with stock levels (includes branchId)
-- `StockMovement` - Stock change records (receive, waste, count, adjustment, consumption) (includes branchId)
-- `RecipeLine` - Recipe definitions linking food to ingredients (includes foodId as plain ID from catalog-service)
+Models:
 
-**Enums:**
-- `InventoryCategory` - INGREDIENTS, BEVERAGES, DRY_GOODS, PACKAGING, SUPPLIES
-- `InventoryStatus` - ACTIVE, INACTIVE
-- `MovementType` - RECEIVE, WASTE, COUNT, ADJUSTMENT, ORDER_CONSUMPTION
+- `User` — accounts, credentials (bcrypt hash), profile data, `role` enum, `active`, `avatarPath`
+- `Address` — customer delivery addresses (label, recipient, phone, city/area/street, optional lat/lng, delivery instructions, `isDefault`)
 
-**Missing models** (mentioned in requirements but not in current schema):
-- `Supplier` - Ingredient suppliers
-- `PurchaseOrder` - Purchase orders from suppliers
-- `Transfer` - Stock transfers between branches
+Enums:
 
-**Cross-service relations:**
-- `Ingredient` → `RecipeLine`: Local relation (same service)
-- `RecipeLine` → `Food`: Plain ID `foodId` from catalog-service
-- `Ingredient` → `StockMovement`: Local relation (same service)
-- `StockMovement` → `User`: Plain ID `userId` with snapshot (userName)
+- `Role` — exactly `ADMIN | WAITER | CHEF | CUSTOMER`
 
-### workforce-service
-**Purpose:** Employee management, shifts, and time tracking.
+Removed: `BranchMembership` (migration `20261212130000_branchless_roles` maps `SUPER_ADMIN`/`BRANCH_MANAGER` → `ADMIN` and drops the table).
 
-**Models:**
-- None in current schema - needs new models for:
-  - `Employee` - Extended user data for staff (employeeId, hireDate, etc.) - no salary data in MVP
-  - `Shift` - Work shifts (includes branchId)
-  - `ShiftAssignment` - Employee assigned to shifts (includes branchId)
-  - `TimeClockEntry` - Clock in/out records (includes branchId)
+### catalog-service (schema: catalog, port 3012)
 
-**Enums:**
-- New enum needed for shift status
+Purpose: the single global catalog — menu, settings, ingredient stock, tables, reservations, reviews.
 
-**Cross-service relations:**
-- `Employee` → `User`: Plain ID `userId` from Identity service
-- `ShiftAssignment` → `Employee`: Local relation
-- `TimeClockEntry` → `Employee`: Local relation with snapshot (employeeName)
+Models:
 
-### engagement-service
-**Purpose:** Loyalty programs, promotions, reviews, and customer engagement.
+- `Category` — food categories (`name` unique, `isActive`, `orderIndex`)
+- `Food` — menu items: `price`, `imagePath`, `isAvailable`, `availableQuantity` (**null = unlimited**; otherwise atomically reserved/released by Order), `categoryId`
+- `Settings` — singleton (`id = "default"`): name/phone/address/currency/taxRate, `dineInEnabled`/`takeawayEnabled`/`deliveryEnabled`, `deliveryFee`, payment-method flags (mobile-only in practice), `lowStockMinimum`, `maxDeliveryDistanceKm`, `minDeliveryOrderAmount`, `restaurantLat`/`restaurantLng`
+- `Ingredient` — stock items: `unit`, `description`, `stock`, `minimum`, `unitCost`, `isActive`
+- `StockMovement` — ledger rows (`PURCHASE | ADJUSTMENT | COUNT | WASTE`, `quantityChanged`, `previousQuantity`, `newQuantity`, `reason`, `userId`/`userName` snapshots)
+- `RestaurantTable` — `name` unique, `seats`, `status` (`FREE | AVAILABLE | OCCUPIED | RESERVED | CLEANING`), `section`, `activeOrderId`, `heldUntil`
+- `Reservation` — `tableId`, customer name/phone (+ optional `customerId`), `partySize`, `reservationAt`, `durationMinutes`, `status` (`PENDING | CONFIRMED | CANCELLED | COMPLETED | NO_SHOW`), `orderId`, `notes`
+- `Review` — `foodId`, `orderId`, `orderItemId`, `userId`, `userName` snapshot, `rating`, `comment`, moderation fields; unique `[orderItemId, userId]`; statuses `PENDING | APPROVED | REJECTED | HIDDEN` (new reviews default visible `APPROVED`)
 
-**Models:**
-- `Review` - Customer reviews for food items (includes branchId)
+Removed from the old catalog schema: `Branch`, `BranchFoodOverride`, `BranchSettings` (and order-service's `DeliveryTier`/`DeliveryConfig`; delivery pricing is now the flat `deliveryFee` + distance/min-order rules in `Settings`, exposed via `GET /settings/delivery-quote`).
 
-**Missing models** (MVP only - simplified for now):
-- `LoyaltyAccount` - Customer loyalty account (points balance) (includes branchId)
-- `LoyaltyTransaction` - Points earned/redeemed (includes branchId)
+### order-service (schema: orders, port 3014)
 
-**Models deferred (not in MVP):**
-- `LoyaltyProgram` - Loyalty program rules
-- `Promotion` - Promotional campaigns
-- `PromotionApplication` - Applied promotions to orders
+Purpose: orders and order lifecycle. Tables/reservations/delivery settings are **not** owned here (they live in Catalog); the Order row only snapshots `tableId`/`tableLabel`.
 
-**Enums:**
-- None currently (Review has moderation status but not an enum)
+Models:
 
-**Cross-service relations:**
-- `Review` → `User` (user): Plain ID `userId` with snapshot (userName)
-- `Review` → `User` (moderatedBy): Plain ID `moderatedById` with snapshot (moderatorName)
-- `Review` → `Food`: Plain ID `foodId` with snapshot (foodName)
-- `Review` → `Order`: Plain ID `orderId` with snapshot (orderNumber)
-- `Review` → `OrderItem`: Plain ID `orderItemId` with snapshot (itemName)
+- `Order` — `number` (autoincrement, unique), `idempotencyKey` (unique), `customerId` (nullable for waiter walk-ins) + `customerName`/`customerPhone` snapshots, `type` (`DINE_IN | TAKEAWAY | DELIVERY`), `status`, `paymentStatus`, `tableId`/`tableLabel`, `partySize`, `prepTimeMinutes`, `heldUntil`, money fields (`subtotal`, `deliveryFee`, `tax`, `total` — server-computed), `addressId` + `deliveryAddressText`/`deliveryDistanceKm` snapshots, `pickupInstructions`, handover fields, `paymentId`
+- `OrderItem` — `foodId`, `name` snapshot, `unitPrice` snapshot, `quantity`
 
-**Moderation:** Branch managers moderate their branch's reviews. SUPER_ADMIN and SUPER_ADMIN moderate all reviews.
+Enums: `OrderStatus` (`PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED, SERVED, PICKED_UP, OUT_FOR_DELIVERY, DELIVERED`), `OrderType`, `PaymentStatus` (`UNPAID, PENDING, PAID, FAILED, EXPIRED, REFUNDED`).
 
-### notification-service
-**Purpose:** Sending notifications to users (email, SMS, push, in-app).
+Checkout rules: `DINE_IN` requires `tableId` or `reservationId`; `DELIVERY` requires a customer address (addressId, or lat/lng + address text); `TAKEAWAY` needs neither. Menu quantities are reserved atomically in Catalog before the order is created and released on cancel/delete. Cancelling releases stock; there is currently **no payment-result consumer in Order**, so a failed payment does not auto-release (known gap).
 
-**Models:**
-- `Notification` - Notification records for users
+### kitchen-service (schema: kitchen, port 3016)
 
-**Enums:**
-- `NotificationType` - ORDER_CONFIRMATION, ORDER_STATUS_UPDATE, PAYMENT_SUCCESS, PAYMENT_FAILURE, PAYMENT_ISSUE, NEW_ORDER, ORDER_CANCELLED, USER_REGISTRATION, SYSTEM_EVENT
+Models: `KitchenTicket` (order snapshot + status-driven workflow), `KitchenStation` (prep stations). No branch columns; station names are simply unique.
 
-**Cross-service relations:**
-- `Notification` → `User`: Plain ID `recipientUserId` with snapshot (userName, email, phone for delivery)
+### payment-service (schema: payments, port 3015)
 
-**Delivery:** Notification service doesn't own the delivery channels (email, SMS, push). It may call external providers or integrate with a messaging service.
+Models: `Payment` (1:1 with order via unique `orderId`, provider tx refs, amounts, statuses), `OrderSnapshot` (denormalized order copy for receipts), `CashSession` (single global open session — `findOpenSession` has no branch scope).
 
-### reporting-service
-**Purpose:** Analytics, dashboards, and business intelligence.
+### reporting-service (schema: reporting, port 3020)
 
-**Models:**
-- May have aggregation tables for performance (built from events)
+Models: daily aggregates maintained from domain events — `DailySales`, `BranchSales` (legacy name; now a single global row with `id = "global"`), `OrderStatistics`, `MenuItemSales`, `PaymentStatistics`, `InventoryAlerts` (legacy table; alerts now derive live from Catalog low-stock over HTTP, the table is unused for reads).
 
-**Cross-service relations:**
-- None - reporting service subscribes to events and builds its own tables. No direct HTTP calls to other services. The API gateway does not authorize or aggregate dashboards.
+Access: report endpoints are `ADMIN`-only, except `GET /reports/dashboard/staff` which also allows `WAITER` and `CHEF` (operational counts, table list, low-stock alerts).
 
-## Cross-Service Relation Patterns
-
-### 1. Plain ID with Snapshot
-Most cross-service relations use a plain ID field. The service that owns the data publishes events when the data changes, and consumers update their local snapshots.
-
-**Example:** Order service stores `customerId` and also stores `customerName`, `customerPhone` in the Order record as a snapshot. When a user updates their profile, identity-service publishes `user.updated` event, and order-service updates relevant recent orders or keeps a separate customer snapshot table.
+## Cross-service references (plain IDs + snapshots)
 
-### 2. Event-Driven Snapshots
-For frequently accessed data, services maintain local snapshot tables that are updated via events.
+- `Order.customerId` → identity `User`; `Order.addressId` → identity `Address` (address text/distance snapshotted on the order)
+- `OrderItem.foodId` → catalog `Food` (name/price snapshotted); quantity reserve/release over HTTP to Catalog
+- `Order.tableId` → catalog `RestaurantTable` (label snapshotted); reservations fetched from Catalog at checkout
+- `Review.foodId` (FK inside catalog), `Review.orderId`/`orderItemId` → order-service (eligibility verified over HTTP against `GET /orders/mine/completed-items`)
+- `StockMovement.userId` → identity `User` (name snapshotted)
+- `Payment.orderId` → order-service; `KitchenTicket.orderId` → order-service
+- Reporting aggregates consume domain events; dashboards enrich via HTTP (Catalog low-stock/tables/menu counts, Order list) with graceful fallbacks
 
-**Example:** Catalog service maintains a snapshot of ingredients (ID, name, unit) from inventory-service to validate recipes without calling inventory-service on every request.
+## Messaging infra (every service)
 
-### 3. HTTP Call with Timeout
-When data is needed immediately and an event-driven approach is too slow, services make direct HTTP calls with a timeout.
+Each service schema also has `Outbox` and `Inbox` tables (transactional outbox + idempotent consumers). The Outbox still has a nullable `branchId` storage column from before the refactor; it is always written as `null` and carries no meaning. Domain events in `libs/contracts` have no `branchId` field.
 
-**Example:** When placing an order, order-service may call catalog-service to get current food prices, or call inventory-service to check stock availability (with a 2-second timeout, falling back to cached data if it fails).
+## Removed services & orphan schemas
 
-### 4. No Network in Transactions
-Database transactions never include network calls. Stock reservation is done by:
-1. Starting transaction in inventory-service
-2. Reserving stock locally
-3. Publishing `stock.reserved` event (outbox pattern)
-4. Committing transaction
-5. Order-service consumes the event and updates the order
+Deleted in the branchless refactor: `inventory-service`, `workforce-service`, `engagement-service`, `notification-service`. Their PostgreSQL schemas (`inventory`, `engagement`, `workforce`, `notification`) may still exist in a long-lived local database and can be dropped manually:
 
-## Branch-Based Isolation
+```sql
+DROP SCHEMA IF EXISTS inventory CASCADE;
+DROP SCHEMA IF EXISTS engagement CASCADE;
+DROP SCHEMA IF EXISTS workforce CASCADE;
+DROP SCHEMA IF EXISTS notification CASCADE;
+```
 
-Every record that belongs to a branch must have a `branchId` field. The branch is determined from the `x-branch-id` header in the request.
-
-**Models needing branchId:**
-- All models in catalog-service (Food, Category may have branch-specific overrides)
-- All models in order-service (Order, RestaurantTable)
-- All models in inventory-service (Ingredient, StockMovement - may differ per branch)
-- All models in kitchen-service (KitchenTicket)
-- All models in workforce-service (Shift, ShiftAssignment, TimeClockEntry)
-- Engagement service models (Promotion may be branch-specific)
-
-**Models without branchId (global):**
-- Identity service models (User, Address) - users can access multiple branches
-- Payment service models (Payment) - can be processed centrally or per branch
-- Notification service models (Notification) - sent to users regardless of branch
-- Reporting service - aggregates across branches
-
-## Missing Models to Add
-
-Based on the requirements, the following models need to be added:
-
-### identity-service
-- `BranchMembership` - Links users to branches with role at that branch (plain branchId)
-
-### catalog-service
-- `Branch` - Branch details (address, phone, location, etc.)
-- `BranchFoodOverride` - Branch-specific price or availability overrides for food items
-- `BranchSettings` - Branch-specific settings (tax rates, delivery fees, etc.)
-
-### order-service
-- `Reservation` - Table reservations for dine-in (includes branchId)
-- `DeliveryConfig` - Branch-specific delivery configuration (includes branchId)
-
-### kitchen-service
-- `KitchenTicket` - Kitchen preparation tickets (includes branchId)
-- `TicketItem` - Items within a ticket
-- `PreparationStatus` enum
-
-### inventory-service
-- `Supplier` - Ingredient suppliers
-- `PurchaseOrder` - Purchase orders from suppliers
-- `PurchaseOrderItem` - Items in a purchase order
-- `Transfer` - Stock transfers between branches
-- `TransferItem` - Items in a transfer
-
-### workforce-service
-- `Employee` - Extended staff profile (no salary data in MVP)
-- `Shift` - Work shift definitions (includes branchId)
-- `ShiftAssignment` - Employee assigned to shifts (includes branchId)
-- `TimeClockEntry` - Clock in/out records (includes branchId)
-- `ShiftStatus` enum
-
-### engagement-service (MVP only)
-- `LoyaltyAccount` - Customer loyalty account (points balance) (includes branchId)
-- `LoyaltyTransaction` - Points earned/redeemed (includes branchId)
-
-### engagement-service (deferred - not in MVP)
-- `LoyaltyProgram` - Loyalty program configuration
-- `Promotion` - Promotional campaigns
-- `PromotionApplication` - Applied promotions
-
-## Database Architecture
-
-All services share one PostgreSQL database (`restaurant_ordering`). Each service owns a dedicated PostgreSQL schema inside it, selected through the `schema` parameter of its `DATABASE_URL` (e.g. `postgresql://.../restaurant_ordering?schema=orders`). Each service's tables and its `_prisma_migrations` bookkeeping live in its own schema, so schemas evolve independently.
-
-| Service | PostgreSQL schema |
-|---------|-------------------|
-| identity-service | `identity` |
-| catalog-service | `catalog` |
-| order-service | `orders` |
-| inventory-service | `inventory` |
-| kitchen-service | `kitchen` |
-| payment-service | `payment` |
-| workforce-service | `workforce` |
-| engagement-service | `engagement` |
-| notification-service | `notification` |
-| reporting-service | `reporting` |
-
-Keeping each service in a separate schema avoids collisions between same-named models (`Outbox`, `Inbox`) and enums (`PaymentStatus`, `OrderType`, `PaymentMethod`) while still running everything on a single database instance.
-
-## File Storage
-
-Keep the monolith's current storage provider if it is a cloud one. Otherwise use a volume owned by the service behind a storage interface. S3 can come later. Each service manages its own file storage (food images in catalog-service, avatars in identity-service).
-
-## Real-time Communication
-
-notification-service and kitchen-service own their Socket.IO gateways with the Redis adapter for scaling. The API gateway only proxies WebSocket connections to these services.
+Catalog absorbed their surviving concepts: ingredients/stock (ex-inventory), tables+reservations (ex-order), reviews (ex-engagement). Workforce (employees/shifts/attendance), loyalty/promotions, and notifications/socket push were removed entirely.

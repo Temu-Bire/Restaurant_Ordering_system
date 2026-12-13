@@ -1,7 +1,7 @@
-// Catalog Service seed — idempotent demo data (>=3 rows per business table).
-// Run: node scripts/seed-catalog.mjs   (or: npm.cmd run seed:catalog)
-// Constants (branch/food IDs) are duplicated as literals in the order-service
-// seed as denormalized snapshots; services never import each other's clients.
+// Catalog Service seed — idempotent demo data for the branchless catalog.
+// Run: node prisma/seed.mjs   (or the service's seed script)
+// Food/table IDs are duplicated as literals in the order-service seed as
+// denormalized snapshots; services never import each other's clients.
 import { config } from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,13 +29,6 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }, { schema: resolveSchema() }),
 });
 
-// --- Fixed demo IDs (keep in sync with order-service seed) ------------------
-const BRANCHES = {
-  MAIN: '11111111-1111-4111-8111-111111111111',
-  PIASSA: '22222222-2222-4222-8222-222222222222',
-  CMC: '33333333-3333-4333-8333-333333333333',
-};
-
 const CATEGORIES = {
   MAINS: 'aaaa0000-0000-4000-8000-000000000001',
   BREAKFAST: 'aaaa0000-0000-4000-8000-000000000002',
@@ -54,16 +47,74 @@ const FOODS = {
   RICE_PUDDING: 'f0000000-0000-4000-8000-000000000008',
 };
 
+const TABLES = {
+  T01: '10000000-0000-4000-8000-000000000001',
+  T02: '10000000-0000-4000-8000-000000000002',
+  T03: '10000000-0000-4000-8000-000000000003',
+  P01: '10000000-0000-4000-8000-000000000004',
+  C01: '10000000-0000-4000-8000-000000000005',
+  C02: '10000000-0000-4000-8000-000000000006',
+};
+
+const INGREDIENTS = {
+  TEFF: 'e0000000-0000-4000-8000-000000000001',
+  CHICKEN: 'e0000000-0000-4000-8000-000000000002',
+  BEEF: 'e0000000-0000-4000-8000-000000000003',
+  BERBERE: 'e0000000-0000-4000-8000-000000000004',
+  COFFEE: 'e0000000-0000-4000-8000-000000000005',
+  MANGO: 'e0000000-0000-4000-8000-000000000006',
+};
+
+// Demo order/item IDs mirrored from the order-service seed (review snapshots).
+const DEMO_REVIEWS = [
+  {
+    id: '90000000-0000-4000-8000-000000000001',
+    foodId: FOODS.DORO_WAT,
+    orderId: '20000000-0000-4000-8000-000000000001',
+    orderItemId: '30000000-0000-4000-8000-000000000001',
+    userId: '50000000-0000-4000-8000-000000000001',
+    userName: 'Dawit Alemu',
+    rating: 5,
+    comment: 'The doro wat was rich and perfectly spiced.',
+  },
+  {
+    id: '90000000-0000-4000-8000-000000000002',
+    foodId: FOODS.TIBS,
+    orderId: '20000000-0000-4000-8000-000000000001',
+    orderItemId: '30000000-0000-4000-8000-000000000002',
+    userId: '50000000-0000-4000-8000-000000000001',
+    userName: 'Dawit Alemu',
+    rating: 4,
+    comment: 'Tibs arrived hot and tender.',
+  },
+];
+
 async function main() {
-  // Branch (3)
-  const branches = [
-    { id: BRANCHES.MAIN, name: 'Main Branch', address: 'Bole Road, Addis Ababa', phone: '+251 11 551 0001' },
-    { id: BRANCHES.PIASSA, name: 'Piassa Branch', address: 'Piassa, Addis Ababa', phone: '+251 11 551 0002' },
-    { id: BRANCHES.CMC, name: 'CMC Branch', address: 'CMC, Addis Ababa', phone: '+251 11 551 0003' },
-  ];
-  for (const branch of branches) {
-    await prisma.branch.upsert({ where: { id: branch.id }, create: branch, update: branch });
-  }
+  // Settings (singleton row)
+  await prisma.settings.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      name: 'Arif Food',
+      phone: '+251 11 551 0001',
+      address: 'Bole Road, Addis Ababa',
+      currency: 'ETB',
+      taxRate: '15.00',
+      dineInEnabled: true,
+      takeawayEnabled: true,
+      deliveryEnabled: true,
+      deliveryFee: '50.00',
+      cashEnabled: false,
+      cardEnabled: false,
+      mobileEnabled: true,
+      lowStockMinimum: '5',
+      maxDeliveryDistanceKm: '15.00',
+      minDeliveryOrderAmount: '0.00',
+      restaurantLat: '9.005401',
+      restaurantLng: '38.763611',
+    },
+    update: {},
+  });
 
   // Category (4)
   const categories = [
@@ -76,90 +127,116 @@ async function main() {
     await prisma.category.upsert({ where: { id: category.id }, create: category, update: category });
   }
 
-  // Food (8) — prices are global base prices; branch overrides live below.
+  // Food (8) — availableQuantity null means unlimited.
   const foods = [
-    { id: FOODS.DORO_WAT, name: 'Doro Wat', description: 'Spicy chicken stew with berbere sauce and boiled eggs, served with injera.', price: '450.00', categoryId: CATEGORIES.MAINS, isAvailable: true },
-    { id: FOODS.TIBS, name: 'Sizzling Tibs', description: 'Sizzling beef cubes with onions, peppers and rosemary.', price: '520.00', categoryId: CATEGORIES.MAINS, isAvailable: true },
-    { id: FOODS.FUL, name: 'Ful Medames', description: 'Slow-cooked fava beans with tomato, onion and green pepper.', price: '180.00', categoryId: CATEGORIES.BREAKFAST, isAvailable: true },
-    { id: FOODS.KINCHE, name: 'Kinche', description: 'Cracked wheat porridge with spiced clarified butter.', price: '160.00', categoryId: CATEGORIES.BREAKFAST, isAvailable: true },
-    { id: FOODS.BUNA, name: 'Ethiopian Coffee (Buna)', description: 'Traditional buna brewed in a jebena, served with popcorn.', price: '60.00', categoryId: CATEGORIES.DRINKS, isAvailable: true },
-    { id: FOODS.MANGO_JUICE, name: 'Fresh Mango Juice', description: 'Freshly blended mango juice. Seasonal availability.', price: '120.00', categoryId: CATEGORIES.DRINKS, isAvailable: false },
-    { id: FOODS.BAKLAVA, name: 'Baklava', description: 'Honey and pistachio layered pastry.', price: '150.00', categoryId: CATEGORIES.DESSERTS, isAvailable: true },
-    { id: FOODS.RICE_PUDDING, name: 'Rice Pudding', description: 'Creamy rice pudding with cinnamon.', price: '130.00', categoryId: CATEGORIES.DESSERTS, isAvailable: true },
+    { id: FOODS.DORO_WAT, name: 'Doro Wat', description: 'Slow-cooked spicy chicken stew with egg.', price: '450.00', categoryId: CATEGORIES.MAINS, availableQuantity: null },
+    { id: FOODS.TIBS, name: 'Sizzling Tibs', description: 'Sizzling beef tibs with onions and rosemary.', price: '520.00', categoryId: CATEGORIES.MAINS, availableQuantity: 20 },
+    { id: FOODS.FUL, name: 'Ful Medames', description: 'Fava bean stew with berbere and oil.', price: '180.00', categoryId: CATEGORIES.BREAKFAST, availableQuantity: null },
+    { id: FOODS.KINCHE, name: 'Kinche', description: 'Cracked wheat with spiced butter.', price: '160.00', categoryId: CATEGORIES.BREAKFAST, availableQuantity: 0 },
+    { id: FOODS.BUNA, name: 'Ethiopian Coffee (Buna)', description: 'Traditional jebena coffee.', price: '60.00', categoryId: CATEGORIES.DRINKS, availableQuantity: null },
+    { id: FOODS.MANGO_JUICE, name: 'Fresh Mango Juice', description: 'Freshly blended mango juice.', price: '120.00', categoryId: CATEGORIES.DRINKS, availableQuantity: 15 },
+    { id: FOODS.BAKLAVA, name: 'Baklava', description: 'Honey and pistachio baklava.', price: '150.00', categoryId: CATEGORIES.DESSERTS, availableQuantity: 10 },
+    { id: FOODS.RICE_PUDDING, name: 'Rice Pudding', description: 'Creamy spiced rice pudding.', price: '130.00', categoryId: CATEGORIES.DESSERTS, availableQuantity: null },
   ];
   for (const food of foods) {
     await prisma.food.upsert({ where: { id: food.id }, create: food, update: food });
   }
 
-  // BranchFoodOverride (6) — unique per (foodId, branchId).
-  const overrides = [
-    { foodId: FOODS.DORO_WAT, branchId: BRANCHES.MAIN, price: '480.00', isManuallyAvailable: true, isStockOut: false },
-    { foodId: FOODS.TIBS, branchId: BRANCHES.MAIN, price: null, isManuallyAvailable: false, isStockOut: false },
-    { foodId: FOODS.BUNA, branchId: BRANCHES.MAIN, price: '50.00', isManuallyAvailable: true, isStockOut: false },
-    { foodId: FOODS.DORO_WAT, branchId: BRANCHES.PIASSA, price: null, isManuallyAvailable: true, isStockOut: true },
-    { foodId: FOODS.MANGO_JUICE, branchId: BRANCHES.PIASSA, price: '140.00', isManuallyAvailable: false, isStockOut: false },
-    { foodId: FOODS.FUL, branchId: BRANCHES.CMC, price: '200.00', isManuallyAvailable: true, isStockOut: false },
+  // Ingredient (6) + opening stock movements
+  const ingredients = [
+    { id: INGREDIENTS.TEFF, name: 'Teff Flour', unit: 'kg', description: 'Stone-ground white teff', stock: '40.000', minimum: '10.000', unitCost: '85.00' },
+    { id: INGREDIENTS.CHICKEN, name: 'Chicken', unit: 'kg', description: 'Fresh whole chicken', stock: '3.000', minimum: '5.000', unitCost: '420.00' },
+    { id: INGREDIENTS.BEEF, name: 'Beef', unit: 'kg', description: 'Boneless beef cubes', stock: '0.000', minimum: '5.000', unitCost: '650.00' },
+    { id: INGREDIENTS.BERBERE, name: 'Berbere Spice', unit: 'kg', description: 'Ethiopian chili blend', stock: '8.000', minimum: '2.000', unitCost: '300.00' },
+    { id: INGREDIENTS.COFFEE, name: 'Coffee Beans', unit: 'kg', description: 'Yirgacheffe arabica', stock: '12.000', minimum: '3.000', unitCost: '900.00' },
+    { id: INGREDIENTS.MANGO, name: 'Mango', unit: 'pcs', description: 'Ripe mangoes', stock: '25.000', minimum: '10.000', unitCost: '40.00' },
   ];
-  for (const override of overrides) {
-    await prisma.branchFoodOverride.upsert({
-      where: { foodId_branchId: { foodId: override.foodId, branchId: override.branchId } },
-      create: override,
-      update: override,
+  for (const ingredient of ingredients) {
+    await prisma.ingredient.upsert({ where: { id: ingredient.id }, create: ingredient, update: ingredient });
+    await prisma.stockMovement.upsert({
+      where: { id: `60000000-0000-4000-8000-00000000000${ingredient.id.slice(-1)}` },
+      create: {
+        id: `60000000-0000-4000-8000-00000000000${ingredient.id.slice(-1)}`,
+        ingredientId: ingredient.id,
+        type: 'PURCHASE',
+        quantityChanged: ingredient.stock,
+        previousQuantity: '0',
+        newQuantity: ingredient.stock,
+        reason: 'Opening stock',
+        userName: 'Admin',
+      },
+      update: {},
     });
   }
 
-  // BranchSettings (3) — unique per branchId.
-  const branchSettings = [
-    { branchId: BRANCHES.MAIN, taxRate: '15.00', deliveryFee: '50.00', cashEnabled: true, cardEnabled: true, mobileEnabled: true },
-    { branchId: BRANCHES.PIASSA, taxRate: '15.00', deliveryFee: '80.00', cashEnabled: true, cardEnabled: false, mobileEnabled: true },
-    { branchId: BRANCHES.CMC, taxRate: '15.00', deliveryFee: '65.00', cashEnabled: false, cardEnabled: true, mobileEnabled: true },
+  // RestaurantTable (6)
+  const tables = [
+    { id: TABLES.T01, name: 'T01', seats: 2, status: 'AVAILABLE', section: 'Main Hall' },
+    { id: TABLES.T02, name: 'T02', seats: 4, status: 'OCCUPIED', section: 'Main Hall' },
+    { id: TABLES.T03, name: 'T03', seats: 6, status: 'AVAILABLE', section: 'Terrace' },
+    { id: TABLES.P01, name: 'P01', seats: 4, status: 'RESERVED', section: 'Private' },
+    { id: TABLES.C01, name: 'C01', seats: 2, status: 'CLEANING', section: 'Main Hall' },
+    { id: TABLES.C02, name: 'C02', seats: 8, status: 'AVAILABLE', section: 'Terrace' },
   ];
-  for (const settings of branchSettings) {
-    await prisma.branchSettings.upsert({
-      where: { branchId: settings.branchId },
-      create: settings,
-      update: settings,
+  for (const table of tables) {
+    await prisma.restaurantTable.upsert({ where: { id: table.id }, create: table, update: table });
+  }
+
+  // Reservation (3)
+  const now = Date.now();
+  const reservations = [
+    {
+      id: '70000000-0000-4000-8000-000000000001',
+      tableId: TABLES.P01,
+      customerName: 'Sara Tesfaye',
+      customerPhone: '+251911000001',
+      partySize: 4,
+      reservationAt: new Date(now + 2 * 60 * 60 * 1000),
+      durationMinutes: 90,
+      status: 'CONFIRMED',
+      notes: 'Window seat if possible',
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000002',
+      tableId: TABLES.T01,
+      customerName: 'Yonas Bekele',
+      customerPhone: '+251911000002',
+      partySize: 2,
+      reservationAt: new Date(now + 26 * 60 * 60 * 1000),
+      durationMinutes: 60,
+      status: 'PENDING',
+    },
+    {
+      id: '70000000-0000-4000-8000-000000000003',
+      tableId: TABLES.T03,
+      customerName: 'Meron Alemayehu',
+      customerPhone: '+251911000003',
+      partySize: 6,
+      reservationAt: new Date(now - 60 * 60 * 1000),
+      durationMinutes: 120,
+      status: 'COMPLETED',
+    },
+  ];
+  for (const reservation of reservations) {
+    await prisma.reservation.upsert({ where: { id: reservation.id }, create: reservation, update: reservation });
+  }
+
+  // Review (2, approved demo reviews for the seeded completed order)
+  for (const review of DEMO_REVIEWS) {
+    await prisma.review.upsert({
+      where: { id: review.id },
+      create: { ...review, status: 'APPROVED' },
+      update: { ...review, status: 'APPROVED' },
     });
   }
 
-  // Settings — singleton row (id "default"); only one row can ever exist.
-  const settings = {
-    id: 'default',
-    name: 'Arif Food',
-    phone: '+251 11 551 0000',
-    address: 'Bole, Addis Ababa',
-    currency: 'ETB',
-    taxRate: '15.00',
-    dineInEnabled: true,
-    takeawayEnabled: true,
-    deliveryEnabled: true,
-    deliveryFee: '50.00',
-    cashEnabled: true,
-    cardEnabled: true,
-    mobileEnabled: true,
-    lowStockMinimum: '5.000',
-    maxDeliveryDistanceKm: '15.00',
-    minDeliveryOrderAmount: '0.00',
-    restaurantLat: '9.005401',
-    restaurantLng: '38.763611',
-  };
-  await prisma.settings.upsert({ where: { id: settings.id }, create: settings, update: settings });
-
-  const counts = {
-    Branch: await prisma.branch.count(),
-    Category: await prisma.category.count(),
-    Food: await prisma.food.count(),
-    BranchFoodOverride: await prisma.branchFoodOverride.count(),
-    BranchSettings: await prisma.branchSettings.count(),
-    Settings: await prisma.settings.count(),
-  };
-  console.log('Catalog seed complete:', counts);
+  console.log('Catalog seed complete: Settings 1, Category 4, Food 8, Ingredient 6, StockMovement 6, RestaurantTable 6, Reservation 3, Review 2');
 }
 
 main()
-  .catch((error) => {
-    console.error('Catalog seed failed:', error);
-    process.exitCode = 1;
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();
