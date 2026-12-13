@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Calendar, Users, Clock, Trash2, CheckCircle2 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
@@ -11,6 +11,7 @@ import Input from "../../../shared/components/ui/Input";
 import Select from "../../../shared/components/ui/Select";
 import ConfirmDialog from "../../../shared/components/ui/ConfirmDialog";
 import Modal from "../../../shared/components/ui/Modal";
+import StatCard from "../../../shared/components/ui/StatCard";
 import {
   listReservations,
   createReservation,
@@ -20,7 +21,8 @@ import {
   type CreateReservationInput,
 } from "../api/reservationsApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
+import { listTables } from "../../tables/api/tablesApi";
+import type { RestaurantTable } from "../../tables/types";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pending",
@@ -54,6 +56,8 @@ export default function ReservationsPage() {
   const [reservationDate, setReservationDate] = useState("");
   const [reservationTime, setReservationTime] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
+  const [tables, setTables] = useState<RestaurantTable[]>([]);
+  const [tableId, setTableId] = useState("");
 
   async function fetchReservations() {
     try {
@@ -69,6 +73,12 @@ export default function ReservationsPage() {
 
   useEffect(() => {
     void fetchReservations();
+    listTables()
+      .then((loaded) => {
+        setTables(loaded);
+        if (loaded.length > 0) setTableId((prev) => prev || loaded[0].id);
+      })
+      .catch(console.error);
   }, []);
 
   function resetForm() {
@@ -91,18 +101,18 @@ export default function ReservationsPage() {
       const data: CreateReservationInput = {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
+        tableId: tableId || tables[0]?.id || "",
         partySize: parseInt(partySize, 10),
-        reservationDate,
-        reservationTime,
+        reservationAt: new Date(`${reservationDate}T${reservationTime || "12:00"}`).toISOString(),
         specialRequests: specialRequests.trim() || undefined,
       };
       if (editing) {
         await updateReservation(editing.id, {
           customerName: data.customerName,
           customerPhone: data.customerPhone,
+          tableId: data.tableId,
           partySize: data.partySize,
-          reservationDate: data.reservationDate,
-          reservationTime: data.reservationTime,
+          reservationAt: data.reservationAt,
           specialRequests: data.specialRequests,
         });
       } else {
@@ -301,6 +311,16 @@ export default function ReservationsPage() {
               onChange={(e) => setReservationDate(e.target.value)}
             />
           </div>
+          <Select
+            id="tableId"
+            label="Table"
+            options={tables.map((tb) => ({
+              value: tb.id,
+              label: `${tb.name} (${tb.seats} seats)`,
+            }))}
+            value={tableId}
+            onChange={(e) => setTableId(e.target.value)}
+          />
           <div className="grid grid-cols-2 gap-3">
             <Input
               id="reservationTime"
@@ -320,7 +340,7 @@ export default function ReservationsPage() {
                 { value: "cancelled", label: STATUS_LABEL.cancelled },
               ]}
               value={editing?.status ?? "pending"}
-              onChange={(e) => {
+              onChange={() => {
                 // Handled via update
               }}
             />

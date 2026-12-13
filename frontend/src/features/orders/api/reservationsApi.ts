@@ -97,9 +97,10 @@ function mapReservation(raw: RawReservation): Reservation {
 function toPayload(data: CreateReservationInput | UpdateReservationInput) {
   const { specialRequests, ...rest } = data as CreateReservationInput &
     UpdateReservationInput;
+  const status = (data as UpdateReservationInput).status;
   return {
     ...rest,
-    ...(data.status ? { status: data.status.toUpperCase() } : {}),
+    ...(status ? { status: status.toUpperCase() } : {}),
     ...(specialRequests ? { notes: specialRequests } : {}),
   };
 }

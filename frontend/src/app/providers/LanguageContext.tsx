@@ -37,7 +37,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const t = (key: TranslationKey, fallback?: string): string => {
     const dict = translations[language];
     if (dict && key in dict) {
-      return dict[key];
+      return (dict as Record<string, string>)[key];
     }
     // Fallback to English, then provided fallback, then key itself
     return translations.en[key] ?? fallback ?? key;

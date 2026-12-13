@@ -172,6 +172,7 @@ export default function CartPage() {
     try {
       const order = await createOrder({
         type: orderType,
+        tableId: orderType === "dine-in" ? assignedTable?.id : undefined,
         partySize: orderType === "dine-in" ? partySize : undefined,
         addressId: orderType === "delivery" ? selectedAddressId : undefined,
         pickupInstructions: orderType === "takeaway" ? pickupInstructions : undefined,

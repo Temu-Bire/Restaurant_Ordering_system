@@ -30,7 +30,7 @@ import { formatCurrency, formatCurrencyWhole } from "../../../shared/utils/forma
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 import type { Order } from "../../orders/types";
 
-export default function BranchManagerDashboardPage() {
+export default function AdminDashboardPage() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState<Period>("weekly");
   const [data, setData] = useState<AdminDashboardData | null>(null);
@@ -57,32 +57,32 @@ export default function BranchManagerDashboardPage() {
   return (
     <>
       <PageHeader
-        title="Branch Manager Dashboard"
-        description="Branch performance, sales, inventory, and operations overview"
+        title="Admin Dashboard"
+        description="Restaurant sales, inventory, and operations overview"
       />
 
       {/* Top Controls: Period selector + Quick Actions */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Link to="/branch-manager/reports">
+          <Link to="/admin/reports">
             <Button size="sm" className="inline-flex items-center gap-1.5">
               <BarChart3 className="size-4" />
               <span>Full Reports →</span>
             </Button>
           </Link>
-          <Link to="/branch-manager/inventory">
+          <Link to="/admin/inventory">
             <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
               <Package className="size-4" />
               <span>Manage Inventory</span>
             </Button>
           </Link>
-          <Link to="/branch-manager/staff">
+          <Link to="/admin/staff">
             <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
               <Users className="size-4" />
               <span>Staff Management</span>
             </Button>
           </Link>
-          <Link to="/branch-manager/alerts">
+          <Link to="/admin/alerts">
             <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
               <AlertTriangle className="size-4" />
               <span>Alerts History</span>
@@ -112,7 +112,7 @@ export default function BranchManagerDashboardPage() {
                   <p className="text-[11px] opacity-80">Immediate restocking required for recipes</p>
                 </div>
               </div>
-              <Link to="/branch-manager/inventory" className="font-bold underline text-xs">
+              <Link to="/admin/inventory" className="font-bold underline text-xs">
                 Restock →
               </Link>
             </div>
@@ -127,7 +127,7 @@ export default function BranchManagerDashboardPage() {
                   <p className="text-[11px] opacity-80">Approaching minimum reorder threshold</p>
                 </div>
               </div>
-              <Link to="/branch-manager/inventory" className="font-bold underline text-xs">
+              <Link to="/admin/inventory" className="font-bold underline text-xs">
                 Review →
               </Link>
             </div>
@@ -141,7 +141,7 @@ export default function BranchManagerDashboardPage() {
                 <p className="text-[11px] text-muted">Kitchen preparation and fulfillment active</p>
               </div>
             </div>
-            <Link to="/branch-manager/orders" className="font-bold text-primary underline text-xs">
+            <Link to="/admin/orders" className="font-bold text-primary underline text-xs">
               Live Orders →
             </Link>
           </div>
@@ -154,7 +154,7 @@ export default function BranchManagerDashboardPage() {
                 <p className="text-[11px] text-muted">Floor management active</p>
               </div>
             </div>
-            <Link to="/branch-manager/tables" className="font-bold text-blue-500 underline text-xs">
+            <Link to="/admin/tables" className="font-bold text-blue-500 underline text-xs">
               Floor View →
             </Link>
           </div>
@@ -199,7 +199,7 @@ export default function BranchManagerDashboardPage() {
             title={report.chartTitle}
             action={
               <Link
-                to="/branch-manager/reports"
+                to="/admin/reports"
                 className="text-[13px] font-semibold text-primary hover:underline"
               >
                 Detailed Reports →
@@ -240,7 +240,7 @@ export default function BranchManagerDashboardPage() {
           <Card
             title="Top Selling Menu Dishes (Today)"
             action={
-              <Link to="/branch-manager/menu" className="text-xs font-semibold text-primary hover:underline">
+              <Link to="/admin/menu" className="text-xs font-semibold text-primary hover:underline">
                 Menu Management →
               </Link>
             }
@@ -277,7 +277,7 @@ export default function BranchManagerDashboardPage() {
           <Card
             title="Table Availability"
             action={
-              <Link to="/branch-manager/tables" className="text-xs font-semibold text-primary hover:underline">
+              <Link to="/admin/tables" className="text-xs font-semibold text-primary hover:underline">
                 Tables →
               </Link>
             }
@@ -315,7 +315,7 @@ export default function BranchManagerDashboardPage() {
           <Card
             title="Delivery Overview (Today)"
             action={
-              <Link to="/branch-manager/settings" className="text-xs font-semibold text-primary hover:underline">
+              <Link to="/admin/settings" className="text-xs font-semibold text-primary hover:underline">
                 Configure →
               </Link>
             }
@@ -350,7 +350,7 @@ export default function BranchManagerDashboardPage() {
             title={t("lowStockAlerts")}
             action={
               <Link
-                to="/branch-manager/inventory"
+                to="/admin/inventory"
                 className="text-xs font-semibold text-primary hover:underline"
               >
                 Inventory →
@@ -414,7 +414,7 @@ export default function BranchManagerDashboardPage() {
             <p className="text-xs text-muted">Read-only overview of incoming and active restaurant orders</p>
           </div>
           <Link
-            to="/branch-manager/orders"
+            to="/admin/orders"
             className="text-xs font-semibold text-primary hover:underline"
           >
             View All Orders →

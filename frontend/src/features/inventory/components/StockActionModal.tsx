@@ -131,7 +131,7 @@ export default function StockActionModal({
         <div className="flex items-center justify-between rounded-xl border border-border bg-surface-secondary/40 p-3 text-xs">
           <div>
             <span className="font-bold text-foreground block">{item.name}</span>
-            <span className="text-muted">SKU: {item.sku || "N/A"} · Category: {item.category}</span>
+            <span className="text-muted">Unit: {item.unit} � Status: {item.stockStatus.replace("_", " ")}</span>
           </div>
           <div className="text-right">
             <span className="text-muted block">Current Stock</span>

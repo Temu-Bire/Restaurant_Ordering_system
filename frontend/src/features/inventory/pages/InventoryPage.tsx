@@ -7,7 +7,6 @@ import {
   Coins,
   Tag,
   History,
-  ChefHat,
   Plus,
   Trash,
   SlidersHorizontal,
@@ -16,7 +15,6 @@ import {
   Pause,
   Play,
   Trash2,
-  MapPin,
   AlertCircle,
 } from "lucide-react";
 
@@ -25,19 +23,15 @@ import Badge from "../../../shared/components/ui/Badge";
 import Button from "../../../shared/components/ui/Button";
 import Card from "../../../shared/components/ui/Card";
 import FilterTabs from "../../../shared/components/ui/FilterTabs";
-import Select from "../../../shared/components/ui/Select";
 import ConfirmDialog from "../../../shared/components/ui/ConfirmDialog";
 import StatCard from "../../../shared/components/ui/StatCard";
-import RecipeEditor from "../components/RecipeEditor";
 import StockBar from "../components/StockBar";
 import ItemFormModal from "../components/ItemFormModal";
 import StockActionModal, { type StockActionMode } from "../components/StockActionModal";
 import StockMovementHistoryModal from "../components/StockMovementHistoryModal";
 import {
-  INVENTORY_CATEGORY_LABEL,
   type CreateInventoryItemInput,
   type Ingredient,
-  type RecipeLine,
   type StockStatus,
 } from "../types";
 import {
@@ -50,26 +44,19 @@ import {
   recordWaste,
   stockCount,
   manualAdjustment,
-  listRecipes,
-  saveRecipe,
 } from "../api/inventoryApi";
-import { listFoods } from "../../menu/api/menuApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
-import type { FoodItem } from "../../menu/types";
 
 type StockFilter = "all" | StockStatus;
 
 export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<Ingredient[]>([]);
-  const [recipes, setRecipes] = useState<Record<string, RecipeLine[]>>({});
-  const [foods, setFoods] = useState<FoodItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters & Search
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
 
   // Modals state
@@ -79,7 +66,6 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
   const [actionItem, setActionItem] = useState<{ item: Ingredient; mode: StockActionMode } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedIngredientForHistory, setSelectedIngredientForHistory] = useState<string | undefined>(undefined);
-  const [showRecipeEditor, setShowRecipeEditor] = useState(false);
 
   const [notice, setNotice] = useState("");
   const [errorNotice, setErrorNotice] = useState("");
@@ -89,24 +75,8 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
   async function loadData() {
     setLoading(true);
     try {
-      const [ingList, recList] = await Promise.all([listIngredients(), listRecipes()]);
+      const ingList = await listIngredients();
       setItems(ingList);
-      setRecipes(recList);
-
-      if (isAdmin) {
-        const apifoods = await listFoods();
-        setFoods(
-          apifoods.map((f) => ({
-            id: f.id,
-            name: f.name,
-            price: f.price,
-            category: f.category.name.toLowerCase(),
-            description: f.description ?? undefined,
-            gradient: "from-orange-400 to-orange-600",
-            available: f.isAvailable,
-          }))
-        );
-      }
     } catch (err) {
       console.error("Failed to load inventory data", err);
     } finally {
@@ -130,13 +100,12 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
     const matchesSearch =
       !q ||
       i.name.toLowerCase().includes(q) ||
-      i.sku.toLowerCase().includes(q) ||
-      (i.storageLocation ?? "").toLowerCase().includes(q);
+      (i.description ?? "").toLowerCase().includes(q) ||
+      i.unit.toLowerCase().includes(q);
 
-    const matchesCategory = categoryFilter === "all" || i.category === categoryFilter;
     const matchesStock = stockFilter === "all" || i.stockStatus === stockFilter;
 
-    return matchesSearch && matchesCategory && matchesStock;
+    return matchesSearch && matchesStock;
   });
 
   // Handlers for Add/Edit
@@ -183,17 +152,6 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
     }
   }
 
-  async function handleSaveRecipe(foodId: string, lines: RecipeLine[]) {
-    try {
-      await saveRecipe(foodId, lines);
-      setRecipes((prev) => ({ ...prev, [foodId]: lines }));
-      setNotice("Recipe saved successfully");
-      setTimeout(() => setNotice(""), 3000);
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
   // Stock action helpers
   async function handleReceive(id: string, data: { quantity: number; costPerUnit?: number; notes?: string }) {
     const updated = await receiveStock(id, data);
@@ -229,7 +187,7 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
         title={t("navInventory")}
         description={
           isAdmin
-            ? "Manage restaurant food supplies, recipes, stock audits, and movement logs"
+            ? "Manage restaurant food supplies, stock audits, and movement logs"
             : "Monitor kitchen inventory, record receiving, waste, and stock counting"
         }
       />
@@ -301,22 +259,6 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
             onChange={(e) => setSearch(e.target.value)}
             className="w-full sm:w-64 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-foreground placeholder:text-muted focus:outline-hidden focus:ring-1 focus:ring-primary shadow-xs"
           />
-
-          <div className="w-40">
-            <Select
-              id="cat-select"
-              value={categoryFilter}
-              options={[
-                { value: "all", label: "All Categories" },
-                { value: "ingredients", label: "Ingredients" },
-                { value: "beverages", label: "Beverages" },
-                { value: "dry_goods", label: "Dry Goods" },
-                { value: "packaging", label: "Packaging" },
-                { value: "supplies", label: "Supplies" },
-              ]}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            />
-          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -334,17 +276,7 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
           </Button>
 
           {isAdmin && (
-            <>
-              <Button
-                variant={showRecipeEditor ? "outline" : "secondary"}
-                size="sm"
-                onClick={() => setShowRecipeEditor(!showRecipeEditor)}
-                className="inline-flex items-center gap-1.5"
-              >
-                <ChefHat className="size-4" />
-                <span>{showRecipeEditor ? "Hide Recipes" : "Recipe Editor"}</span>
-              </Button>
-              <Button
+            <Button
                 size="sm"
                 onClick={() => {
                   setEditingItem(null);
@@ -355,7 +287,6 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
                 <Plus className="size-4" />
                 <span>Add Item</span>
               </Button>
-            </>
           )}
         </div>
       </div>
@@ -376,29 +307,17 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
 
       {/* Main Content Area */}
       <div className="space-y-6">
-        {showRecipeEditor && isAdmin && (
-          <Card title="Menu Recipe & Automatic Consumption Mapping" className="rounded-2xl shadow-xs">
-            <RecipeEditor
-              foods={foods}
-              ingredients={items}
-              initialRecipes={recipes}
-              onSave={handleSaveRecipe}
-            />
-          </Card>
-        )}
-
         {/* Inventory Items Table */}
         <Card className="rounded-2xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-surface-secondary/60 text-muted font-bold border-b border-border">
                 <tr>
-                  <th className="py-3 px-4">Item & Code</th>
-                  <th className="py-3 px-3">Category</th>
+                  <th className="py-3 px-4">Item</th>
                   <th className="py-3 px-3">Stock Level</th>
                   <th className="py-3 px-3">Min. Threshold</th>
                   {isAdmin && <th className="py-3 px-3">Unit Cost</th>}
-                  <th className="py-3 px-3">Location / Expiry</th>
+                  <th className="py-3 px-3">Description</th>
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -406,13 +325,13 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
               <tbody className="divide-y divide-border">
                 {loading ? (
                   <tr>
-                    <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-muted">
+                    <td colSpan={isAdmin ? 7 : 6} className="py-12 text-center text-muted">
                       Loading inventory items...
                     </td>
                   </tr>
                 ) : visible.length === 0 ? (
                   <tr>
-                    <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-muted">
+                    <td colSpan={isAdmin ? 7 : 6} className="py-12 text-center text-muted">
                       No inventory items match your search.
                     </td>
                   </tr>
@@ -437,12 +356,7 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
                         <td className="py-3 px-4">
                           <p className="font-bold text-foreground text-sm">{item.name}</p>
                           <span className="font-mono text-[10px] text-muted">
-                            SKU: {item.sku}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="rounded-lg bg-surface-secondary px-2 py-0.5 text-[11px] font-semibold text-muted">
-                            {INVENTORY_CATEGORY_LABEL[item.category] ?? item.category}
+                            per {item.unit}
                           </span>
                         </td>
                         <td className="py-3 px-3">
@@ -464,19 +378,7 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
                           </td>
                         )}
                         <td className="py-3 px-3 text-muted">
-                          {item.storageLocation ? (
-                            <span className="truncate max-w-[120px] text-foreground font-medium inline-flex items-center gap-1">
-                              <MapPin className="size-3 shrink-0 text-muted" />
-                              <span>{item.storageLocation}</span>
-                            </span>
-                          ) : (
-                            <span className="text-[11px]">—</span>
-                          )}
-                          {item.expiryDate && (
-                            <span className="block text-[10px]">
-                              Exp: {new Date(item.expiryDate).toLocaleDateString()}
-                            </span>
-                          )}
+                          <span className="truncate max-w-[160px] inline-block text-foreground font-medium">{item.description ?? "�"}</span>
                         </td>
                         <td className="py-3 px-3">
                           <Badge variant={statusBadgeVariant} className="font-bold text-[10px] uppercase">

@@ -43,7 +43,7 @@ export default function UserFormModal({
     password?: string;
   }>({});
 
-  const locked = user?.role === Role.SUPER_ADMIN;
+  const locked = user?.role === Role.ADMIN;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

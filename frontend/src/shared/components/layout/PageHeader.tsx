@@ -1,15 +1,18 @@
+import type { ReactNode } from "react";
 import Topbar, { type SearchProps } from "./Topbar";
 
 interface PageHeaderProps {
   title: string;
   description?: string;
   search?: SearchProps;
+  action?: ReactNode;
 }
 
 export default function PageHeader({
   title,
   description,
   search,
+  action,
 }: PageHeaderProps) {
   return (
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -20,7 +23,10 @@ export default function PageHeader({
         )}
       </div>
 
-      <Topbar search={search} />
+      <div className="flex items-center gap-2">
+        {action}
+        <Topbar search={search} />
+      </div>
     </header>
   );
 }

@@ -51,8 +51,9 @@ export class ReportsController {
   async getAdminDashboard(
     @CurrentUser() user: JwtPayload,
     @Headers('authorization') authorization?: string,
+    @Query('period') period?: string,
   ): Promise<any> {
-    return this.reportsService.getAdminDashboard(user.sub, user.globalRole, authorization);
+    return this.reportsService.getAdminDashboard(user.sub, user.globalRole, authorization, period ?? 'weekly');
   }
 
   @Get('dashboard/staff')

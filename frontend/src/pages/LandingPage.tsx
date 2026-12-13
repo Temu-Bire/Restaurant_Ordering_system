@@ -4,7 +4,6 @@ import { HOME_BY_ROLE, Role } from "../app/paths";
 import PublicFooter from "../shared/components/layout/PublicFooter";
 import PublicNavbar from "../shared/components/layout/PublicNavbar";
 import { useAuth } from "../features/auth/hooks/useAuth";
-import { useBranch } from "../features/branches/hooks/useBranch";
 import { useCart } from "../features/cart/hooks/useCart";
 import {
   listFoods,
@@ -22,7 +21,6 @@ import DishDetailModal from "./landing/components/DishDetailModal";
 export default function LandingPage() {
   const { user } = useAuth();
   const { addItem } = useCart();
-  const { selectedBranchId } = useBranch();
   const navigate = useNavigate();
 
   // Track added items for visual feedback animation
@@ -35,7 +33,7 @@ export default function LandingPage() {
   const [dishes, setDishes] = useState<DishItem[]>([]);
 
   useEffect(() => {
-    listFoods({ branchId: selectedBranchId ?? undefined })
+    listFoods()
       .then((apiItems: ApiFood[]) => {
         if (apiItems && apiItems.length > 0) {
           const mapped: DishItem[] = apiItems
@@ -67,7 +65,7 @@ export default function LandingPage() {
         }
       })
       .catch((err) => console.log("Using signature Ethiopian menu fallback:", err));
-  }, [selectedBranchId]);
+  }, []);
 
   const handleStartOrdering = () => {
     if (!user) {

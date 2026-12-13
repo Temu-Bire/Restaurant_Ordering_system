@@ -70,6 +70,7 @@ export default function StockMovementHistoryModal({
   );
 
   const badgeVariantForType: Record<MovementType, BadgeVariant> = {
+    PURCHASE: "ok",
     RECEIVE: "ok",
     WASTE: "low",
     COUNT: "confirmed",

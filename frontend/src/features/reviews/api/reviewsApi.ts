@@ -189,7 +189,7 @@ export async function getStaffReviewSummary(): Promise<StaffReviewSummary> {
         const s = await api.catalog.get<RawSummary>(`/reviews/summary/${foodId}`, {
           auth: false,
         });
-        return { foodId, foodName: names.get(foodId) ?? "Dish", ...s };
+        return { ...s, foodId, foodName: names.get(foodId) ?? "Dish" };
       } catch {
         return null;
       }

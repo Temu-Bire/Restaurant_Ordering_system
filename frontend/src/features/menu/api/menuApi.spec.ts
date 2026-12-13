@@ -4,7 +4,6 @@ import {
   listFoods,
   listFoodsPaginated,
   updateFoodAvailability,
-  setBranchFoodOverride,
   createCategory,
   updateCategory,
   mapApiFoodToFoodItem,
@@ -41,6 +40,7 @@ describe("menuApi (catalog-service)", () => {
       isAvailable: true,
       isManuallyAvailable: true,
       isStockOut: false,
+      availableQuantity: 12,
       categoryId: "cat-1",
       category: { id: "cat-1", name: "Stews" },
     };
@@ -50,12 +50,11 @@ describe("menuApi (catalog-service)", () => {
       meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
     });
 
-    const foods = await listFoods({ branchId: "branch-1" });
+    const foods = await listFoods();
 
-    expect(api.catalog.get).toHaveBeenCalledWith(
-      "/menu?limit=100&branchId=branch-1",
-      { auth: false, branchId: "branch-1" }
-    );
+    expect(api.catalog.get).toHaveBeenCalledWith("/menu?limit=100", {
+      auth: false,
+    });
     expect(foods).toEqual([mockItem]);
   });
 
@@ -68,35 +67,19 @@ describe("menuApi (catalog-service)", () => {
     const res = await listFoodsPaginated({ page: 2, limit: 10, search: "tibs" });
     expect(api.catalog.get).toHaveBeenCalledWith(
       "/menu?page=2&limit=10&search=tibs",
-      { auth: false, branchId: undefined }
+      { auth: false }
     );
     expect(res.meta.totalPages).toBe(2);
   });
 
-  it("calls /menu/:id/manual-availability with branchId and isManuallyAvailable", async () => {
+  it("calls /menu/:id/manual-availability with isManuallyAvailable", async () => {
     vi.mocked(api.catalog.patch).mockResolvedValueOnce({ id: "food-1" });
 
-    await updateFoodAvailability("food-1", false, "branch-1");
+    await updateFoodAvailability("food-1", false);
 
     expect(api.catalog.patch).toHaveBeenCalledWith(
-      "/menu/food-1/manual-availability?branchId=branch-1",
-      { isManuallyAvailable: false },
-      { branchId: "branch-1" }
-    );
-  });
-
-  it("calls /menu/:id/branch-override with branchId and override payload", async () => {
-    vi.mocked(api.catalog.patch).mockResolvedValueOnce({ id: "food-1" });
-
-    await setBranchFoodOverride("food-1", "branch-1", {
-      price: 400,
-      isManuallyAvailable: true,
-    });
-
-    expect(api.catalog.patch).toHaveBeenCalledWith(
-      "/menu/food-1/branch-override?branchId=branch-1",
-      { price: 400, isManuallyAvailable: true },
-      { branchId: "branch-1" }
+      "/menu/food-1/manual-availability",
+      { isManuallyAvailable: false }
     );
   });
 
@@ -139,6 +122,7 @@ describe("menuApi (catalog-service)", () => {
       isAvailable: false,
       isManuallyAvailable: true,
       isStockOut: true,
+      availableQuantity: 0,
       categoryId: "cat-1",
       category: { id: "cat-1", name: "Stews" },
     });
@@ -146,6 +130,7 @@ describe("menuApi (catalog-service)", () => {
     expect(mapped.globalPrice).toBe(180);
     expect(mapped.isManuallyAvailable).toBe(true);
     expect(mapped.isStockOut).toBe(true);
+    expect(mapped.availableQuantity).toBe(0);
     expect(mapped.imageUrl).toBe("http://localhost:3012/uploads/menu/shiro.png");
   });
 });

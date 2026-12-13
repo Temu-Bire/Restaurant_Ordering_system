@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { X, CheckCircle, XCircle, Building2 } from "lucide-react";
+import { X, CheckCircle, XCircle } from "lucide-react";
 import Input from "../../../shared/components/ui/Input";
 import FilterTabs from "../../../shared/components/ui/FilterTabs";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { useBranch } from "../../branches/hooks/useBranch";
 import {
   listFoods,
   listCategories,
@@ -21,8 +20,6 @@ interface StaffAvailabilityControlsProps {
 
 export default function StaffAvailabilityControls({ compact = false }: StaffAvailabilityControlsProps) {
   const { t } = useTranslation();
-  const { branches, selectedBranchId, selectedBranch, setSelectedBranchId, canSwitchBranch } =
-    useBranch();
   const [items, setItems] = useState<FoodItem[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [filter, setFilter] = useState("all");
@@ -36,7 +33,7 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
     try {
       setLoading(true);
       const [foods, cats] = await Promise.all([
-        listFoods({ branchId: selectedBranchId ?? undefined }),
+        listFoods(),
         listCategories(),
       ]);
       setItems(foods.map(mapApiFoodToFoodItem));
@@ -46,18 +43,13 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
     } finally {
       setLoading(false);
     }
-  }, [selectedBranchId]);
+  }, []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
   async function toggleAvailability(food: FoodItem) {
-    if (!selectedBranchId) {
-      setBanner("No branch selected. Please select a branch first.");
-      return;
-    }
-
     const next = !(food.isManuallyAvailable ?? food.available);
     setUpdatingId(food.id);
     // Optimistic update
@@ -74,7 +66,7 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
     );
 
     try {
-      await updateFoodAvailability(food.id, next, selectedBranchId);
+      await updateFoodAvailability(food.id, next);
       setBanner(`"${food.name}" is now marked as ${next ? "Available" : "Unavailable"}.`);
       setTimeout(() => setBanner(null), 3000);
     } catch (err) {
@@ -126,31 +118,6 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
         </div>
       )}
 
-      {branches.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-muted">
-            <Building2 className="size-3.5 text-primary" />
-            <span>Branch:</span>
-            <strong className="text-foreground">
-              {selectedBranch?.name ?? "Select branch"}
-            </strong>
-          </span>
-          {canSwitchBranch && branches.length > 1 && (
-            <select
-              aria-label="Select Branch"
-              value={selectedBranchId ?? ""}
-              onChange={(e) => setSelectedBranchId(e.target.value || null)}
-              className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1 text-xs font-semibold text-foreground outline-none"
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

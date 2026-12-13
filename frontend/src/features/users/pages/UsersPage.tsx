@@ -96,8 +96,7 @@ export default function UsersPage() {
             [Role.CUSTOMER]: "customer",
             [Role.WAITER]: "staff",
             [Role.CHEF]: "staff",
-            [Role.BRANCH_MANAGER]: "admin",
-            [Role.SUPER_ADMIN]: "admin",
+            [Role.ADMIN]: "admin",
           };
           return <Badge variant={roleBadgeMap[u.role] ?? "neutral"}>{ROLE_LABEL[u.role]}</Badge>;
         },
@@ -122,7 +121,7 @@ export default function UsersPage() {
           >
             <Pencil className="size-4" />
           </button>
-          {u.role !== Role.SUPER_ADMIN && (
+          {u.role !== Role.ADMIN && (
             <button
               onClick={() => deleteUser(u)}
               aria-label={`Delete ${u.name}`}
@@ -160,8 +159,7 @@ export default function UsersPage() {
             { value: Role.CUSTOMER, label: "Customers" },
             { value: Role.WAITER, label: "Waiters" },
             { value: Role.CHEF, label: "Chefs" },
-            { value: Role.BRANCH_MANAGER, label: "Branch Managers" },
-            { value: Role.SUPER_ADMIN, label: "Super Admins" },
+            { value: Role.ADMIN, label: "Admins" },
           ]}
         />
         <Button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5">

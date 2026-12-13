@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
-import { AlertCircle, Building2, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Button from "../../../shared/components/ui/Button";
@@ -8,20 +8,16 @@ import Checkbox from "../../../shared/components/ui/Checkbox";
 import Input from "../../../shared/components/ui/Input";
 import Select from "../../../shared/components/ui/Select";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { useBranch } from "../../branches/hooks/useBranch";
 import {
   orderTypeOptions,
   type OrderType,
 } from "../../orders/types";
 import {
-  getBranchSettings,
   getSettings,
-  updateBranchSettings,
   updateSettings,
   type Settings,
   type UpdateSettingsInput,
 } from "../api/settingsApi";
-import DeliveryManagementCard from "../../delivery/components/DeliveryManagementCard";
 
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
@@ -274,8 +270,8 @@ function OperationsForm({
             </span>
           </div>
           <p className="pt-1 text-[11px] text-muted">
-            Per-branch payment channels (Cash, Card, Mobile) can be configured in
-            Branch Settings below.
+            Payment methods are configured globally for the restaurant.
+
           </p>
         </div>
 
@@ -291,208 +287,6 @@ function OperationsForm({
           )}
         </div>
       </form>
-    </Card>
-  );
-}
-
-/* ---------- Per-Branch Settings Card ---------- */
-function BranchSettingsCard() {
-  const { branches, selectedBranchId, setSelectedBranchId } = useBranch();
-  const [branchId, setBranchId] = useState<string>(selectedBranchId ?? "");
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [taxRate, setTaxRate] = useState("15");
-  const [deliveryFee, setDeliveryFee] = useState("50");
-  const [cashEnabled, setCashEnabled] = useState(false);
-  const [cardEnabled, setCardEnabled] = useState(false);
-  const [mobileEnabled, setMobileEnabled] = useState(true);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (!branchId && branches.length > 0) {
-      setBranchId(selectedBranchId ?? branches[0].id);
-    }
-  }, [branchId, branches, selectedBranchId]);
-
-  useEffect(() => {
-    if (!branchId) return;
-    let active = true;
-    setLoading(true);
-    setError("");
-    setSaved(false);
-    getBranchSettings(branchId)
-      .then((s) => {
-        if (!active) return;
-        setTaxRate(String(s.taxRate));
-        setDeliveryFee(String(s.deliveryFee));
-        setCashEnabled(s.cashEnabled);
-        setCardEnabled(s.cardEnabled);
-        setMobileEnabled(s.mobileEnabled);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load branch settings"
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [branchId]);
-
-  if (branches.length === 0) return null;
-
-  async function handleSave(e: FormEvent) {
-    e.preventDefault();
-    if (!branchId) return;
-    setError("");
-    setSaved(false);
-
-    const parsedTax = Number(taxRate);
-    const parsedFee = Number(deliveryFee);
-    if (Number.isNaN(parsedTax) || parsedTax < 0 || parsedTax > 100) {
-      setError("Branch tax rate must be between 0 and 100");
-      return;
-    }
-    if (Number.isNaN(parsedFee) || parsedFee < 0 || parsedFee > 10000) {
-      setError("Branch delivery fee must be between 0 and 10,000");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await updateBranchSettings(branchId, {
-        taxRate: parsedTax,
-        deliveryFee: parsedFee,
-        cashEnabled,
-        cardEnabled,
-        mobileEnabled,
-      });
-      setSaved(true);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to update branch settings"
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Card
-      title="Branch-Specific Settings"
-      description="Configure tax rate, delivery fee, and payment methods per branch"
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Building2 className="size-4 text-primary" />
-        <select
-          aria-label="Select Branch for Settings"
-          value={branchId}
-          onChange={(e) => {
-            setBranchId(e.target.value);
-            setSelectedBranchId(e.target.value || null);
-          }}
-          className="rounded-xl border border-border bg-surface-secondary px-3 py-2 text-xs font-semibold text-foreground outline-none focus:border-primary"
-        >
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {loading ? (
-        <p className="py-4 text-xs text-muted">Loading branch settings...</p>
-      ) : (
-        <form onSubmit={handleSave} className="space-y-4" noValidate>
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 p-2.5 text-xs font-semibold text-danger">
-              <AlertCircle className="size-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              id="branch-cfg-tax"
-              label="Branch Tax Rate (%)"
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              value={taxRate}
-              onChange={(e) => {
-                setTaxRate(e.target.value);
-                setSaved(false);
-              }}
-            />
-            <Input
-              id="branch-cfg-fee"
-              label="Branch Delivery Fee (ETB)"
-              type="number"
-              step="0.01"
-              min="0"
-              max="10000"
-              value={deliveryFee}
-              onChange={(e) => {
-                setDeliveryFee(e.target.value);
-                setSaved(false);
-              }}
-            />
-          </div>
-
-          <fieldset>
-            <legend className="mb-2 text-[13px] font-semibold">
-              Branch Payment Channels
-            </legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              <Checkbox
-                label="Mobile"
-                checked={mobileEnabled}
-                onChange={(e) => {
-                  setMobileEnabled(e.target.checked);
-                  setSaved(false);
-                }}
-              />
-              <Checkbox
-                label="Cash"
-                checked={cashEnabled}
-                onChange={(e) => {
-                  setCashEnabled(e.target.checked);
-                  setSaved(false);
-                }}
-              />
-              <Checkbox
-                label="Card"
-                checked={cardEnabled}
-                onChange={(e) => {
-                  setCardEnabled(e.target.checked);
-                  setSaved(false);
-                }}
-              />
-            </div>
-          </fieldset>
-
-          <div className="flex items-center gap-3">
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save Branch Settings"}
-            </Button>
-            {saved && (
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-success">
-                <CheckCircle2 className="size-4" />
-                <span>Branch settings saved.</span>
-              </span>
-            )}
-          </div>
-        </form>
-      )}
     </Card>
   );
 }
@@ -519,7 +313,7 @@ export default function SettingsPage() {
       <>
         <PageHeader
           title={t("navSettings")}
-          description="Restaurant system configuration & branch defaults"
+          description="Restaurant system configuration"
         />
         <div className="flex items-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-danger">
           <AlertCircle className="size-5 shrink-0" />
@@ -542,7 +336,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title={t("navSettings")}
-        description="Restaurant system configuration & branch defaults"
+        description="Restaurant system configuration"
       />
       <div className="space-y-6">
         <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -550,9 +344,6 @@ export default function SettingsPage() {
           <OperationsForm initial={settings} onSave={save} />
         </div>
 
-        <BranchSettingsCard />
-
-        <DeliveryManagementCard />
       </div>
     </>
   );

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
-  Building2,
+
   Camera,
   CheckCircle2,
   FolderCog,
   Pencil,
   Plus,
-  SlidersHorizontal,
+
   Trash2,
   X,
 } from "lucide-react";
@@ -24,7 +24,6 @@ import Input from "../../../shared/components/ui/Input";
 import Modal from "../../../shared/components/ui/Modal";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
-import { useBranch } from "../../branches/hooks/useBranch";
 import {
   createCategory,
   createFood,
@@ -33,13 +32,11 @@ import {
   listCategories,
   listFoods,
   mapApiFoodToFoodItem,
-  setBranchFoodOverride,
   updateCategory,
   updateFood,
   uploadFoodImage,
   type ApiCategory,
 } from "../api/menuApi";
-import BranchOverrideModal from "../components/BranchOverrideModal";
 import FoodFormModal, { type FoodFormData } from "../components/FoodForm";
 import type { FoodItem } from "../types";
 
@@ -344,13 +341,11 @@ export default function MenuManagementPage({
   description,
 }: MenuManagementPageProps) {
   const { t } = useTranslation();
-  const { branches } = useBranch();
-  const [branchViewId, setBranchViewId] = useState<string>("");
+
   const [items, setItems] = useState<FoodItem[]>([]);
   const [apiCategories, setApiCategories] = useState<ApiCategory[]>([]);
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState<FoodItem | "new" | null>(null);
-  const [overrideTarget, setOverrideTarget] = useState<FoodItem | null>(null);
   const [managingCategories, setManagingCategories] = useState(false);
   const [search, setSearch] = useState("");
   const [toDelete, setToDelete] = useState<FoodItem | null>(null);
@@ -361,7 +356,7 @@ export default function MenuManagementPage({
     try {
       setErrorMessage("");
       const [foods, cats] = await Promise.all([
-        listFoods({ branchId: branchViewId || undefined }),
+        listFoods(),
         listCategories(),
       ]);
       setItems(foods.map(mapApiFoodToFoodItem));
@@ -372,7 +367,7 @@ export default function MenuManagementPage({
         err instanceof Error ? err.message : "Failed to load menu data"
       );
     }
-  }, [branchViewId]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -455,19 +450,6 @@ export default function MenuManagementPage({
     }
   }
 
-  async function saveBranchOverride(data: {
-    price?: number;
-    isManuallyAvailable?: boolean;
-  }) {
-    if (!overrideTarget || !branchViewId) return;
-    await setBranchFoodOverride(overrideTarget.id, branchViewId, data);
-    const branchName =
-      branches.find((b) => b.id === branchViewId)?.name ?? "branch";
-    setFeedbackMessage(
-      `Branch override saved for "${overrideTarget.name}" (${branchName}).`
-    );
-    await loadData();
-  }
 
   const q = search.trim().toLowerCase();
   const visible = items.filter(
@@ -493,8 +475,6 @@ export default function MenuManagementPage({
     }
     setToDelete(null);
   }
-
-  const selectedBranchObj = branches.find((b) => b.id === branchViewId) ?? null;
 
   const columns: Column<FoodItem>[] = [
     {
@@ -546,19 +526,12 @@ export default function MenuManagementPage({
     },
     { header: t("foodCategory"), cell: (f) => categoryLabel(f.category) },
     {
-      header: branchViewId ? "Effective Price" : t("foodPrice"),
+      header: t("foodPrice"),
       cell: (f) => (
         <div className="flex items-center gap-1.5">
           <span className="font-mono font-semibold">
             {formatCurrency(f.price)}
           </span>
-          {branchViewId &&
-            f.globalPrice !== undefined &&
-            f.price !== f.globalPrice && (
-              <span className="text-[11px] text-muted">
-                (Base {formatCurrency(f.globalPrice)})
-              </span>
-            )}
         </div>
       ),
     },
@@ -580,16 +553,6 @@ export default function MenuManagementPage({
       className: "text-right",
       cell: (f) => (
         <div className="flex flex-wrap justify-end gap-2 text-muted">
-          {branchViewId && (
-            <button
-              type="button"
-              onClick={() => setOverrideTarget(f)}
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-surface-secondary"
-            >
-              <SlidersHorizontal className="size-3" />
-              <span>Override</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setEditing(f)}
@@ -667,24 +630,6 @@ export default function MenuManagementPage({
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {branches.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground">
-              <Building2 className="size-3.5 text-primary" />
-              <select
-                aria-label="Preview Branch Catalog"
-                value={branchViewId}
-                onChange={(e) => setBranchViewId(e.target.value)}
-                className="bg-transparent text-xs font-semibold outline-none"
-              >
-                <option value="">Global Base Catalog</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <Button
             onClick={() => setEditing("new")}
             className="inline-flex items-center gap-1.5"
@@ -719,15 +664,6 @@ export default function MenuManagementPage({
           categories={categories}
           onClose={() => setEditing(null)}
           onSave={saveFood}
-        />
-      )}
-
-      {overrideTarget && selectedBranchObj && (
-        <BranchOverrideModal
-          food={overrideTarget}
-          branchName={selectedBranchObj.name}
-          onClose={() => setOverrideTarget(null)}
-          onSave={saveBranchOverride}
         />
       )}
 

@@ -8,7 +8,6 @@ import { useTranslation } from "../../../shared/hooks/useTranslation";
 import type {
   CreateInventoryItemInput,
   Ingredient,
-  InventoryCategory,
   InventoryStatus,
 } from "../types";
 
@@ -29,14 +28,11 @@ export default function ItemFormModal({
 }: ItemFormModalProps) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<InventoryCategory>("ingredients");
-  const [sku, setSku] = useState("");
+  const [description, setDescription] = useState("");
   const [stock, setStock] = useState("0");
   const [minimum, setMinimum] = useState("5");
   const [unit, setUnit] = useState("kg");
   const [unitCost, setUnitCost] = useState("0");
-  const [expiryDate, setExpiryDate] = useState("");
-  const [storageLocation, setStorageLocation] = useState("");
   const [status, setStatus] = useState<InventoryStatus>("active");
 
   const [saving, setSaving] = useState(false);
@@ -48,27 +44,19 @@ export default function ItemFormModal({
   useEffect(() => {
     if (itemToEdit) {
       setName(itemToEdit.name);
-      setCategory(itemToEdit.category);
-      setSku(itemToEdit.sku ?? "");
+      setDescription(itemToEdit.description ?? "");
       setStock(String(itemToEdit.stock));
       setMinimum(String(itemToEdit.minimum));
       setUnit(itemToEdit.unit);
       setUnitCost(String(itemToEdit.unitCost));
-      setExpiryDate(
-        itemToEdit.expiryDate ? itemToEdit.expiryDate.split("T")[0] : ""
-      );
-      setStorageLocation(itemToEdit.storageLocation ?? "");
       setStatus(itemToEdit.status);
     } else {
       setName("");
-      setCategory("ingredients");
-      setSku("");
+      setDescription("");
       setStock("0");
       setMinimum("5");
       setUnit("kg");
       setUnitCost("0");
-      setExpiryDate("");
-      setStorageLocation("");
       setStatus("active");
     }
     setError("");
@@ -104,15 +92,12 @@ export default function ItemFormModal({
     try {
       await onSave({
         name: name.trim(),
-        category,
-        sku: sku.trim() || undefined,
+        description: description.trim() || undefined,
         stock: !isEdit ? stockNum : undefined,
         minimum: !isStaff ? minNum : undefined,
         unit: unit.trim() || "kg",
         unitCost: !isStaff ? costNum : undefined,
-        expiryDate: expiryDate ? new Date(expiryDate).toISOString() : undefined,
-        storageLocation: storageLocation.trim() || undefined,
-        status,
+        isActive: status === "active",
       });
       onClose();
     } catch (err: unknown) {
@@ -121,14 +106,6 @@ export default function ItemFormModal({
       setSaving(false);
     }
   }
-
-  const categoryOptions = [
-    { value: "ingredients", label: "Ingredients" },
-    { value: "beverages", label: "Beverages" },
-    { value: "dry_goods", label: "Dry Goods" },
-    { value: "packaging", label: "Packaging" },
-    { value: "supplies", label: "Supplies" },
-  ];
 
   const unitOptions = [
     { value: "kg", label: "Kilograms (kg)" },
@@ -165,23 +142,6 @@ export default function ItemFormModal({
             onChange={(e) => setName(e.target.value)}
           />
           <Select
-            id="item-category"
-            label="Category *"
-            value={category}
-            options={categoryOptions}
-            onChange={(e) => setCategory(e.target.value as InventoryCategory)}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            id="item-sku"
-            label="SKU Code"
-            placeholder="Auto-generated if blank"
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-          />
-          <Select
             id="item-unit"
             label="Measurement Unit *"
             value={unit}
@@ -189,6 +149,14 @@ export default function ItemFormModal({
             onChange={(e) => setUnit(e.target.value)}
           />
         </div>
+
+        <Input
+          id="item-description"
+          label="Description (Optional)"
+          placeholder="e.g. Stone-ground white teff, 25kg sack"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
 
         <div className="grid grid-cols-3 gap-2">
           {!isEdit ? (
@@ -236,26 +204,9 @@ export default function ItemFormModal({
         {isStaff && isEdit && (
           <p className="text-[11px] text-muted italic flex items-center gap-1.5">
             <Info className="size-3.5 text-info shrink-0" />
-            <span>Staff permissions allow editing name, category, and storage location. Threshold and cost modifications require Admin role.</span>
+            <span>Staff permissions allow editing name and description. Threshold and cost modifications require Admin role.</span>
           </p>
         )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            id="item-expiry"
-            label="Expiry Date (Optional)"
-            type="date"
-            value={expiryDate}
-            onChange={(e) => setExpiryDate(e.target.value)}
-          />
-          <Input
-            id="item-location"
-            label="Storage Location (Optional)"
-            placeholder="e.g. Walk-in Cooler"
-            value={storageLocation}
-            onChange={(e) => setStorageLocation(e.target.value)}
-          />
-        </div>
 
         <div className="flex items-center gap-2 pt-1">
           <label className="text-xs font-bold text-foreground">Item Status:</label>

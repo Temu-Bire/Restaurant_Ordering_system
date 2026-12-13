@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { MapPin, Home, Building, Trash2, CheckCircle2 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
@@ -15,7 +15,7 @@ import {
   deleteAddress,
   setDefaultAddress,
 } from "../api/addressesApi";
-import type { DeliveryAddress } from "../types";
+import type { CreateAddressInput, DeliveryAddress } from "../types";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 
 const LABEL_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -30,7 +30,6 @@ export default function AddressesPage() {
   const [loading, setLoading] = useState(true);
   const [openModal, setOpenModal] = useState(false);
   const [editing, setEditing] = useState<DeliveryAddress | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -70,47 +69,45 @@ export default function AddressesPage() {
     }
   }
 
-  async function handleSave(address: DeliveryAddress) {
-    try {
-      if (editing) {
-        const updated = await updateAddress(editing.id, {
-          label: address.label,
-          recipientName: address.recipientName,
-          phone: address.phone,
-          city: address.city,
-          area: address.area,
-          street: address.street,
-          landmark: address.landmark,
-          building: address.building,
-          apartment: address.apartment,
-          deliveryInstructions: address.deliveryInstructions,
-          isDefault: address.isDefault,
-        });
-        setList((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-      } else {
-        const created = await createAddress({
-          label: address.label,
-          recipientName: address.recipientName,
-          phone: address.phone,
-          city: address.city,
-          area: address.area,
-          street: address.street,
-          landmark: address.landmark,
-          building: address.building,
-          apartment: address.apartment,
-          deliveryInstructions: address.deliveryInstructions,
-          latitude: address.latitude,
-          longitude: address.longitude,
-          isDefault: address.isDefault,
-        });
-        setList((prev) => [created, ...prev]);
-      }
+  async function handleSave(address: CreateAddressInput): Promise<DeliveryAddress> {
+    if (editing) {
+      const updated = await updateAddress(editing.id, {
+        label: address.label,
+        recipientName: address.recipientName,
+        phone: address.phone,
+        city: address.city,
+        area: address.area,
+        street: address.street,
+        landmark: address.landmark,
+        building: address.building,
+        apartment: address.apartment,
+        deliveryInstructions: address.deliveryInstructions,
+        isDefault: address.isDefault,
+      });
+      setList((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       setOpenModal(false);
       setEditing(null);
-    } catch (err) {
-      setErrorMessage("Failed to save address");
-      console.error(err);
+      return updated;
     }
+    const created = await createAddress({
+      label: address.label,
+      recipientName: address.recipientName,
+      phone: address.phone,
+      city: address.city,
+      area: address.area,
+      street: address.street,
+      landmark: address.landmark,
+      building: address.building,
+      apartment: address.apartment,
+      deliveryInstructions: address.deliveryInstructions,
+      latitude: address.latitude,
+      longitude: address.longitude,
+      isDefault: address.isDefault,
+    });
+    setList((prev) => [created, ...prev]);
+    setOpenModal(false);
+    setEditing(null);
+    return created;
   }
 
   async function handleDelete(id: string) {
@@ -118,12 +115,9 @@ export default function AddressesPage() {
       await deleteAddress(id);
       setList((prev) => prev.filter((a) => a.id !== id));
       setConfirmDeleteId(null);
-      setDeletingId(null);
     } catch (err) {
       setErrorMessage("Failed to delete address");
       console.error(err);
-    } finally {
-      setDeletingId(null);
     }
   }
 
@@ -230,7 +224,7 @@ export default function AddressesPage() {
                       </div>
                     </div>
                     {address.isDefault && (
-                      <Badge variant="success" className="text-[11px] font-bold">
+                      <Badge variant="active" className="text-[11px] font-bold">
                         {t("statusDefault")}
                       </Badge>
                     )}
