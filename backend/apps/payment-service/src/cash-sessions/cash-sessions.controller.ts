@@ -27,11 +27,17 @@ export class CashSessionsController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'status', required: false, type: String })
   async findAll(
-    @Query('page') page = 1,
-    @Query('limit') limit = 20,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
     @Query('status') status?: string,
   ): Promise<{ data: CashSessionResponse[]; meta: any }> {
-    return this.cashSessions.findAll(page, limit, status);
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 20;
+    return this.cashSessions.findAll(
+      Number.isNaN(pageNum) ? 1 : Math.max(1, pageNum),
+      Number.isNaN(limitNum) ? 20 : Math.min(100, Math.max(1, limitNum)),
+      status,
+    );
   }
 
   @Roles(Role.WAITER, Role.ADMIN)

@@ -26,11 +26,17 @@ export class StationsController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'isActive', required: false, type: Boolean })
   async findAll(
-    @Query('page') page = 1,
-    @Query('limit') limit = 20,
-    @Query('isActive') isActive?: boolean,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('isActive') isActive?: string,
   ): Promise<{ data: StationResponse[]; meta: any }> {
-    return this.stations.findAll(page, limit, isActive);
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 20;
+    return this.stations.findAll(
+      Number.isNaN(pageNum) ? 1 : Math.max(1, pageNum),
+      Number.isNaN(limitNum) ? 20 : Math.min(100, Math.max(1, limitNum)),
+      isActive === 'true' ? true : isActive === 'false' ? false : undefined,
+    );
   }
 
   @Roles(Role.CHEF, Role.ADMIN)

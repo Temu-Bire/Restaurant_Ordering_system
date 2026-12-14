@@ -26,12 +26,19 @@ export class TicketsController {
   @ApiQuery({ name: 'status', required: false, enum: ['PENDING', 'IN_PROGRESS', 'READY', 'SERVED', 'CANCELLED'] })
   @ApiQuery({ name: 'tableId', required: false, type: String })
   async findAll(
-    @Query('page') page = 1,
-    @Query('limit') limit = 20,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
     @Query('status') status?: string,
     @Query('tableId') tableId?: string,
   ): Promise<{ data: TicketResponse[]; meta: any }> {
-    return this.tickets.findAll(page, limit, status as any, tableId);
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 20;
+    return this.tickets.findAll(
+      Number.isNaN(pageNum) ? 1 : Math.max(1, pageNum),
+      Number.isNaN(limitNum) ? 20 : Math.min(100, Math.max(1, limitNum)),
+      status as any,
+      tableId,
+    );
   }
 
   @Roles(Role.CHEF, Role.ADMIN)
@@ -47,7 +54,7 @@ export class TicketsController {
   async findByStation(
     @Param('stationId') stationId: string,
     @Query('status') status?: string,
-  ): Promise<TicketItemResponse[]> {
+  ): Promise<TicketResponse[]> {
     return this.tickets.findByStation(stationId, status as any);
   }
 

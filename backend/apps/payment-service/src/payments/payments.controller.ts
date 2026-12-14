@@ -36,12 +36,18 @@ export class PaymentsController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'status', required: false, enum: ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED'] })
   async findAll(
-    @Query('page') page = 1,
-    @Query('limit') limit = 20,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
     @Query('status') status?: string,
     @CurrentUser() user?: JwtPayload,
   ): Promise<PaymentListResponse> {
-    return this.payments.findAll(page, limit, status as any);
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 20;
+    return this.payments.findAll(
+      Number.isNaN(pageNum) ? 1 : Math.max(1, pageNum),
+      Number.isNaN(limitNum) ? 20 : Math.min(100, Math.max(1, limitNum)),
+      status as any,
+    );
   }
 
   @Roles(Role.WAITER)
