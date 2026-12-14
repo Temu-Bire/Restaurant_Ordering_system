@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
 import { MessagingModule } from '@app/messaging/messaging.module.js';
+import { resolvePaymentEventsExchange } from '@app/messaging/exchanges.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { CashSessionsModule } from './cash-sessions/cash-sessions.module.js';
 import { EventsModule } from './events/events.module.js';
@@ -20,7 +21,7 @@ import { PaymentServiceService } from './payment-service.service.js';
     PrismaModule,
     OutboxModule,
     InboxModule,
-    MessagingModule,
+    MessagingModule.forRoot(resolvePaymentEventsExchange()),
     PaymentsModule,
     CashSessionsModule,
     EventsModule,

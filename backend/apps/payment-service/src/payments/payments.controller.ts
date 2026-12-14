@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -17,7 +18,8 @@ import { Roles } from '@app/common/auth/roles.decorator.js';
 import { Role } from '@app/contracts/roles.js';
 import type { JwtPayload } from '@app/contracts/roles.js';
 import { RecordPaymentDto } from './dto/record-payment.dto.js';
-import { VerifyPaymentDto, PaymentVerificationOutcome } from './dto/verify-payment.dto.js';
+import { VerifyPaymentDto } from './dto/verify-payment.dto.js';
+import { RefundPaymentDto } from './dto/refund-payment.dto.js';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto.js';
 import { PaymentsService, VerifyPaymentResult } from './payments.service.js';
 import { PaymentResponse, PaymentListResponse } from './dto/payment-response.dto.js';
@@ -51,22 +53,33 @@ export class PaymentsController {
     return this.payments.record(dto, user.sub);
   }
 
-  @Public()
   @Post(':id/verify')
   async verify(
     @Param('id') id: string,
     @Body() dto: VerifyPaymentDto,
+    @CurrentUser() user?: JwtPayload,
   ): Promise<VerifyPaymentResult> {
-    return this.payments.verify(id, dto);
+    // Authenticated, server-verified: the outcome is resolved with the
+    // provider (or the explicit sandbox), never trusted from the request body.
+    return this.payments.verify(id, dto, false, user);
   }
 
-  @Public()
   @Get('verify/:txRef')
-  async verifyByTxRef(@Param('txRef') txRef: string): Promise<VerifyPaymentResult> {
-    return this.payments.verify(txRef, {
-      outcome: PaymentVerificationOutcome.SUCCESS,
-      transactionRef: txRef,
-    });
+  async verifyByTxRef(
+    @Param('txRef') txRef: string,
+    @CurrentUser() user?: JwtPayload,
+  ): Promise<VerifyPaymentResult> {
+    return this.payments.verify(txRef, { transactionRef: txRef }, false, user);
+  }
+
+  @Roles(Role.ADMIN)
+  @Post(':id/refund')
+  async refund(
+    @Param('id') id: string,
+    @Body() dto: RefundPaymentDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<PaymentResponse> {
+    return this.payments.createRefund(id, dto.reason ?? 'Refund requested by admin', user.sub);
   }
 
   @Post('order/:orderId/initiate')
@@ -84,10 +97,11 @@ export class PaymentsController {
   @Post('webhook/chapa')
   async handleChapaWebhook(
     @Body() body: any,
+    @Req() req: any,
     @Headers('x-chapa-signature') xSignature?: string,
     @Headers('chapa-signature') chapaSignature?: string,
   ): Promise<{ status: string; processed: boolean }> {
     const signature = xSignature || chapaSignature;
-    return this.payments.handleWebhook(body, signature);
+    return this.payments.handleWebhook(body, signature, req?.rawBody);
   }
 }

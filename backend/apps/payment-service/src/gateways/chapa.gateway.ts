@@ -15,6 +15,7 @@ export interface InitializePaymentParams {
   lastName?: string;
   phoneNumber?: string;
   txRef: string;
+  orderId?: string;
   callbackUrl?: string;
   returnUrl?: string;
   customization?: {
@@ -61,13 +62,14 @@ export class ChapaGateway {
   private readonly environment: 'TEST' | 'LIVE';
 
   constructor(private readonly config: ConfigService) {
-    this.secretKey = this.config.get<string>('chapa.secretKey') || '';
+    this.secretKey = this.config.get<string>('chapa.secretKey') || this.config.get<string>('CHAPA_SECRET_KEY') || '';
     this.webhookSecret =
-      this.config.get<string>('chapa.webhookSecret') || this.secretKey;
+      this.config.get<string>('chapa.webhookSecret') || this.config.get<string>('CHAPA_WEBHOOK_SECRET') || this.secretKey;
     this.baseUrl =
-      this.config.get<string>('chapa.baseUrl') || 'https://api.chapa.co/v1';
+      this.config.get<string>('chapa.baseUrl') || this.config.get<string>('CHAPA_BASE_URL') || 'https://api.chapa.co/v1';
     this.environment =
       this.config.get<'TEST' | 'LIVE'>('chapa.environment') ||
+      this.config.get<'TEST' | 'LIVE'>('CHAPA_ENVIRONMENT') ||
       (this.secretKey.startsWith('CHASECK_TEST') ? 'TEST' : 'LIVE');
 
     if (!this.secretKey) {
@@ -128,7 +130,7 @@ export class ChapaGateway {
         if (this.environment === 'TEST' && (this.secretKey.includes('dummy') || response.status >= 400)) {
           this.logger.log('Fallback to in-app test checkout for TEST environment');
           return {
-            checkoutUrl: `/chapa-checkout/${params.txRef}`,
+            checkoutUrl: `/chapa-checkout/${params.orderId ?? ''}/${params.txRef}`.replace('//', '/'),
             txRef: params.txRef,
           };
         }
@@ -153,7 +155,7 @@ export class ChapaGateway {
       if (this.environment === 'TEST') {
         this.logger.warn(`Network error contacting Chapa: ${String(err)}. Using in-app test checkout.`);
         return {
-          checkoutUrl: `/chapa-checkout/${params.txRef}`,
+          checkoutUrl: `/chapa-checkout/${params.orderId ?? ''}/${params.txRef}`.replace('//', '/'),
           txRef: params.txRef,
         };
       }
@@ -225,6 +227,29 @@ export class ChapaGateway {
 
       this.logger.error(`Failed to verify payment with Chapa for ${txRef}`, err);
       throw new InternalServerErrorException('Payment gateway verification error');
+    }
+  }
+
+  /**
+   * Request a refund from Chapa. Sandbox/test environments may not expose
+   * refunds; callers decide whether a failure is fatal.
+   */
+  async refund(txRef: string, amount: number | string): Promise<void> {
+    if (!this.secretKey) {
+      throw new InternalServerErrorException('Chapa payment provider not configured');
+    }
+    const url = `${this.baseUrl}/transaction/refund/${encodeURIComponent(txRef)}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.secretKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ amount: String(amount) }),
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new BadRequestException(`Chapa refund failed: ${errorText}`);
     }
   }
 

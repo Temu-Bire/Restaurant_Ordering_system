@@ -6,18 +6,12 @@ import { OutboxModule } from '../outbox/outbox.module.js';
 import { InboxModule } from '../inbox/inbox.module.js';
 import { ReceiptService } from '../services/receipt.service.js';
 import { ChapaGateway } from '../gateways/chapa.gateway.js';
-import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { MessagingModule } from '@app/messaging/messaging.module.js';
 
 @Module({
   imports: [PrismaModule, OutboxModule, InboxModule, MessagingModule],
   controllers: [PaymentsController],
-  providers: [
-    PaymentsService,
-    ReceiptService,
-    ChapaGateway,
-    TransactionalOutbox,
-  ],
+  providers: [PaymentsService, ReceiptService, ChapaGateway],
   exports: [PaymentsService],
 })
 export class PaymentsModule {}

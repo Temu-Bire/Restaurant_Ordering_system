@@ -4,7 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client-payment';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OpenCashSessionDto, CloseCashSessionDto } from './dto/cash-session.dto.js';
 

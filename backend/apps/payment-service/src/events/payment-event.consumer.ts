@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MessagingService } from '@app/messaging/messaging.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
+import { resolveOrderEventsExchange } from '@app/messaging/exchanges.js';
 import { PaymentVerificationOutcome } from '../payments/dto/verify-payment.dto.js';
 
 @Injectable()
@@ -14,7 +15,7 @@ export class PaymentEventConsumer implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const exchange = 'payment.events';
+    const exchange = resolveOrderEventsExchange();
 
     // Consume payment.requested from Order Service
     await this.messaging.subscribe(
@@ -86,7 +87,7 @@ export class PaymentEventConsumer implements OnModuleInit {
       await this.paymentsService.verify(payment.id, {
         outcome: PaymentVerificationOutcome.CANCELLED,
         transactionRef: payment.txRef,
-      });
+      }, true);
     }
   }
 }

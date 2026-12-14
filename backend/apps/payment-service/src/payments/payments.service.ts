@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -16,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { OUTBOX_STORAGE, type OutboxStorage } from '@app/messaging/outbox-storage.js';
 import { EVENT_NAMES, DomainEvent } from '@app/contracts/events.js';
+import { Role } from '@app/contracts/roles.js';
+import type { JwtPayload } from '@app/contracts/roles.js';
 import { RecordPaymentDto } from './dto/record-payment.dto.js';
 import { VerifyPaymentDto, PaymentVerificationOutcome } from './dto/verify-payment.dto.js';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto.js';
@@ -133,35 +136,44 @@ export class PaymentsService {
     const receipt = dto.paid ? await this.receiptService.nextReceipt() : null;
 
     try {
-      const payment = await this.prisma.payment.upsert({
-        where: { orderId: dto.orderId },
-        update: {
-          customerId: orderSnapshot.customerId,
-          amount,
-          currency: orderSnapshot.currency,
-          method: dto.method as PaymentMethod,
-          paid: dto.paid,
-          status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
-          receipt,
-          recordedById,
-        },
-        create: {
-          orderId: dto.orderId,
-          customerId: orderSnapshot.customerId,
-          amount,
-          currency: orderSnapshot.currency,
-          method: dto.method as PaymentMethod,
-          paid: dto.paid,
-          status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
-          receipt,
-          recordedById,
-        },
-      });
+      const payment = await this.prisma.$transaction(async (tx) => {
+        const saved = await tx.payment.upsert({
+          where: { orderId: dto.orderId },
+          update: {
+            customerId: orderSnapshot.customerId,
+            amount,
+            currency: orderSnapshot.currency,
+            method: dto.method as PaymentMethod,
+            paid: dto.paid,
+            status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
+            receipt,
+            recordedById,
+          },
+          create: {
+            orderId: dto.orderId,
+            customerId: orderSnapshot.customerId,
+            amount,
+            currency: orderSnapshot.currency,
+            method: dto.method as PaymentMethod,
+            paid: dto.paid,
+            status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
+            receipt,
+            recordedById,
+          },
+        });
 
-      // If paid, publish payment.succeeded event
-      if (dto.paid) {
-        await this.publishPaymentSucceeded(payment, orderSnapshot, payment.txRef ?? payment.id);
-      }
+        // If paid, publish payment.succeeded atomically with the record.
+        if (dto.paid) {
+          await this.publishPaymentSucceeded(
+            saved,
+            orderSnapshot,
+            saved.txRef ?? saved.id,
+            tx,
+          );
+        }
+
+        return saved;
+      });
 
       return this.toPaymentResponse(payment);
     } catch (error) {
@@ -219,6 +231,7 @@ export class PaymentsService {
         lastName,
         phoneNumber: customerPhone,
         txRef,
+        orderId,
         callbackUrl: `${appUrl}/api/payments/webhook/chapa`,
         returnUrl: `${frontendUrl}/customer/orders/${orderId}/track?tx_ref=${txRef}`,
         customization: {
@@ -230,36 +243,40 @@ export class PaymentsService {
       checkoutUrl = chapaInit.checkoutUrl;
     }
 
-    const payment = await this.prisma.payment.upsert({
-      where: { orderId },
-      create: {
-        orderId,
-        customerId: orderSnapshot.customerId,
-        amount: orderSnapshot.amount,
-        currency: orderSnapshot.currency,
-        method: PaymentMethod.MOBILE,
-        status: PaymentStatus.PENDING,
-        provider: normalizedProvider,
-        transactionId: txRef,
-        txRef,
-        checkoutUrl,
-        paid: false,
-      },
-      update: {
-        customerId: orderSnapshot.customerId,
-        amount: orderSnapshot.amount,
-        currency: orderSnapshot.currency,
-        provider: normalizedProvider,
-        transactionId: txRef,
-        txRef,
-        checkoutUrl,
-        status: PaymentStatus.PENDING,
-        paid: false,
-      },
-    });
+    const payment = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.payment.upsert({
+        where: { orderId },
+        create: {
+          orderId,
+          customerId: orderSnapshot.customerId,
+          amount: orderSnapshot.amount,
+          currency: orderSnapshot.currency,
+          method: PaymentMethod.MOBILE,
+          status: PaymentStatus.PENDING,
+          provider: normalizedProvider,
+          transactionId: txRef,
+          txRef,
+          checkoutUrl,
+          paid: false,
+        },
+        update: {
+          customerId: orderSnapshot.customerId,
+          amount: orderSnapshot.amount,
+          currency: orderSnapshot.currency,
+          provider: normalizedProvider,
+          transactionId: txRef,
+          txRef,
+          checkoutUrl,
+          status: PaymentStatus.PENDING,
+          paid: false,
+        },
+      });
 
-    // Publish payment.initiated event
-    await this.publishPaymentInitiated(payment, orderSnapshot, actorId ?? 'system');
+      // Publish payment.requested atomically with the payment record.
+      await this.publishPaymentInitiated(saved, orderSnapshot, actorId ?? 'system', tx);
+
+      return saved;
+    });
 
     return this.toPaymentResponse(payment);
   }
@@ -267,8 +284,10 @@ export class PaymentsService {
   async verify(
     paymentIdOrOrderId: string,
     dto: VerifyPaymentDto,
+    trustedOutcome = false,
+    actor?: JwtPayload,
   ): Promise<VerifyPaymentResult> {
-    const payment = await this.prisma.payment.findFirst({
+    let payment = await this.prisma.payment.findFirst({
       where: {
         OR: [
           { id: paymentIdOrOrderId },
@@ -279,6 +298,30 @@ export class PaymentsService {
       include: { orderSnapshot: true },
     });
 
+    // Race condition: order was placed but the payment.requested event hasn't
+    // been consumed yet. If we have an order snapshot, auto-initiate now so
+    // the customer isn't blocked.
+    if (!payment) {
+      const snapshot = await this.prisma.orderSnapshot.findUnique({
+        where: { orderId: paymentIdOrOrderId },
+      });
+      if (snapshot) {
+        this.logger.log(
+          `Payment record missing for order ${paymentIdOrOrderId} but snapshot exists — auto-initiating`,
+        );
+        await this.initiate(
+          paymentIdOrOrderId,
+          { provider: 'Chapa' },
+          snapshot.customerId ?? undefined,
+          'CUSTOMER',
+        );
+        payment = await this.prisma.payment.findFirst({
+          where: { orderId: paymentIdOrOrderId },
+          include: { orderSnapshot: true },
+        });
+      }
+    }
+
     if (!payment) {
       throw new NotFoundException('Payment record not found');
     }
@@ -288,50 +331,29 @@ export class PaymentsService {
       throw new NotFoundException('Order snapshot not found for payment');
     }
 
-    let outcome = dto.outcome;
-
-    // Server-side verification with Chapa API if provider is Chapa
-    const txRef = dto.transactionRef || payment.txRef;
+    // Customers may only verify their own orders; staff may verify any.
     if (
-      this.chapa &&
-      payment.provider?.toLowerCase() === 'chapa' &&
-      txRef &&
-      payment.status !== PaymentStatus.PAID
+      actor &&
+      actor.globalRole === Role.CUSTOMER &&
+      orderSnapshot.customerId &&
+      orderSnapshot.customerId !== actor.sub
     ) {
-      try {
-        const chapaRes = await this.chapa.verify(txRef);
-        if (chapaRes.data) {
-          if (chapaRes.data.currency && chapaRes.data.currency.toUpperCase() !== 'ETB') {
-            this.logger.warn(`Currency mismatch: expected ETB, received ${chapaRes.data.currency}`);
-            throw new BadRequestException('Invalid payment currency');
-          }
+      throw new ForbiddenException(
+        'You can only verify payments for your own orders',
+      );
+    }
 
-          if (chapaRes.data.amount) {
-            const paidAmount = Number(chapaRes.data.amount);
-            const expectedAmount = payment.amount.toNumber();
-            if (paidAmount > 0 && Math.abs(paidAmount - expectedAmount) > 0.01) {
-              this.logger.warn(
-                `Amount mismatch for ${txRef}: expected ${expectedAmount}, received ${paidAmount}`,
-              );
-              throw new BadRequestException('Payment amount does not match order total');
-            }
-          }
+    const txRef = dto.transactionRef || payment.txRef || undefined;
+    const outcome = trustedOutcome && dto.outcome
+      ? dto.outcome
+      : await this.resolveOutcome(payment, txRef, dto.outcome);
 
-          if (chapaRes.status === 'success' && chapaRes.data.status?.toLowerCase() === 'success') {
-            outcome = PaymentVerificationOutcome.SUCCESS;
-          } else if (chapaRes.data.status?.toLowerCase() === 'failed') {
-            outcome = PaymentVerificationOutcome.FAILED;
-          }
-        }
-      } catch (err) {
-        if (err instanceof BadRequestException) throw err;
-        if (this.chapa.getEnvironment() === 'TEST') {
-          this.logger.log(`Chapa TEST environment: proceeding with outcome ${outcome}`);
-        } else {
-          this.logger.error(`Chapa gateway check returned error in LIVE mode: ${String(err)}`);
-          throw new BadRequestException('Payment gateway verification failed');
-        }
-      }
+    if (outcome === PaymentVerificationOutcome.PENDING) {
+      return {
+        success: false,
+        outcome,
+        payment: this.toPaymentResponse(payment),
+      };
     }
 
     const isSuccess = outcome === PaymentVerificationOutcome.SUCCESS;
@@ -391,15 +413,26 @@ export class PaymentsService {
         },
       });
 
+      // Persist the domain event atomically with the payment change.
+      if (isSuccess) {
+        await this.publishPaymentSucceeded(
+          updated,
+          orderSnapshot,
+          payment.txRef ?? payment.id,
+          tx,
+        );
+      } else {
+        await this.publishPaymentFailed(
+          updated,
+          orderSnapshot,
+          outcome,
+          payment.txRef ?? payment.id,
+          tx,
+        );
+      }
+
       return updated;
     });
-
-    // Publish payment result event
-    if (isSuccess) {
-      await this.publishPaymentSucceeded(updatedPayment, orderSnapshot, payment.txRef ?? payment.id);
-    } else {
-      await this.publishPaymentFailed(updatedPayment, orderSnapshot, outcome, payment.txRef ?? payment.id);
-    }
 
     return {
       success: isSuccess,
@@ -408,14 +441,98 @@ export class PaymentsService {
     };
   }
 
-  async handleWebhook(payload: any, signature?: string): Promise<{ status: string; processed: boolean }> {
+  /**
+   * Determine the real outcome from the provider. Client hints are never
+   * trusted for success: without a provider result the only way to mark a
+   * payment paid is via an authenticated staff cash record or an explicit
+   * sandbox flag.
+   */
+  private async resolveOutcome(
+    payment: any,
+    txRef: string | undefined,
+    clientHint?: PaymentVerificationOutcome,
+  ): Promise<PaymentVerificationOutcome> {
+    if (
+      this.chapa &&
+      payment.provider?.toLowerCase() === 'chapa' &&
+      txRef &&
+      payment.status !== PaymentStatus.PAID
+    ) {
+      try {
+        const chapaRes = await this.chapa.verify(txRef);
+        const status = chapaRes.data?.status?.toLowerCase();
+
+        if (chapaRes.data?.currency && chapaRes.data.currency.toUpperCase() !== 'ETB') {
+          this.logger.warn(`Currency mismatch: expected ETB, received ${chapaRes.data.currency}`);
+          throw new BadRequestException('Invalid payment currency');
+        }
+
+        if (chapaRes.data?.amount) {
+          const paidAmount = Number(chapaRes.data.amount);
+          const expectedAmount = payment.amount.toNumber();
+          if (paidAmount > 0 && Math.abs(paidAmount - expectedAmount) > 0.01) {
+            this.logger.warn(
+              `Amount mismatch for ${txRef}: expected ${expectedAmount}, received ${paidAmount}`,
+            );
+            throw new BadRequestException('Payment amount does not match order total');
+          }
+        }
+
+        if (status === 'success' && chapaRes.status === 'success') {
+          return PaymentVerificationOutcome.SUCCESS;
+        }
+        if (status === 'failed') {
+          return PaymentVerificationOutcome.FAILED;
+        }
+        return PaymentVerificationOutcome.PENDING;
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        if (this.chapa.getEnvironment() === 'TEST') {
+          this.logger.warn(
+            `Chapa TEST verification unavailable (${String(err)}); using sandbox outcome`,
+          );
+          return this.sandboxOutcome(clientHint);
+        }
+        this.logger.error(`Chapa gateway check returned error in LIVE mode: ${String(err)}`);
+        throw new BadRequestException('Payment gateway verification failed');
+      }
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      return PaymentVerificationOutcome.SUCCESS;
+    }
+
+    return this.sandboxOutcome(clientHint);
+  }
+
+  private sandboxOutcome(
+    clientHint?: PaymentVerificationOutcome,
+  ): PaymentVerificationOutcome {
+    if (process.env.PAYMENT_SANDBOX === 'true') {
+      this.logger.warn('PAYMENT_SANDBOX enabled: accepting client outcome for testing');
+      return clientHint ?? PaymentVerificationOutcome.FAILED;
+    }
+    throw new BadRequestException(
+      'Payment cannot be verified: no provider verification is available',
+    );
+  }
+
+  async handleWebhook(
+    payload: any,
+    signature?: string,
+    rawBody?: string | Buffer,
+  ): Promise<{ status: string; processed: boolean }> {
     const txRef = payload?.tx_ref || payload?.data?.tx_ref;
     if (!txRef) {
       throw new BadRequestException('Webhook payload missing tx_ref');
     }
 
-    if (signature && this.chapa) {
-      const isValid = this.chapa.verifyWebhookSignature(signature, payload);
+    if (this.chapa) {
+      if (!signature) {
+        this.logger.warn(`Rejected Chapa webhook without signature for txRef: ${txRef}`);
+        throw new BadRequestException('Missing webhook signature');
+      }
+      const isValid = this.chapa.verifyWebhookSignature(signature, rawBody ?? payload);
       if (!isValid) {
         this.logger.warn(`Invalid Chapa webhook signature for txRef: ${txRef}`);
         throw new BadRequestException('Invalid webhook signature');
@@ -423,15 +540,23 @@ export class PaymentsService {
     }
 
     const status = (payload?.status || payload?.data?.status || '').toLowerCase();
+    if (status === 'pending') {
+      return { status: 'pending', processed: false };
+    }
+
     const outcome =
       status === 'success'
         ? PaymentVerificationOutcome.SUCCESS
         : PaymentVerificationOutcome.FAILED;
 
-    const result = await this.verify(txRef, {
-      outcome,
-      transactionRef: txRef,
-    });
+    const result = await this.verify(
+      txRef,
+      {
+        outcome,
+        transactionRef: txRef,
+      },
+      true,
+    );
 
     return {
       status: 'ok',
@@ -450,6 +575,9 @@ export class PaymentsService {
     });
 
     if (!payment) throw new NotFoundException('Payment not found');
+    if (payment.status === PaymentStatus.REFUNDED) {
+      return this.toPaymentResponse(payment);
+    }
     if (payment.status !== PaymentStatus.PAID) {
       throw new BadRequestException('Can only refund paid payments');
     }
@@ -459,32 +587,47 @@ export class PaymentsService {
       throw new NotFoundException('Order snapshot not found for payment');
     }
 
-    const refund = await this.prisma.refund.create({
-      data: {
-        paymentId: payment.id,
-        orderId: payment.orderId,
-        customerId: payment.customerId,
-        amount: payment.amount,
-        currency: payment.currency,
-        reason,
-        processedById,
-        status: 'PROCESSED',
-        processedAt: new Date(),
-      },
+    // Ask the provider for a refund when one is configured. A failure in TEST
+    // is logged and the local refund still proceeds; LIVE failures abort.
+    if (this.chapa && payment.provider?.toLowerCase() === 'chapa' && payment.txRef) {
+      try {
+        await this.chapa.refund(payment.txRef, payment.amount.toNumber());
+      } catch (err) {
+        if (this.chapa.getEnvironment() !== 'TEST') {
+          throw err;
+        }
+        this.logger.warn(`Chapa refund skipped in TEST mode: ${String(err)}`);
+      }
+    }
+
+    const updatedPayment = await this.prisma.$transaction(async (tx) => {
+      await tx.refund.create({
+        data: {
+          paymentId: payment.id,
+          orderId: payment.orderId,
+          customerId: payment.customerId,
+          amount: payment.amount,
+          currency: payment.currency,
+          reason,
+          processedById,
+          status: 'PROCESSED',
+          processedAt: new Date(),
+        },
+      });
+
+      const updated = await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: PaymentStatus.REFUNDED,
+          paid: false,
+        },
+      });
+
+      await this.publishPaymentRefunded(updated, orderSnapshot, reason, tx);
+      return updated;
     });
 
-    await this.prisma.payment.update({
-      where: { id: payment.id },
-      data: {
-        status: PaymentStatus.REFUNDED,
-        paid: false,
-      },
-    });
-
-    // Publish payment.refunded event
-    await this.publishPaymentRefunded(payment, orderSnapshot, reason);
-
-    return this.toPaymentResponse(payment);
+    return this.toPaymentResponse(updatedPayment);
   }
 
   // Method called by event consumer to store order snapshot
@@ -519,7 +662,7 @@ export class PaymentsService {
     });
   }
 
-  private async publishPaymentInitiated(payment: any, orderSnapshot: any, correlationId: string): Promise<void> {
+  private async publishPaymentInitiated(payment: any, orderSnapshot: any, correlationId: string, tx?: unknown): Promise<void> {
     const event: DomainEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       type: EVENT_NAMES.PAYMENT_REQUESTED,
@@ -539,10 +682,10 @@ export class PaymentsService {
       correlationId,
     };
 
-    await this.transactionalOutbox.save(event);
+    await this.transactionalOutbox.save(event, tx);
   }
 
-  private async publishPaymentSucceeded(payment: any, orderSnapshot: any, correlationId: string): Promise<void> {
+  private async publishPaymentSucceeded(payment: any, orderSnapshot: any, correlationId: string, tx?: unknown): Promise<void> {
     const event: DomainEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       type: EVENT_NAMES.PAYMENT_SUCCEEDED,
@@ -562,10 +705,10 @@ export class PaymentsService {
       correlationId,
     };
 
-    await this.transactionalOutbox.save(event);
+    await this.transactionalOutbox.save(event, tx);
   }
 
-  private async publishPaymentFailed(payment: any, orderSnapshot: any, outcome: PaymentVerificationOutcome, correlationId: string): Promise<void> {
+  private async publishPaymentFailed(payment: any, orderSnapshot: any, outcome: PaymentVerificationOutcome, correlationId: string, tx?: unknown): Promise<void> {
     const event: DomainEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       type: EVENT_NAMES.PAYMENT_FAILED,
@@ -585,10 +728,10 @@ export class PaymentsService {
       correlationId,
     };
 
-    await this.transactionalOutbox.save(event);
+    await this.transactionalOutbox.save(event, tx);
   }
 
-  private async publishPaymentRefunded(payment: any, orderSnapshot: any, reason: string): Promise<void> {
+  private async publishPaymentRefunded(payment: any, orderSnapshot: any, reason: string, tx?: unknown): Promise<void> {
     const event: DomainEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       type: EVENT_NAMES.PAYMENT_REFUNDED,
@@ -607,6 +750,6 @@ export class PaymentsService {
       correlationId: payment.id,
     };
 
-    await this.transactionalOutbox.save(event);
+    await this.transactionalOutbox.save(event, tx);
   }
 }
