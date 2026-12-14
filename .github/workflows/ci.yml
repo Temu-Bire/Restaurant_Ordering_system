@@ -2,13 +2,13 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, microservices ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, microservices ]
 
 jobs:
   backend-ci:
-    name: Backend Test & Build
+    name: Backend Test, Type-check & Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,17 +34,28 @@ jobs:
 
       - name: Generate Prisma Clients
         run: |
-          for d in apps/*/; do
-            if [ -f "${d}prisma/schema.prisma" ]; then
-              (cd "$d" && npx prisma generate)
-            fi
+          for schema in apps/*/prisma/schema.prisma; do
+            echo "Generating client for $schema"
+            npx prisma generate --schema "$schema"
+          done
+
+      - name: Type-check every service
+        run: |
+          for cfg in apps/*/tsconfig.app.json; do
+            echo "Type-checking $cfg"
+            npx tsc -p "$cfg" --noEmit
           done
 
       - name: Run Unit Tests
         run: npm run test
 
-      - name: Build Production Bundle
-        run: npm run build
+      - name: Build every service
+        run: |
+          for dir in apps/*/; do
+            svc=$(basename "$dir")
+            echo "Building $svc"
+            node scripts/build-service.mjs "$svc"
+          done
 
   frontend-ci:
     name: Frontend Test & Build
