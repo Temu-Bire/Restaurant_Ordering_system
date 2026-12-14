@@ -15,6 +15,7 @@ const SERVICES = [
   { key: 'order', project: 'order-service', port: 3014 },
   { key: 'payment', project: 'payment-service', port: 3015 },
   { key: 'kitchen', project: 'kitchen-service', port: 3016 },
+  { key: 'notification', project: 'notification-service', port: 3019 },
   { key: 'reporting', project: 'reporting-service', port: 3020 },
 ];
 

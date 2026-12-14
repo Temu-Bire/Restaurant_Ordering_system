@@ -18,6 +18,7 @@ const serviceMap = {
   'order': 'order-service',
   'payment': 'payment-service',
   'kitchen': 'kitchen-service',
+  'notification': 'notification-service',
   'reporting': 'reporting-service',
   'gateway': 'api-gateway',
 };

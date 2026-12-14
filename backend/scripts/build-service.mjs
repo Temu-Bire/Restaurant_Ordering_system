@@ -17,8 +17,9 @@ const prismaClientMap = {
   'identity-service': '@prisma/client-identity',
   'catalog-service': '@prisma/client-catalog',
   'order-service': '@prisma/client-order',
-  'kitchen-service': '@prisma/client-kitchen',
   'payment-service': '@prisma/client-payment',
+  'kitchen-service': '@prisma/client-kitchen',
+  'notification-service': '@prisma/client-notification',
   'reporting-service': '@prisma/client-reporting',
 };
 

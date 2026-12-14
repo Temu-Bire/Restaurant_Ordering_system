@@ -32,6 +32,7 @@
     "start:dev:order": "node scripts/dev-service.mjs order",
     "start:dev:payment": "node scripts/dev-service.mjs payment",
     "start:dev:kitchen": "node scripts/dev-service.mjs kitchen",
+    "start:dev:notification": "node scripts/dev-service.mjs notification",
     "start:dev:reporting": "node scripts/dev-service.mjs reporting",
     "start:dev:gateway": "node scripts/dev-service.mjs gateway"
   },
@@ -65,6 +66,7 @@
     "passport-jwt": "^4.0.1",
     "pg": "^8.23.1",
     "prisma": "^7.10.1",
+    "redis": "^6.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.4"

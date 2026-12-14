@@ -46,9 +46,6 @@
   "files": [],
   "references": [
     {
-      "path": "./apps/backend/tsconfig.app.json"
-    },
-    {
       "path": "./apps/api-gateway/tsconfig.app.json"
     },
     {
@@ -65,15 +62,6 @@
     },
     {
       "path": "./apps/payment-service/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/inventory-service/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/workforce-service/tsconfig.app.json"
-    },
-    {
-      "path": "./apps/engagement-service/tsconfig.app.json"
     },
     {
       "path": "./apps/notification-service/tsconfig.app.json"
