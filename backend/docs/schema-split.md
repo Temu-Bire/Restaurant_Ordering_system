@@ -47,21 +47,34 @@ Models:
 
 Enums: `OrderStatus` (`PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED, SERVED, PICKED_UP, OUT_FOR_DELIVERY, DELIVERED`), `OrderType`, `PaymentStatus` (`UNPAID, PENDING, PAID, FAILED, EXPIRED, REFUNDED`).
 
-Checkout rules: `DINE_IN` requires `tableId` or `reservationId`; `DELIVERY` requires a customer address (addressId, or lat/lng + address text); `TAKEAWAY` needs neither. Menu quantities are reserved atomically in Catalog before the order is created and released on cancel/delete. Cancelling releases stock; there is currently **no payment-result consumer in Order**, so a failed payment does not auto-release (known gap).
+Checkout rules: `DINE_IN` requires `tableId` or `reservationId` (when omitted, the smallest table that fits the party is auto-assigned); `DELIVERY` requires a customer address (addressId, or lat/lng + address text); `TAKEAWAY` needs neither. Menu quantities are reserved atomically in Catalog before the order is created and released on cancel/delete or on `payment.failed` (the order is cancelled and stock released).
 
 ### kitchen-service (schema: kitchen, port 3016)
 
 Models: `KitchenTicket` (order snapshot + status-driven workflow), `KitchenStation` (prep stations). No branch columns; station names are simply unique.
 
-### payment-service (schema: payments, port 3015)
+### payment-service (schema: payment, port 3015)
 
-Models: `Payment` (1:1 with order via unique `orderId`, provider tx refs, amounts, statuses), `OrderSnapshot` (denormalized order copy for receipts), `CashSession` (single global open session — `findOpenSession` has no branch scope).
+Models: `Payment` (1:1 with order via unique `orderId`, provider tx refs, amounts, statuses, receipt), `OrderSnapshot` (denormalized order copy for receipts/initiation), `CashSession` (single global open session — `findOpenSession` has no branch scope), plus `Outbox`/`Inbox`.
 
 ### reporting-service (schema: reporting, port 3020)
 
 Models: daily aggregates maintained from domain events — `DailySales`, `BranchSales` (legacy name; now a single global row with `id = "global"`), `OrderStatistics`, `MenuItemSales`, `PaymentStatistics`, `InventoryAlerts` (legacy table; alerts now derive live from Catalog low-stock over HTTP, the table is unused for reads).
 
 Access: report endpoints are `ADMIN`-only, except `GET /reports/dashboard/staff` which also allows `WAITER` and `CHEF` (operational counts, table list, low-stock alerts).
+
+### notification-service (schema: notification, port 3019)
+
+Purpose: in-app notifications, delivery tracking, templates, and live Socket.IO push.
+
+Models:
+
+- `Notification` — recipient `userId` (nullable for role broadcasts), `role` (nullable), `type`, `title`, `body`, `data` JSON, `readAt`, `createdAt`
+- `NotificationDelivery` — one row per channel (`IN_APP`, `EMAIL`), `status` (`PENDING | SENT | FAILED`), `attempts`, `lastError`, `sentAt`
+- `NotificationTemplate` — event-type templates (subject/body)
+- `Outbox` / `Inbox` — transactional outbox + idempotent consumer tables
+
+Consumes order/payment/kitchen/reservation/user events from their exchanges. Delivery: in-app rows + email through the configured provider (HTTP when `EMAIL_API_URL` is set, console otherwise) with retry; live push via the `/notifications` Socket.IO namespace, rooms `user:<id>` and `role:<ROLE>`.
 
 ## Cross-service references (plain IDs + snapshots)
 
@@ -71,6 +84,7 @@ Access: report endpoints are `ADMIN`-only, except `GET /reports/dashboard/staff`
 - `Review.foodId` (FK inside catalog), `Review.orderId`/`orderItemId` → order-service (eligibility verified over HTTP against `GET /orders/mine/completed-items`)
 - `StockMovement.userId` → identity `User` (name snapshotted)
 - `Payment.orderId` → order-service; `KitchenTicket.orderId` → order-service
+- `Notification.userId` → identity `User` (contact details fetched over HTTP with `x-internal-token`)
 - Reporting aggregates consume domain events; dashboards enrich via HTTP (Catalog low-stock/tables/menu counts, Order list) with graceful fallbacks
 
 ## Messaging infra (every service)
@@ -79,13 +93,12 @@ Each service schema also has `Outbox` and `Inbox` tables (transactional outbox +
 
 ## Removed services & orphan schemas
 
-Deleted in the branchless refactor: `inventory-service`, `workforce-service`, `engagement-service`, `notification-service`. Their PostgreSQL schemas (`inventory`, `engagement`, `workforce`, `notification`) may still exist in a long-lived local database and can be dropped manually:
+Deleted in the branchless refactor: `inventory-service`, `workforce-service`, `engagement-service`. Their PostgreSQL schemas (`inventory`, `engagement`, `workforce`) may still exist in a long-lived local database and can be dropped manually:
 
 ```sql
 DROP SCHEMA IF EXISTS inventory CASCADE;
 DROP SCHEMA IF EXISTS engagement CASCADE;
 DROP SCHEMA IF EXISTS workforce CASCADE;
-DROP SCHEMA IF EXISTS notification CASCADE;
 ```
 
-Catalog absorbed their surviving concepts: ingredients/stock (ex-inventory), tables+reservations (ex-order), reviews (ex-engagement). Workforce (employees/shifts/attendance), loyalty/promotions, and notifications/socket push were removed entirely.
+Catalog absorbed their surviving concepts: ingredients/stock (ex-inventory), tables+reservations (ex-order), reviews (ex-engagement). Workforce (employees/shifts/attendance) and loyalty/promotions were removed entirely. Notification was removed in the branchless refactor and then **restored as a first-class service** (port 3019, schema `notification`) because the PDF requires it; the frontend bell and Socket.IO client use it again.

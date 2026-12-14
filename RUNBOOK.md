@@ -1,13 +1,13 @@
 # Restaurant Ordering System — Runbook
 
-Branchless architecture: 7 backend services (gateway + 6 domain services), 4 roles
+Branchless architecture: 7 backend services (gateway + 6 domain services + notification), 4 roles
 (`ADMIN`, `WAITER`, `CHEF`, `CUSTOMER`), one PostgreSQL database with per-service schemas.
-See `backend/docs/` for the gateway, API map, and schema split.
+See `backend/docs/` for the gateway, API map, schema split, and resolved decisions.
 
 ## Prerequisites
 
 - Node.js 20+ (use `npm.cmd` on Windows PowerShell — `npm.ps1` is blocked by execution policy)
-- Docker Desktop (for PostgreSQL, RabbitMQ, Redis) — or run the infra containers yourself
+- PostgreSQL 15+ and RabbitMQ 3.12+ (Docker Desktop is convenient, but any local install works)
 
 ## Ports
 
@@ -19,37 +19,48 @@ See `backend/docs/` for the gateway, API map, and schema split.
 | Order | 3014 |
 | Payment | 3015 |
 | Kitchen | 3016 |
+| Notification | 3019 |
 | Reporting | 3020 |
 | Frontend (Vite) | 5173 |
 | PostgreSQL | 5433 |
 | RabbitMQ | 5672 (management 15672) |
-| Redis | 6379 |
 
-There are no services on 3013/3017/3018/3019 — inventory, workforce, engagement, and
-notification were removed; Catalog now owns menu/stock/tables/reservations/reviews.
+There are no services on 3013/3017/3018 — inventory, workforce, and engagement were
+removed; Catalog owns menu/stock/tables/reservations/reviews and Notification is back on 3019.
+Redis is not used by any service.
 
 ## One-time setup
 
 From the repository root:
 
 ```powershell
-# 1. Infrastructure (PostgreSQL, RabbitMQ, Redis)
+# 1. Infrastructure (PostgreSQL + RabbitMQ only; Redis is not required)
 docker compose -f backend/docker-compose.infra.yml up -d
 
 # 2. Install dependencies
 npm.cmd install --prefix backend
 npm.cmd install --prefix frontend
 
-# 3. Generate Prisma clients + apply migrations (per service)
-#    Each service has its own client output, e.g.:
-npm.cmd --prefix backend exec prisma generate --help   # see backend/AGENTS.md
+# 3. Copy each service env file and adjust secrets/ports
+#    backend/apps/<service>/.env.example -> .env
 ```
 
 Each service reads its own `.env` (`backend/apps/<service>/.env`) with `DATABASE_URL`
 (pointing at `restaurant_ordering` with `?schema=<service>`), `JWT_SECRET`, and
-`RABBITMQ_URL`. The gateway additionally needs `JWT_SECRET` (protected routes return
-503 without it) and honors `*_SERVICE_URL` overrides plus `GATEWAY_*` limits
-(see `backend/docs/gateway.md`).
+`RABBITMQ_URL`. `JWT_SECRET` must be identical across services; the gateway returns
+503 on protected routes without it. Every service also needs `INTERNAL_API_TOKEN`
+(shared) for service-to-service calls.
+
+Generate Prisma clients and apply migrations per service (example for catalog):
+
+```powershell
+cd backend
+$env:DATABASE_URL="postgresql://postgres:devpostgres@localhost:5433/restaurant_ordering?schema=catalog"
+npx.cmd prisma migrate deploy --config apps/catalog-service/prisma.config.ts
+```
+
+Repeat for `identity` (schema `identity`), `orders` (schema `orders`), `payment`,
+`kitchen`, `reporting`, and `notification` (schema = service name).
 
 Seed demo data (fixed IDs shared between catalog/order seeds):
 
@@ -57,12 +68,12 @@ Seed demo data (fixed IDs shared between catalog/order seeds):
 npm.cmd --prefix backend run seed:catalog-order   # catalog + order demo data
 # identity demo users are seeded by the identity service seed:
 # admin@habesha.com (ADMIN), waiter@habesha.com (WAITER),
-# chef@habesha.com (CHEF), dawit@email.com (CUSTOMER)
+# chef@habesha.com (CHEF), dawit@email.com (CUSTOMER) — password123
 ```
 
 ## Running everything
 
-One command builds and starts all 7 backend services plus the frontend:
+One command builds and starts all 8 backend services plus the frontend:
 
 ```powershell
 node backend/scripts/start-all.mjs        # from repository root
@@ -77,7 +88,7 @@ Options:
 node backend/scripts/start-all.mjs --dev            # hot-reload mode (dev-service.mjs per service)
 node backend/scripts/start-all.mjs --skip-infra     # do not touch Docker infrastructure
 node backend/scripts/start-all.mjs --skip-frontend  # backend services only
-node backend/scripts/start-all.mjs --only=gateway,identity,frontend
+node backend/scripts/start-all.mjs --only=gateway,identity,notification,frontend
 ```
 
 Press `Ctrl+C` to stop everything. The script builds into `backend/.run/` and does
@@ -92,28 +103,37 @@ npm.cmd --prefix backend run start:dev:catalog
 npm.cmd --prefix backend run start:dev:order
 npm.cmd --prefix backend run start:dev:payment
 npm.cmd --prefix backend run start:dev:kitchen
+npm.cmd --prefix backend run start:dev:notification
 npm.cmd --prefix backend run start:dev:reporting
 ```
 
 Frontend only: `npm.cmd run dev --prefix frontend` → http://localhost:5173
 (it talks only to the gateway via `VITE_API_GATEWAY_URL`, default `http://localhost:3000`).
 
+### Payments in development
+
+`PAYMENT_SANDBOX=true` in `backend/apps/payment-service/.env` makes the in-app
+`/chapa-checkout/:orderId/:txRef` page authoritative: the client-reported outcome is
+used when Chapa verification is unavailable in `TEST`. Without a valid Chapa key the
+gateway falls back to the same in-app test checkout. Keep this `false` in production.
+
 ## Verify
 
 ```powershell
-# Backend: build every service + run all tests
+# Backend: typecheck/build every service + run all tests
 npm.cmd --prefix backend exec nest build api-gateway
 npm.cmd --prefix backend exec nest build identity-service
 npm.cmd --prefix backend exec nest build catalog-service
 npm.cmd --prefix backend exec nest build order-service
 npm.cmd --prefix backend exec nest build kitchen-service
 npm.cmd --prefix backend exec nest build payment-service
+npm.cmd --prefix backend exec nest build notification-service
 npm.cmd --prefix backend exec nest build reporting-service
-npm.cmd --prefix backend test        # vitest (23 files / 106 tests)
+npm.cmd --prefix backend test        # vitest
 
 # Frontend
 npm.cmd --prefix frontend run build  # tsc -b && vite build
-npm.cmd --prefix frontend test       # vitest (4 files / 15 tests)
+npm.cmd --prefix frontend test       # vitest
 
 # Gateway health (when the stack is running)
 # GET http://localhost:3000/api/health
@@ -133,14 +153,21 @@ running stack, then point `VITE_API_GATEWAY_URL` at it.
   `availableQuantity` reached 0. Admins can restock via the menu form or
   `PATCH /menu/:id`; `null` quantity means unlimited.
 - **Dine-in order fails with "table required"** — checkout requires a `tableId` or
-  `reservationId` for `DINE_IN` (the cart auto-assigns the first available table).
-- **Stale `inventory`/`engagement`/`workforce`/`notification` schemas in the DB** —
-  harmless leftovers from removed services; drop them manually if desired
-  (see `backend/docs/schema-split.md`).
+  `reservationId` for `DINE_IN`; when omitted the cart auto-assigns the smallest
+  available table that fits the party.
+- **`Catalog reserve returned 403`** — a service-to-service call is missing or has the
+  wrong `INTERNAL_API_TOKEN`; all services must share the same value.
+- **Notifications never arrive** — check `RABBITMQ_URL`, the notification service health
+  at `http://localhost:3019/api/health`, and that the gateway forwards `/socket.io`.
+- **Stale `inventory`/`engagement`/`workforce` schemas in the DB** — harmless leftovers
+  from removed services; drop them manually if desired (see `backend/docs/schema-split.md`).
 
 ## Known gaps
 
-- Payment failure does not auto-release reserved menu quantities (no payment-result
-  consumer in Order yet; cancelling the order releases stock). See
-  `backend/docs/open-questions.md`.
 - `POST /orders/cleanup-holds` is a stub returning `{ releasedTables: 0 }`.
+- Reporting `delivery.feesCollectedToday` is always `0` because daily aggregates do not
+  separate delivery fees.
+- A dedicated kitchen-ticket feed per station is future work; the chef dashboard derives
+  queues from the staff dashboard's order-status lists.
+- `EMAIL_API_URL` is optional; without it the notification service logs email to the
+  console instead of sending it.

@@ -50,6 +50,7 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/inventory/:id` | DELETE | ADMIN | |
 | `/inventory/:id/receive` `/waste` `/count` `/adjust` | POST | ADMIN, CHEF | Stock movements (receive/waste/count/adjust) |
 | `/tables` | GET | Public | |
+| `/tables/available` | GET | Public | `?partySize=&at=` — tables free for that party/time |
 | `/tables` | POST/PATCH | ADMIN, WAITER | |
 | `/tables/:id/status` | PATCH | ADMIN, WAITER | |
 | `/tables/:id` | DELETE | ADMIN | |
@@ -98,6 +99,7 @@ Tickets are also created/consumed from order events (`ORDER_CONFIRMED`/`ORDER_CA
 |------|--------|-------|-------|
 | `/payments/order/:orderId/initiate` | POST | Authenticated | Start provider (Chapa) checkout |
 | `/payments/:id/verify` | POST | Authenticated | Verify outcome (`SUCCESS|FAILED|CANCELLED|EXPIRED`) |
+| `/payments/:id/refund` | POST | ADMIN | Refund a paid payment; emits `payment.refunded` |
 | `/payments/verify/:txRef` | GET | Public | |
 | `/payments` | GET | WAITER, ADMIN | List payments |
 | `/payments/webhook/chapa` | POST | Public (signature header) | `x-chapa-signature` / `chapa-signature` |
@@ -122,6 +124,25 @@ All endpoints require JWT. Everything is `ADMIN`-only except the staff dashboard
 
 Filters (`ReportFilterDto`): `startDate`, `endDate` query params (default last 30 days).
 
+## Notification (port 3019)
+
+All endpoints require JWT and only return the caller's own notifications (role broadcasts are resolved per user).
+
+| Path | Method | Roles | Notes |
+|------|--------|-------|-------|
+| `/notifications` | GET | Authenticated | `?unreadOnly=&limit=&offset=` |
+| `/notifications/unread-count` | GET | Authenticated | `{ count }` |
+| `/notifications/:id/read` | PATCH | Owner | Mark one as read |
+| `/notifications/read-all` | PATCH | Authenticated | Mark all as read |
+
+Socket.IO: namespace `/notifications` (through the gateway at `/socket.io`), JWT passed as `auth.token`. The service joins rooms `user:<id>` and `role:<ROLE>` and pushes `notification` events.
+
+## Internal service endpoints (not exposed by the gateway)
+
+| Path | Method | Auth | Notes |
+|------|--------|------|-------|
+| `identity:3011 /api/internal/users/:id/contact` | GET | `x-internal-token` | Contact details for notification delivery |
+
 ## Removed routes
 
-Deleted with their services/models — do not call: `/branches/*`, `/menu/:id/branch-override`, `/settings/branch/:id`, `/suppliers/*`, `/purchase-orders/*`, `/transfers/*`, `/delivery/config|tiers/*` (use `/settings/delivery-quote`), `/employees/*`, `/shifts/*`, `/attendance/*`, `/loyalty/*`, `/promotions/*`, `/notifications/*`, Socket.IO upgrades. The frontend composes the reports analytics view from `/reports/overview`, `/reports/orders/statistics`, `/reports/menu/*` and Catalog `/inventory` + `/inventory/movements`.
+Deleted with their services/models — do not call: `/branches/*`, `/menu/:id/branch-override`, `/settings/branch/:id`, `/suppliers/*`, `/purchase-orders/*`, `/transfers/*`, `/delivery/config|tiers/*` (use `/settings/delivery-quote`), `/employees/*`, `/shifts/*`, `/attendance/*`, `/loyalty/*`, `/promotions/*`. The frontend composes the reports analytics view from `/reports/overview`, `/reports/orders/statistics`, `/reports/menu/*` and Catalog `/inventory` + `/inventory/movements`.

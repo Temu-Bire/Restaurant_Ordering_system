@@ -1,6 +1,6 @@
 # API Gateway & Security Architecture
 
-The API gateway (`backend/apps/api-gateway`, port **3000**) is the single public HTTP entry point for the frontend. It contains **no restaurant business logic** — it authenticates requests, rate-limits, and reverse-proxies to the 6 business microservices, which each re-validate authentication and authorization independently. The system is branchless: there is no branch context, no `x-branch-id`, and JWTs carry no branch memberships.
+The API gateway (`backend/apps/api-gateway`, port **3000**) is the single public HTTP entry point for the frontend. It contains **no restaurant business logic** — it authenticates requests, rate-limits, and reverse-proxies to the 7 business microservices, which each re-validate authentication and authorization independently. The system is branchless: there is no branch context, no `x-branch-id`, and JWTs carry no branch memberships.
 
 ```mermaid
 flowchart LR
@@ -11,6 +11,8 @@ flowchart LR
     GW -->|/api/payments,/api/cash-sessions| PAY[Payment :3015]
     GW -->|/api/tickets,/api/stations| KIT[Kitchen :3016]
     GW -->|/api/reports| REP[Reporting :3020]
+    GW -->|/api/notifications| NOT[Notification :3019]
+    GW -->|/socket.io| NOT
     GW -->|/uploads/menu/*| CAT
     GW -->|/uploads/avatars/*| ID
 ```
@@ -27,8 +29,9 @@ Existing paths are preserved (`/api/...` forwarded unchanged, because every serv
 | `/payments`, `/cash-sessions` | payment | 3015 |
 | `/tickets`, `/stations` | kitchen | 3016 |
 | `/reports` | reporting | 3020 |
+| `/notifications` | notification | 3019 |
 
-Uploads: `/uploads/menu/*` → catalog, `/uploads/avatars/*` → identity, any other `/uploads/*` → identity. There is no WebSocket/Socket.IO forwarding (the notification service was removed; the frontend polls instead).
+Uploads: `/uploads/menu/*` → catalog, `/uploads/avatars/*` → identity, any other `/uploads/*` → identity. Socket.IO upgrades on `/socket.io` are forwarded to the notification service (port 3019), which serves the JWT-authenticated `/notifications` namespace.
 
 ## Authentication & header hygiene
 
@@ -36,6 +39,7 @@ Uploads: `/uploads/menu/*` → catalog, `/uploads/avatars/*` → identity, any o
 - Gateway verifies HS256 JWTs itself (`src/proxy/jwt-verify.ts`, HMAC + `timingSafeEqual`) for protected routes and **fails closed with 503 when `JWT_SECRET` is unset**. Public routes (login/register, public menu reads, payment verify/webhook, review reads, settings/delivery-quote, tables list, health) are listed in `src/proxy/public-routes.ts`.
 - The gateway strips spoofable client identity headers (`x-user-id`, `x-user-role`, `x-role`, `x-global-role`, `x-authenticated-*`, `x-internal-*`, `x-service-identity`) and sets a sanitized/generated `x-correlation-id`. Services must trust only the verified JWT (`globalRole`: `ADMIN | WAITER | CHEF | CUSTOMER`), never headers.
 - Identity signs HS256 tokens with payload `{ sub, email, globalRole, iat, exp }` — no `iss`/`aud`, no branch claims. Disabled users are checked at login only; already-issued tokens stay valid until `exp` (stateless).
+- Service-to-service calls that need an immediate answer (for example Order → Catalog stock reserve/release, Notification → Identity contact lookup) send the shared `x-internal-token`. Each service's `JwtAuthGuard` accepts it only when it matches `INTERNAL_API_TOKEN` and attaches an internal `ADMIN` service principal. The gateway strips client-supplied `x-internal-*` headers, so this token can never be injected from a browser.
 
 ## Limits & configuration (`gateway-config.ts`)
 
