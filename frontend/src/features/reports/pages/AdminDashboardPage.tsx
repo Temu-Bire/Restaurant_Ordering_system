@@ -34,6 +34,7 @@ export default function AdminDashboardPage() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState<Period>("weekly");
   const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   const periodOptions: { value: Period; label: string }[] = [
@@ -42,11 +43,32 @@ export default function AdminDashboardPage() {
     { value: "monthly", label: "Last 6 Months (Monthly)" },
   ];
 
+  async function loadDashboard() {
+    try {
+      const res = await getAdminDashboard(period);
+      setLoadError("");
+      setData(res);
+    } catch (err) {
+      console.error(err);
+      setLoadError(err instanceof Error ? err.message : "Failed to load dashboard");
+    }
+  }
+
   useEffect(() => {
-    getAdminDashboard(period).then(setData).catch(console.error);
+    void loadDashboard();
   }, [period]);
 
-  if (!data) return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+  if (!data) {
+    if (loadError) {
+      return (
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm font-semibold text-rose-500">Failed to load dashboard: {loadError}</p>
+          <Button size="sm" onClick={() => void loadDashboard()}>Retry</Button>
+        </div>
+      );
+    }
+    return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+  }
 
   const today = data.today;
   const inventory = data.inventory;

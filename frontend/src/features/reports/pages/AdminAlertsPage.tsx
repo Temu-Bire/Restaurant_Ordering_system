@@ -22,14 +22,17 @@ type AlertFilter = "all" | "out_of_stock" | "low_stock";
 export default function AdminAlertsPage() {
   const { t } = useTranslation();
   const [data, setData] = useState<StaffDashboardData | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [filter, setFilter] = useState<AlertFilter>("all");
 
   async function loadDashboard() {
     try {
       const res = await getStaffDashboard();
+      setLoadError("");
       setData(res);
     } catch (err) {
       console.error(err);
+      setLoadError(err instanceof Error ? err.message : "Failed to load alerts");
     }
   }
 
@@ -47,7 +50,17 @@ export default function AdminAlertsPage() {
     year: "numeric",
   });
 
-  if (!data) return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+  if (!data) {
+    if (loadError) {
+      return (
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm font-semibold text-rose-500">Failed to load alerts: {loadError}</p>
+          <Button size="sm" onClick={() => void loadDashboard()}>Retry</Button>
+        </div>
+      );
+    }
+    return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+  }
 
   const stockAlerts = data.stockAlerts ?? {
     lowStock: [],

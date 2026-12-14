@@ -13,7 +13,7 @@ export default function AuthLayout() {
       <header className="sticky top-0 z-30 w-full border-b border-stone-200/80 dark:border-border bg-white/95 dark:bg-surface/95 backdrop-blur-md px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5 transition-transform hover:scale-105">
-            <ArifLogo size="sm" />
+            <ArifLogo size="sm" asLink={false} />
           </Link>
 
           <div className="flex items-center gap-3">

@@ -43,6 +43,7 @@ export default function ReportsPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
 
   const [data, setData] = useState<AnalyticsData | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
 
   async function fetchAnalytics() {
@@ -58,9 +59,11 @@ export default function ReportsPage() {
         category: categoryFilter !== "all" ? categoryFilter : undefined,
       };
       const res = await getAnalytics(filters);
+      setLoadError("");
       setData(res);
     } catch (err) {
       console.error("Failed to load analytics", err);
+      setLoadError(err instanceof Error ? err.message : "Failed to load analytics");
     } finally {
       setLoading(false);
     }
@@ -151,6 +154,15 @@ export default function ReportsPage() {
     { value: "popular", label: "Popular Items" },
     { value: "delivery", label: "Delivery Reports" },
   ];
+
+  if (!data && loadError) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <p className="text-sm font-semibold text-rose-500">Failed to load reports: {loadError}</p>
+        <Button size="sm" onClick={() => void fetchAnalytics()}>Retry</Button>
+      </div>
+    );
+  }
 
   return (
     <>

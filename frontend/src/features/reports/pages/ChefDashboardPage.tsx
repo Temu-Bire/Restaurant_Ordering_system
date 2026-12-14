@@ -27,15 +27,18 @@ import type { Order, OrderStatus } from "../../orders/types";
 export default function ChefDashboardPage() {
   const { t } = useTranslation();
   const [data, setData] = useState<StaffDashboardData | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [filterStatus, setFilterStatus] = useState<OrderStatus | "all">("all");
 
   async function loadDashboard() {
     try {
       const res = await getStaffDashboard();
+      setLoadError("");
       setData(res);
     } catch (err) {
       console.error(err);
+      setLoadError(err instanceof Error ? err.message : "Failed to load dashboard");
     }
   }
 
@@ -63,7 +66,17 @@ export default function ChefDashboardPage() {
     }
   }
 
-  if (!data) return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+  if (!data) {
+    if (loadError) {
+      return (
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm font-semibold text-rose-500">Failed to load dashboard: {loadError}</p>
+          <Button size="sm" onClick={() => void loadDashboard()}>Retry</Button>
+        </div>
+      );
+    }
+    return <p className="py-10 text-center text-muted">{t("loading")}</p>;
+  }
 
   const counts = data.operationalCounts ?? {
     actionRequired: (data.pending ?? 0) + (data.confirmed ?? 0),

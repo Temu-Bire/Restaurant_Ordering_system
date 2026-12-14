@@ -517,7 +517,7 @@ export default function ProfilePage() {
                         </p>
                       )}
                       <p className="text-[10px] font-mono text-muted mt-1">
-                        GPS: {addr.latitude.toFixed(4)}, {addr.longitude.toFixed(4)}
+                        GPS: {addr.latitude != null ? Number(addr.latitude).toFixed(4) : "—"}, {addr.longitude != null ? Number(addr.longitude).toFixed(4) : "—"}
                       </p>
                     </div>
 

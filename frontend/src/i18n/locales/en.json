@@ -1,7 +1,6 @@
 {
   "brandName": "Arif Food",
   "brandTagline": "Delicious Ethiopian meals, fresh ingredients, and great taste.",
-
   "navHome": "Home",
   "navMenu": "Menu",
   "navOrders": "Orders",
@@ -20,7 +19,6 @@
   "navLogin": "Log in",
   "navRegister": "Register",
   "navMenuAvailability": "Menu & Availability",
-
   "save": "Save",
   "cancel": "Cancel",
   "delete": "Delete",
@@ -44,7 +42,6 @@
   "clear": "Clear",
   "reset": "Reset",
   "empty": "No items found",
-
   "statusPending": "Pending",
   "statusConfirmed": "Confirmed",
   "statusPreparing": "Preparing",
@@ -67,7 +64,6 @@
   "statusOccupied": "Occupied",
   "statusReserved": "Reserved",
   "statusCleaning": "Cleaning",
-
   "heroTitle": "Experience the Authentic Taste of Ethiopia",
   "heroSubtitle": "Discover traditional Ethiopian flavors, freshly prepared with love and served with care.",
   "orderNow": "Order Now →",
@@ -103,14 +99,12 @@
   "contact": "Contact",
   "account": "Account",
   "rightsReserved": "All rights reserved.",
-
   "welcomeBack": "Welcome back",
   "chooseFromCategories": "Choose from our categories",
   "categories": "Categories",
   "noDishesFound": "No dishes match your search.",
   "addToCart": "Add to cart",
   "addedToCart": "Added to cart!",
-
   "yourCart": "Your Cart",
   "cartEmpty": "Your cart is empty.",
   "browseMenu": "Browse Menu →",
@@ -128,7 +122,6 @@
   "total": "Total",
   "placeOrder": "Place Order",
   "placingOrder": "Placing Order...",
-
   "trackYourOrder": "Track Your Order",
   "trackSubtitle": "Real-time kitchen and delivery status",
   "orderStatus": "Order Status",
@@ -136,7 +129,6 @@
   "printReceipt": "Print Receipt",
   "placedAt": "Placed at",
   "itemsOrdered": "Items Ordered",
-
   "adminDashboardTitle": "Admin Dashboard",
   "adminDashboardDesc": "Manage your restaurant efficiently",
   "staffDashboardTitle": "Staff Dashboard",
@@ -151,7 +143,6 @@
   "pendingOrders": "Pending Orders",
   "occupiedTables": "Occupied Tables",
   "recentOrders": "Recent Orders",
-
   "menuManagement": "Menu Management",
   "menuManagementDesc": "Add, update and delete food items",
   "addFoodItem": "+ Add Food Item",
@@ -164,18 +155,16 @@
   "unavailable": "Unavailable",
   "uploadImage": "Upload Image",
   "image": "Image",
-
   "loginTitle": "Welcome back",
   "loginSubtitle": "Log in to continue",
   "email": "Email",
   "password": "Password",
   "fullName": "Full Name",
-  "phone": "Phone Number",
+  "phone": "Phone",
   "noAccount": "No account?",
   "alreadyHaveAccount": "Already have an account?",
   "registerTitle": "Create an account",
   "registerSubtitle": "Start ordering in seconds",
-
   "navReviews": "Reviews",
   "navNotifications": "Notifications",
   "navAddresses": "Addresses",
@@ -223,7 +212,6 @@
   "order": "Order",
   "optional": "Optional",
   "submit": "Submit",
-
   "notificationsTitle": "Notifications",
   "notificationsDesc": "Manage your notifications and stay updated",
   "totalNotifications": "Total",
@@ -239,7 +227,6 @@
   "deleteNotificationConfirm": "Are you sure you want to delete this notification?",
   "statusRead": "Read",
   "statusUnread": "Unread",
-
   "addressesTitle": "Delivery Addresses",
   "addressesDesc": "Manage your saved delivery addresses",
   "addAddress": "Add Address",
@@ -250,7 +237,6 @@
   "deleteAddress": "Delete address",
   "deleteAddressConfirm": "Are you sure you want to delete this address?",
   "setDefault": "Set as default",
-
   "reservationsTitle": "Reservations",
   "reservationsDesc": "Manage your table reservations",
   "addReservation": "Add Reservation",
@@ -263,7 +249,6 @@
   "cancelReservation": "Cancel reservation",
   "cancelReservationConfirm": "Are you sure you want to cancel this reservation?",
   "customer": "Customer",
-  "phone": "Phone",
   "partySize": "Party Size",
   "guests": "guests",
   "dateTime": "Date & Time",
@@ -274,5 +259,10 @@
   "specialRequests": "Special Requests",
   "specialRequestsPlaceholder": "e.g. Window seat, birthday celebration",
   "reservationDate": "Date",
-  "reservationTime": "Time"
+  "reservationTime": "Time",
+  "notifications": "Notifications",
+  "notificationsLive": "Live notifications",
+  "notificationsUnread": "unread",
+  "notificationsAllRead": "All caught up",
+  "notificationsEmpty": "You don't have any notifications yet."
 }

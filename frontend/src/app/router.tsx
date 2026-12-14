@@ -69,8 +69,6 @@ const customerNav: NavItem[] = [
   { label: "Menu", to: PATHS.customer.menu },
   { label: "My Orders", to: PATHS.customer.orders },
   { label: "Cart", to: PATHS.customer.cart },
-  { label: "Addresses", to: PATHS.customer.addresses },
-  { label: "Reservations", to: PATHS.customer.reservations },
   { label: "Profile", to: PATHS.customer.profile },
 ];
 
@@ -96,7 +94,6 @@ const adminNav: NavItem[] = [
   { label: "Orders", to: PATHS.admin.orders },
   { label: "Menu", to: PATHS.admin.menu },
   { label: "Tables", to: PATHS.admin.tables },
-  { label: "Reservations", to: PATHS.admin.reservations },
   { label: "Inventory", to: PATHS.admin.inventory },
   { label: "Alerts", to: PATHS.admin.alerts },
   { label: "Users", to: PATHS.admin.users },
@@ -177,7 +174,7 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: "/chapa-checkout/:txRef", element: <LazyRoute><ChapaCheckoutPage /></LazyRoute> },
+      { path: "/chapa-checkout/:orderId/:txRef", element: <LazyRoute><ChapaCheckoutPage /></LazyRoute> },
       ...legacyRedirects,
 
       // Customer
