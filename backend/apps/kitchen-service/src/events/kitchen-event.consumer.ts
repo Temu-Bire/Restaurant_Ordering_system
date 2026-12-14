@@ -4,6 +4,7 @@ import { TicketsService } from '../tickets/tickets.service.js';
 import { StationsService } from '../stations/stations.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
+import { resolveOrderEventsExchange } from '@app/messaging/exchanges.js';
 import { TicketItemStatus } from '@prisma/client-kitchen';
 
 interface OrderItemData {
@@ -19,6 +20,9 @@ interface OrderConfirmedData {
   orderNumber: number;
   customerId: string;
   confirmedAt: string;
+  tableId?: string;
+  tableLabel?: string;
+  type?: string;
   items: OrderItemData[];
   prepTimeMinutes?: number;
 }
@@ -43,7 +47,7 @@ export class KitchenEventConsumer implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const exchange = 'kitchen.events';
+    const exchange = resolveOrderEventsExchange();
 
     // Consume order.confirmed from Order Service
     await this.messaging.subscribe(
@@ -87,7 +91,7 @@ export class KitchenEventConsumer implements OnModuleInit {
     await this.ticketsService.create({
       orderId: data.orderId,
       orderNumber: data.orderNumber,
-      tableId: undefined, // Would need to come from event or order service
+      tableId: data.tableId,
       tableNumber: undefined,
       items: itemsWithStations,
       priority: data.prepTimeMinutes ? Math.max(0, 60 - data.prepTimeMinutes) : 0,

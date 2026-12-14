@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
 import { MessagingModule } from '@app/messaging/messaging.module.js';
+import { resolveKitchenEventsExchange } from '@app/messaging/exchanges.js';
 import { StationsModule } from './stations/stations.module.js';
 import { TicketsModule } from './tickets/tickets.module.js';
 import { EventsModule } from './events/events.module.js';
@@ -19,7 +20,7 @@ import { KitchenServiceService } from './kitchen-service.service.js';
     PrismaModule,
     OutboxModule,
     InboxModule,
-    MessagingModule,
+    MessagingModule.forRoot(resolveKitchenEventsExchange()),
     StationsModule,
     TicketsModule,
     EventsModule,

@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
+import { EVENT_NAMES } from '@app/contracts/events.js';
 import { CreateTicketDto, CreateTicketItemDto, UpdateTicketDto, UpdateTicketItemDto } from './dto/ticket.dto.js';
 import {
   KitchenTicket,
@@ -43,7 +45,12 @@ export interface TicketResponse {
 
 @Injectable()
 export class TicketsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(TicketsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly outbox: TransactionalOutbox,
+  ) {}
 
   private toTicketResponse(ticket: KitchenTicket & { items: TicketItem[] }): TicketResponse {
     return {
@@ -162,27 +169,56 @@ export class TicketsService {
       }
     }
 
-    const ticket = await this.prisma.kitchenTicket.create({
-      data: {
-        orderId: dto.orderId,
-        orderNumber: dto.orderNumber,
-        tableId: dto.tableId,
-        tableNumber: dto.tableNumber,
-        priority: dto.priority ?? 0,
-        notes: dto.notes,
-        items: {
-          create: dto.items.map((item) => ({
-            foodId: item.foodId,
-            foodName: item.foodName,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            status: item.status ?? TicketItemStatus.PENDING,
-            modifiers: (item.modifiers ?? []) as any,
-            stationId: item.stationId,
-          })),
+    const ticket = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.kitchenTicket.create({
+        data: {
+          orderId: dto.orderId,
+          orderNumber: dto.orderNumber,
+          tableId: dto.tableId,
+          tableNumber: dto.tableNumber,
+          priority: dto.priority ?? 0,
+          notes: dto.notes,
+          items: {
+            create: dto.items.map((item) => ({
+              foodId: item.foodId,
+              foodName: item.foodName,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              status: item.status ?? TicketItemStatus.PENDING,
+              modifiers: (item.modifiers ?? []) as any,
+              stationId: item.stationId,
+            })),
+          },
         },
-      },
-      include: { items: true },
+        include: { items: true },
+      });
+
+      await this.outbox.save(
+        {
+          type: EVENT_NAMES.KITCHEN_TICKET_CREATED,
+          version: 1,
+          data: {
+            ticketId: created.id,
+            orderId: created.orderId,
+            orderNumber: created.orderNumber,
+            tableId: created.tableId ?? undefined,
+            tableLabel: created.tableNumber ? `Table ${created.tableNumber}` : undefined,
+            type: 'DINE_IN',
+            items: created.items.map((item) => ({
+              ticketItemId: item.id,
+              foodId: item.foodId,
+              name: item.foodName,
+              quantity: item.quantity,
+            })),
+            createdAt: created.createdAt.toISOString(),
+          },
+          occurredAt: new Date().toISOString(),
+          correlationId: created.orderId,
+        },
+        tx,
+      );
+
+      return created;
     });
 
     return this.toTicketResponse(ticket);
@@ -212,10 +248,41 @@ export class TicketsService {
     if (dto.priority !== undefined) data.priority = dto.priority;
     if (dto.notes !== undefined) data.notes = dto.notes;
 
-    const updated = await this.prisma.kitchenTicket.update({
-      where: { id },
-      data,
-      include: { items: true },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.kitchenTicket.update({
+        where: { id },
+        data,
+        include: { items: true },
+      });
+
+      if (result.status === 'READY' && ticket.status !== 'READY') {
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.KITCHEN_TICKET_READY,
+            version: 1,
+            data: {
+              ticketId: result.id,
+              orderId: result.orderId,
+              orderNumber: result.orderNumber,
+              tableId: result.tableId ?? undefined,
+              tableLabel: result.tableNumber ? `Table ${result.tableNumber}` : undefined,
+              type: 'DINE_IN',
+              items: result.items.map((item) => ({
+                ticketItemId: item.id,
+                foodId: item.foodId,
+                name: item.foodName,
+                quantity: item.quantity,
+              })),
+              readyAt: (result.completedAt ?? now).toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId: result.orderId,
+          },
+          tx,
+        );
+      }
+
+      return result;
     });
 
     return this.toTicketResponse(updated);
@@ -253,10 +320,33 @@ export class TicketsService {
     if (dto.stationId !== undefined) data.stationId = dto.stationId;
     if (dto.notes !== undefined) data.notes = dto.notes;
 
-    const updated = await this.prisma.ticketItem.update({
-      where: { id: itemId },
-      data,
-      include: { station: true },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.ticketItem.update({
+        where: { id: itemId },
+        data,
+        include: { station: true },
+      });
+
+      if (dto.status && dto.status !== item.status) {
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.KITCHEN_TICKET_ITEM_STATUS_CHANGED,
+            version: 1,
+            data: {
+              ticketId,
+              ticketItemId: result.id,
+              orderId: undefined,
+              status: result.status,
+              changedAt: now.toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId: ticketId,
+          },
+          tx,
+        );
+      }
+
+      return result;
     });
 
     return this.toItemResponse(updated);
