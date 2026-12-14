@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { TableStatus } from '@prisma/client-catalog';
+import { TableStatus, ReservationStatus } from '@prisma/client-catalog';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -133,30 +133,83 @@ export class TablesService {
     await this.prisma.restaurantTable.delete({ where: { id } });
   }
 
-  async findAvailableForParty(partySize: number) {
-    const now = new Date();
-    const candidates = await this.prisma.restaurantTable.findMany({
-      where: {
-        seats: { gte: partySize },
-        OR: [
-          { status: TableStatus.AVAILABLE },
-          { status: TableStatus.FREE },
-          {
-            status: TableStatus.RESERVED,
-            heldUntil: { lt: now },
-            activeOrderId: null,
-          },
-        ],
-      },
+  async findAvailable(
+    partySize: number,
+    at?: string,
+    durationMinutes = 60,
+  ) {
+    const start = at ? new Date(at) : new Date();
+    if (Number.isNaN(start.getTime())) {
+      throw new BadRequestException('Invalid reservation timestamp');
+    }
+
+    const tables = await this.findSmallestAvailable(
+      partySize,
+      start,
+      durationMinutes,
+    );
+    return tables.map(toTableResponse);
+  }
+
+  /**
+   * Returns tables that can seat the party and have no active reservation
+   * overlapping the requested window, smallest capacity first. This is the
+   * single source of truth for FR-61 (smallest suitable free table).
+   */
+  async findSmallestAvailable(
+    partySize: number,
+    start: Date,
+    durationMinutes = 60,
+  ) {
+    const end = new Date(start.getTime() + durationMinutes * 60_000);
+
+    const tables = await this.prisma.restaurantTable.findMany({
+      where: { seats: { gte: partySize } },
       orderBy: [{ seats: 'asc' }, { name: 'asc' }],
     });
 
-    const best = candidates[0];
-    if (!best) {
+    if (tables.length === 0) {
       throw new BadRequestException(
-        `No available table for a party of ${partySize}`,
+        `No table can seat a party of ${partySize}`,
       );
     }
-    return best;
+
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        tableId: { in: tables.map((table) => table.id) },
+        status: {
+          in: [ReservationStatus.PENDING, ReservationStatus.CONFIRMED],
+        },
+        reservationAt: { lt: end },
+      },
+      select: {
+        tableId: true,
+        reservationAt: true,
+        durationMinutes: true,
+      },
+    });
+
+    const busyTableIds = new Set(
+      reservations
+        .filter(
+          (reservation) =>
+            reservation.reservationAt.getTime() +
+              reservation.durationMinutes * 60_000 >
+            start.getTime(),
+        )
+        .map((reservation) => reservation.tableId),
+    );
+
+    const freeTables = tables.filter(
+      (table) => !busyTableIds.has(table.id),
+    );
+
+    if (freeTables.length === 0) {
+      throw new ConflictException(
+        `No available table for a party of ${partySize} at the requested time`,
+      );
+    }
+
+    return freeTables;
   }
 }

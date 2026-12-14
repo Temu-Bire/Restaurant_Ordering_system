@@ -97,7 +97,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.ADMIN, RoleEnum.WAITER, RoleEnum.CHEF, RoleEnum.CUSTOMER)
+  @Roles(RoleEnum.ADMIN, RoleEnum.WAITER, RoleEnum.CHEF)
   @Post(':id/reserve')
   reserve(
     @Param('id', ParseUUIDPipe) id: string,
@@ -107,7 +107,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.ADMIN, RoleEnum.WAITER, RoleEnum.CHEF, RoleEnum.CUSTOMER)
+  @Roles(RoleEnum.ADMIN, RoleEnum.WAITER, RoleEnum.CHEF)
   @Post(':id/release')
   release(
     @Param('id', ParseUUIDPipe) id: string,

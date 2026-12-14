@@ -4,6 +4,8 @@ import { RabbitMqPublisher } from '@app/messaging/rabbitmq-publisher.js';
 import { RabbitMqConsumer } from '@app/messaging/rabbitmq-consumer.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { MessagingService } from '@app/messaging/messaging.service.js';
+import { OutboxProcessor } from '@app/messaging/outbox-processor.js';
+import { OUTBOX_EXCHANGE, resolveCatalogEventsExchange } from '@app/messaging/exchanges.js';
 import { OutboxModule } from '../outbox/outbox.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 
@@ -14,12 +16,21 @@ import { PrismaModule } from '../prisma/prisma.module.js';
     RabbitMqConsumer,
     TransactionalOutbox,
     MessagingService,
+    OutboxProcessor,
+    {
+      provide: OUTBOX_EXCHANGE,
+      useFactory: (config: ConfigService) =>
+        config.get<string>('rabbitmq.exchange') ?? resolveCatalogEventsExchange(),
+      inject: [ConfigService],
+    },
   ],
   exports: [
     RabbitMqPublisher,
     RabbitMqConsumer,
     TransactionalOutbox,
     MessagingService,
+    OutboxProcessor,
+    OUTBOX_EXCHANGE,
   ],
 })
 export class MessagingModule implements OnModuleInit, OnModuleDestroy {
@@ -32,7 +43,7 @@ export class MessagingModule implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit() {
-    const exchange = this.config.get<string>('rabbitmq.exchange') ?? 'catalog.events';
+    const exchange = this.config.get<string>('rabbitmq.exchange') ?? resolveCatalogEventsExchange();
     try {
       await this.publisher.onModuleInit();
       await this.consumer.onModuleInit();

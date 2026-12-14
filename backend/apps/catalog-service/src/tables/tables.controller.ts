@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { JwtPayload } from '@app/contracts/roles.js';
@@ -21,6 +22,7 @@ import {
   UpdateTableDto,
   UpdateTableStatusDto,
 } from './dto/table.dto.js';
+import { AvailableTablesQueryDto } from './dto/available-tables-query.dto.js';
 import { TablesService } from './tables.service.js';
 
 @ApiTags('tables')
@@ -32,6 +34,16 @@ export class TablesController {
   @Get()
   findAll() {
     return this.tables.findAll();
+  }
+
+  @Public()
+  @Get('available')
+  findAvailable(@Query() query: AvailableTablesQueryDto) {
+    return this.tables.findAvailable(
+      query.partySize,
+      query.at,
+      query.durationMinutes,
+    );
   }
 
   @Public()

@@ -10,6 +10,7 @@ import { EVENT_NAMES } from '@app/contracts/events.js';
 import { Role } from '@app/contracts/roles.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TablesService } from '../tables/tables.service.js';
 import {
   CreateReservationDto,
   UpdateReservationDto,
@@ -44,7 +45,20 @@ export class ReservationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: TransactionalOutbox,
+    private readonly tablesService: TablesService,
   ) {}
+
+  private isReservationConflict(error: unknown): boolean {
+    const text =
+      error instanceof Error
+        ? `${error.message} ${(error as { code?: string }).code ?? ''}`
+        : String(error);
+    return (
+      text.includes('23P01') ||
+      text.includes('reservation_no_overlap') ||
+      text.toLowerCase().includes('exclusion')
+    );
+  }
 
   private isStaffOrAdmin(actor: ReservationActor): boolean {
     return actor.globalRole === Role.ADMIN || actor.globalRole === Role.WAITER;
@@ -130,9 +144,25 @@ export class ReservationsService {
 
   async create(actor: ReservationActor, dto: CreateReservationDto) {
     const isCustomer = actor.globalRole === Role.CUSTOMER;
-    const table = await this.prisma.restaurantTable.findUnique({
-      where: { id: dto.tableId },
-    });
+
+    const start = new Date(dto.reservationAt);
+    if (Number.isNaN(start.getTime())) {
+      throw new BadRequestException('Invalid reservationAt timestamp');
+    }
+    const durationMinutes = dto.durationMinutes ?? 60;
+
+    const table = dto.tableId
+      ? await this.prisma.restaurantTable.findUnique({
+          where: { id: dto.tableId },
+        })
+      : (
+          await this.tablesService.findSmallestAvailable(
+            dto.partySize,
+            start,
+            durationMinutes,
+          )
+        )[0];
+
     if (!table) {
       throw new NotFoundException('Selected table was not found');
     }
@@ -142,12 +172,6 @@ export class ReservationsService {
       );
     }
 
-    const start = new Date(dto.reservationAt);
-    if (Number.isNaN(start.getTime())) {
-      throw new BadRequestException('Invalid reservationAt timestamp');
-    }
-    const durationMinutes = dto.durationMinutes ?? 60;
-
     await this.assertNoConflict(table.id, start, durationMinutes);
 
     const customerId = isCustomer ? actor.id : (dto.customerId ?? null);
@@ -155,41 +179,51 @@ export class ReservationsService {
       dto.customerName?.trim() ||
       (isCustomer ? actor.email ?? 'Guest' : 'Guest');
 
-    const reservation = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.reservation.create({
-        data: {
-          tableId: table.id,
-          customerId,
-          customerName,
-          customerPhone: dto.customerPhone,
-          partySize: dto.partySize,
-          reservationAt: start,
-          durationMinutes,
-          status: ReservationStatus.PENDING,
-          notes: dto.notes,
-        },
-      });
-
-      await this.outbox.save(
-        {
-          type: EVENT_NAMES.RESERVATION_CREATED,
-          version: 1,
+    let reservation: any;
+    try {
+      reservation = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.reservation.create({
           data: {
-            reservationId: created.id,
-            tableId: created.tableId,
-            customerId: created.customerId,
-            customerName: created.customerName,
-            partySize: created.partySize,
-            reservationAt: created.reservationAt.toISOString(),
+            tableId: table.id,
+            customerId,
+            customerName,
+            customerPhone: dto.customerPhone,
+            partySize: dto.partySize,
+            reservationAt: start,
+            durationMinutes,
+            status: ReservationStatus.PENDING,
+            notes: dto.notes,
           },
-          occurredAt: new Date().toISOString(),
-          correlationId: actor.id,
-        },
-        tx,
-      );
+        });
 
-      return created;
-    });
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.RESERVATION_CREATED,
+            version: 1,
+            data: {
+              reservationId: created.id,
+              tableId: created.tableId,
+              customerId: created.customerId,
+              customerName: created.customerName,
+              partySize: created.partySize,
+              reservationAt: created.reservationAt.toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId: actor.id,
+          },
+          tx,
+        );
+
+        return created;
+      });
+    } catch (error) {
+      if (this.isReservationConflict(error)) {
+        throw new ConflictException(
+          'This table is already reserved during the selected time window',
+        );
+      }
+      throw error;
+    }
 
     return toReservationResponse(reservation, {
       name: table.name,
@@ -242,44 +276,54 @@ export class ReservationsService {
       await this.assertNoConflict(nextTableId, nextStart, nextDuration, id);
     }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.reservation.update({
-        where: { id },
-        data: {
-          ...(dto.tableId !== undefined && { tableId: dto.tableId }),
-          ...(dto.partySize !== undefined && { partySize: dto.partySize }),
-          ...(dto.reservationAt !== undefined && {
-            reservationAt: new Date(dto.reservationAt),
-          }),
-          ...(dto.durationMinutes !== undefined && {
-            durationMinutes: dto.durationMinutes,
-          }),
-          ...(dto.status !== undefined && { status: dto.status }),
-          ...(dto.notes !== undefined && { notes: dto.notes }),
-          ...(dto.customerName !== undefined && { customerName: dto.customerName }),
-          ...(dto.customerPhone !== undefined && { customerPhone: dto.customerPhone }),
-        },
-      });
-
-      if (dto.status === ReservationStatus.CANCELLED) {
-        await this.outbox.save(
-          {
-            type: EVENT_NAMES.RESERVATION_CANCELLED,
-            version: 1,
-            data: {
-              reservationId: row.id,
-              tableId: row.tableId,
-              cancelledAt: new Date().toISOString(),
-            },
-            occurredAt: new Date().toISOString(),
-            correlationId: actor.id,
+    let updated: any;
+    try {
+      updated = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.reservation.update({
+          where: { id },
+          data: {
+            ...(dto.tableId !== undefined && { tableId: dto.tableId }),
+            ...(dto.partySize !== undefined && { partySize: dto.partySize }),
+            ...(dto.reservationAt !== undefined && {
+              reservationAt: new Date(dto.reservationAt),
+            }),
+            ...(dto.durationMinutes !== undefined && {
+              durationMinutes: dto.durationMinutes,
+            }),
+            ...(dto.status !== undefined && { status: dto.status }),
+            ...(dto.notes !== undefined && { notes: dto.notes }),
+            ...(dto.customerName !== undefined && { customerName: dto.customerName }),
+            ...(dto.customerPhone !== undefined && { customerPhone: dto.customerPhone }),
           },
-          tx,
+        });
+
+        if (dto.status === ReservationStatus.CANCELLED) {
+          await this.outbox.save(
+            {
+              type: EVENT_NAMES.RESERVATION_CANCELLED,
+              version: 1,
+              data: {
+                reservationId: row.id,
+                tableId: row.tableId,
+                cancelledAt: new Date().toISOString(),
+              },
+              occurredAt: new Date().toISOString(),
+              correlationId: actor.id,
+            },
+            tx,
+          );
+        }
+
+        return row;
+      });
+    } catch (error) {
+      if (this.isReservationConflict(error)) {
+        throw new ConflictException(
+          'This table is already reserved during the selected time window',
         );
       }
-
-      return row;
-    });
+      throw error;
+    }
 
     const table = await this.prisma.restaurantTable.findUnique({
       where: { id: updated.tableId },

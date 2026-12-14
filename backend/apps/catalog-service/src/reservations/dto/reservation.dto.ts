@@ -13,8 +13,9 @@ import {
 import { ReservationStatus } from '@prisma/client-catalog';
 
 export class CreateReservationDto {
+  @IsOptional()
   @IsUUID()
-  tableId: string;
+  tableId?: string;
 
   @Type(() => Number)
   @IsInt()
