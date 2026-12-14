@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../dist/apps/notification-service",
+    "rootDir": "../..",
+    "emitDecoratorMetadata": false,
+    "isolatedModules": true,
+    "tsBuildInfoFile": "../../dist/apps/notification-service/tsconfig.app.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
+}

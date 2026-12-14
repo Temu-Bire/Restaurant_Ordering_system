@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../node_modules/@prisma/client-notification"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Notification Service Enums
+// ============================================================================
+
+enum NotificationChannel {
+  IN_APP
+  SOCKET
+  EMAIL
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+// ============================================================================
+// Notification - In-app notification shown to a user
+// ============================================================================
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  deliveries NotificationDelivery[]
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([type])
+}
+
+// ============================================================================
+// NotificationDelivery - Per-channel delivery tracking (FR-71)
+// ============================================================================
+model NotificationDelivery {
+  id             String              @id @default(uuid())
+  notificationId String
+  channel        NotificationChannel
+  status         DeliveryStatus      @default(PENDING)
+  recipient      String?
+  attempts       Int                 @default(0)
+  lastError      String?
+  nextAttemptAt  DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId])
+  @@index([channel, status, nextAttemptAt])
+}
+
+// ============================================================================
+// NotificationTemplate - Message templates per event type + channel
+// ============================================================================
+model NotificationTemplate {
+  id                String              @id @default(uuid())
+  eventType         String
+  channel           NotificationChannel
+  titleTemplate     String
+  bodyTemplate      String
+  emailSubject      String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([eventType, channel])
+  @@index([eventType])
+}
+
+// ============================================================================
+// Outbox - Transactional outbox for event publishing
+// ============================================================================
+model Outbox {
+  id            String    @id @default(uuid())
+  aggregateId   String
+  aggregateType String
+  eventType     String
+  eventVersion  Int       @default(1)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  correlationId String
+  branchId      String?
+  processed     Boolean   @default(false)
+  processedAt   DateTime?
+  retryCount    Int       @default(0)
+  errorMessage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([processed, createdAt])
+  @@index([eventType])
+  @@index([correlationId])
+  @@index([branchId])
+}
+
+// ============================================================================
+// Inbox - Duplicate protection for event consumers
+// ============================================================================
+model Inbox {
+  id              String   @id @default(uuid())
+  eventId         String   @unique
+  eventType       String
+  processedAt     DateTime @default(now())
+  consumerService String
+  createdAt       DateTime @default(now())
+
+  @@index([eventId])
+  @@index([eventType])
+  @@index([consumerService])
+}
