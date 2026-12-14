@@ -32,6 +32,7 @@ const SERVICE_URLS = {
   order: gatewayUrl,
   payment: gatewayUrl,
   kitchen: gatewayUrl,
+  notification: gatewayUrl,
   reporting: gatewayUrl,
 } as const;
 
@@ -128,8 +129,9 @@ export const api = {
   order: createApi("order"),
   payment: createApi("payment"),
   kitchen: createApi("kitchen"),
+  notification: createApi("notification"),
   reporting: createApi("reporting"),
 };
 
 export type { ServiceName };
-export { SERVICE_URLS };
+export { SERVICE_URLS, gatewayUrl };
