@@ -415,28 +415,28 @@ export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
                               <ClipboardCheck className="size-3" />
                               <span>Count</span>
                             </button>
+                            <button
+                              type="button"
+                              title="Manual Adjustment"
+                              onClick={() => setActionItem({ item, mode: "adjust" })}
+                              className="inline-flex items-center gap-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 px-2 py-1 text-[11px] font-bold transition-colors"
+                            >
+                              <SlidersHorizontal className="size-3" />
+                              <span>Adjust</span>
+                            </button>
                             {isAdmin && (
                               <button
                                 type="button"
-                                title="Manual Adjustment"
-                                onClick={() => setActionItem({ item, mode: "adjust" })}
-                                className="inline-flex items-center gap-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 px-2 py-1 text-[11px] font-bold transition-colors"
+                                title="Edit item"
+                                onClick={() => {
+                                  setEditingItem(item);
+                                  setItemFormOpen(true);
+                                }}
+                                className="text-muted hover:text-foreground font-semibold px-1 transition-colors"
                               >
-                                <SlidersHorizontal className="size-3" />
-                                <span>Adjust</span>
+                                <Pencil className="size-3.5" />
                               </button>
                             )}
-                            <button
-                              type="button"
-                              title="Edit item"
-                              onClick={() => {
-                                setEditingItem(item);
-                                setItemFormOpen(true);
-                              }}
-                              className="text-muted hover:text-foreground font-semibold px-1 transition-colors"
-                            >
-                              <Pencil className="size-3.5" />
-                            </button>
                             {isAdmin && (
                               <>
                                 <button

@@ -47,6 +47,7 @@ interface OrderStatRow {
   dineInOrders: number;
   takeawayOrders: number;
   deliveryOrders: number;
+  deliveryFees?: number;
 }
 
 interface CategoryRow {
@@ -171,7 +172,7 @@ export async function getAnalytics(filters: AnalyticsFilterParams): Promise<Anal
       totalSales,
       paidRevenue,
       foodSales: totalSales,
-      deliveryFeesCollected: 0,
+      deliveryFeesCollected: sum(stats, "deliveryFees"),
       taxCollected: 0,
       ordersCount: totalOrders,
       averageOrderValue: Number(overview.avgOrderValue ?? 0),
@@ -236,7 +237,7 @@ export async function getAnalytics(filters: AnalyticsFilterParams): Promise<Anal
     },
     delivery: {
       totalDeliveryOrders: sum(stats, "deliveryOrders"),
-      deliveryFeesCollected: 0,
+      deliveryFeesCollected: sum(stats, "deliveryFees"),
       byStatus: [
         { status: "OUT_FOR_DELIVERY", count: outForDeliveryCount },
         { status: "DELIVERED", count: deliveredCount },

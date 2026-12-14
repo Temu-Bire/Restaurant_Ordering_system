@@ -33,6 +33,10 @@ const AdminDashboardPage = lazy(() => import("../features/reports/pages/AdminDas
 const AdminAlertsPage = lazy(() => import("../features/reports/pages/AdminAlertsPage"));
 const ReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
 const WaiterOrdersPage = lazy(() => import("../features/orders/pages/WaiterOrdersPage"));
+const WaiterOrderCreatePage = lazy(() => import("../features/orders/pages/WaiterOrderCreatePage"));
+const PaymentsPage = lazy(() => import("../features/payments/pages/PaymentsPage"));
+const ChefMenuPage = lazy(() => import("../features/kitchen/pages/ChefMenuPage"));
+const StationsPage = lazy(() => import("../features/kitchen/pages/StationsPage"));
 const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const WaiterTablesPage = lazy(() => import("../features/tables/pages/WaiterTablesPage"));
 const TablesPage = lazy(() => import("../features/tables/pages/TablesPage"));
@@ -75,6 +79,7 @@ const customerNav: NavItem[] = [
 const waiterNav: NavItem[] = [
   { label: "Dashboard", to: PATHS.waiter.dashboard },
   { label: "Orders", to: PATHS.waiter.orders },
+  { label: "New Order", to: PATHS.waiter.newOrder },
   { label: "Tables", to: PATHS.waiter.tables },
   { label: "Reservations", to: PATHS.waiter.reservations },
   { label: "Menu", to: PATHS.waiter.menu },
@@ -85,6 +90,7 @@ const waiterNav: NavItem[] = [
 const chefNav: NavItem[] = [
   { label: "Dashboard", to: PATHS.chef.dashboard },
   { label: "Kitchen Tickets", to: PATHS.chef.tickets },
+  { label: "Menu", to: PATHS.chef.menu },
   { label: "Inventory", to: PATHS.chef.inventory },
   { label: "Profile", to: PATHS.chef.profile },
 ];
@@ -94,8 +100,11 @@ const adminNav: NavItem[] = [
   { label: "Orders", to: PATHS.admin.orders },
   { label: "Menu", to: PATHS.admin.menu },
   { label: "Tables", to: PATHS.admin.tables },
+  { label: "Reservations", to: PATHS.admin.reservations },
   { label: "Inventory", to: PATHS.admin.inventory },
   { label: "Alerts", to: PATHS.admin.alerts },
+  { label: "Payments", to: PATHS.admin.payments },
+  { label: "Stations", to: PATHS.admin.stations },
   { label: "Users", to: PATHS.admin.users },
   { label: "Reviews", to: PATHS.admin.reviews },
   { label: "Reports", to: PATHS.admin.reports },
@@ -211,6 +220,7 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to={PATHS.waiter.dashboard} replace /> },
               { path: PATHS.waiter.dashboard, element: <LazyRoute><WaiterDashboardPage /></LazyRoute> },
               { path: PATHS.waiter.orders, element: <LazyRoute><WaiterOrdersPage /></LazyRoute> },
+              { path: PATHS.waiter.newOrder, element: <LazyRoute><WaiterOrderCreatePage /></LazyRoute> },
               { path: PATHS.waiter.tables, element: <LazyRoute><WaiterTablesPage /></LazyRoute> },
               { path: PATHS.waiter.reservations, element: <LazyRoute><ReservationsPage /></LazyRoute> },
               { path: PATHS.waiter.menu, element: <LazyRoute><WaiterMenuPage /></LazyRoute> },
@@ -232,6 +242,7 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to={PATHS.chef.dashboard} replace /> },
               { path: PATHS.chef.dashboard, element: <LazyRoute><ChefDashboardPage /></LazyRoute> },
               { path: PATHS.chef.tickets, element: <LazyRoute><ChefTicketsPage /></LazyRoute> },
+              { path: PATHS.chef.menu, element: <LazyRoute><ChefMenuPage /></LazyRoute> },
               { path: PATHS.chef.inventory, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
               { path: PATHS.chef.profile, element: <ProfilePage /> },
             ],
@@ -255,6 +266,8 @@ export const router = createBrowserRouter([
               { path: PATHS.admin.reservations, element: <LazyRoute><ReservationsPage /></LazyRoute> },
               { path: PATHS.admin.inventory, element: <LazyRoute><InventoryPage role="admin" /></LazyRoute> },
               { path: PATHS.admin.alerts, element: <LazyRoute><AdminAlertsPage /></LazyRoute> },
+              { path: PATHS.admin.payments, element: <LazyRoute><PaymentsPage role="admin" /></LazyRoute> },
+              { path: PATHS.admin.stations, element: <LazyRoute><StationsPage /></LazyRoute> },
               { path: PATHS.admin.users, element: <LazyRoute><UsersPage /></LazyRoute> },
               { path: PATHS.admin.staff, element: <LazyRoute><UsersPage /></LazyRoute> },
               { path: PATHS.admin.reviews, element: <LazyRoute><AdminReviewsPage /></LazyRoute> },

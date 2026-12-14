@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { UtensilsCrossed, ShoppingBag, Truck, Clock, CheckCircle2, Star, CreditCard } from "lucide-react";
 
@@ -19,6 +19,7 @@ import {
 import { getOrder, cancelOrder, verifyPayment } from "../api/ordersApi";
 import { isExternalCheckoutUrl } from "../../payments/utils/checkoutNavigation";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
+import { useNotifications } from "../../notifications/context/NotificationsContext";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
 const CANCELLABLE: OrderStatus[] = ["pending", "confirmed"];
@@ -32,6 +33,8 @@ export default function OrderTrackingPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [reviewingLine, setReviewingLine] = useState<OrderLine | null>(null);
+  const { eventCounter } = useNotifications();
+  const firstEventRef = useRef(true);
 
   useEffect(() => {
     const txRef = searchParams.get("tx_ref");
@@ -59,13 +62,24 @@ export default function OrderTrackingPage() {
     }
 
     refresh();
-    const interval = setInterval(refresh, 4000);
+    const interval = setInterval(refresh, 15000);
 
     return () => {
       active = false;
       clearInterval(interval);
     };
   }, [id, order]);
+
+  // Live push: refresh immediately on socket notifications (polling is fallback).
+  useEffect(() => {
+    if (firstEventRef.current) {
+      firstEventRef.current = false;
+      return;
+    }
+    if (eventCounter > 0 && id) {
+      getOrder(id).then(setOrder).catch(console.error);
+    }
+  }, [eventCounter, id]);
 
   if (order === undefined) {
     return (

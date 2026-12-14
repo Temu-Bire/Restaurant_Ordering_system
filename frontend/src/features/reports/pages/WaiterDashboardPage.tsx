@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Zap, CreditCard, Banknote, Utensils, Truck, CheckCircle2, AlertTriangle, Users, Clock, Bell, MapPin } from "lucide-react";
+import { Zap, CreditCard, Banknote, Utensils, Truck, CheckCircle2, AlertTriangle, Users, Clock, Bell, MapPin, Plus, Timer } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Card from "../../../shared/components/ui/Card";
@@ -10,7 +10,12 @@ import OrderRow from "../../orders/components/OrderRow";
 import OrderDetailsModal from "../../orders/components/OrderDetailsModal";
 import StaffAvailabilityControls from "../../menu/components/StaffAvailabilityControls";
 import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
-import { updateOrderStatus } from "../../orders/api/ordersApi";
+import { cleanupExpiredHolds, updateOrderStatus } from "../../orders/api/ordersApi";
+import { listPayments } from "../../payments/api/paymentsApi";
+import type { Payment } from "../../payments/types";
+import { useNotifications } from "../../notifications/context/NotificationsContext";
+import { PATHS } from "../../../app/paths";
+import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { updateTableStatus } from "../../tables/api/tablesApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
@@ -18,29 +23,60 @@ import type { Order, OrderStatus } from "../../orders/types";
 
 export default function WaiterDashboardPage() {
   const { t } = useTranslation();
+  const { eventCounter } = useNotifications();
   const [data, setData] = useState<StaffDashboardData | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loadError, setLoadError] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [tableNotice, setTableNotice] = useState("");
+  const [holdsNotice, setHoldsNotice] = useState("");
+  const [releasingHolds, setReleasingHolds] = useState(false);
+  const firstEventRef = useRef(true);
 
-  async function loadDashboard() {
+  const loadDashboard = useCallback(async () => {
     try {
-      const res = await getStaffDashboard();
+      const [res, paymentList] = await Promise.all([
+        getStaffDashboard(),
+        listPayments().catch(() => [] as Payment[]),
+      ]);
       setLoadError("");
       setData(res);
+      setPayments(paymentList);
     } catch (err) {
       console.error(err);
       setLoadError(err instanceof Error ? err.message : "Failed to load dashboard");
     }
-  }
+  }, []);
 
   useEffect(() => {
     void loadDashboard();
     const interval = setInterval(() => {
       void loadDashboard();
-    }, 10000);
+    }, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    if (firstEventRef.current) {
+      firstEventRef.current = false;
+      return;
+    }
+    if (eventCounter > 0) void loadDashboard();
+  }, [eventCounter, loadDashboard]);
+
+  async function handleReleaseExpiredHolds() {
+    setReleasingHolds(true);
+    setHoldsNotice("");
+    try {
+      const result = await cleanupExpiredHolds();
+      setHoldsNotice(`Released ${result.releasedTables} expired hold(s).`);
+      await loadDashboard();
+    } catch (err) {
+      setHoldsNotice(err instanceof Error ? err.message : "Failed to release expired holds");
+    } finally {
+      setReleasingHolds(false);
+    }
+  }
 
   const today = new Date().toLocaleDateString("en-US", {
     month: "short",
@@ -103,10 +139,31 @@ export default function WaiterDashboardPage() {
     outOfStock: [],
   };
 
-  // Waiter-specific: focus on their assigned tables' orders
+  // Orders on currently occupied tables (no per-waiter table assignment model)
   const myTablesOrders = data.orders?.recent?.filter((o) =>
     o.table && tables.list?.some((t) => t.id === o.table && t.status === "occupied")
   ) || [];
+
+  const paymentTotals = payments
+    .filter((p) => {
+      if (!p.paid) return false;
+      const d = new Date(p.date);
+      const now = new Date();
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    })
+    .reduce(
+      (acc, p) => {
+        if (p.method === "cash") acc.cash += p.amount;
+        else if (p.method === "card") acc.card += p.amount;
+        else acc.mobile += p.amount;
+        return acc;
+      },
+      { cash: 0, card: 0, mobile: 0 },
+    );
 
   return (
     <>
@@ -114,6 +171,13 @@ export default function WaiterDashboardPage() {
         title="Waiter Dashboard"
         description={`Your tables, orders & payments · ${today}`}
       />
+
+      {data.dataAsOf && (
+        <p className="-mt-3 mb-4 text-[11px] text-muted">
+          Report data as of {new Date(data.dataAsOf).toLocaleTimeString()} (updates via events, may
+          lag slightly).
+        </p>
+      )}
 
       {tableNotice && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-xs font-semibold text-success">
@@ -156,7 +220,7 @@ export default function WaiterDashboardPage() {
           icon={<Zap className="size-5" />}
         />
         <StatCard
-          label="My Active Tables"
+          label="Occupied Tables"
           value={tables.occupied}
           tone="primary"
           icon={<Users className="size-5" />}
@@ -188,10 +252,10 @@ export default function WaiterDashboardPage() {
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_380px]">
-        {/* Left Column: My Tables' Orders */}
+        {/* Left Column: Orders on occupied tables */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-foreground">My Tables' Orders</h2>
+            <h2 className="text-lg font-bold text-foreground">Orders on Occupied Tables</h2>
             <Link
               to="/waiter/orders"
               className="text-xs font-semibold text-primary hover:underline"
@@ -207,7 +271,7 @@ export default function WaiterDashboardPage() {
               </Card>
             ) : myTablesOrders.length === 0 ? (
               <Card className="py-8 text-center text-sm text-muted rounded-2xl">
-                No orders on your assigned tables right now.
+                No orders on occupied tables right now.
               </Card>
             ) : (
               myTablesOrders.map((order) => (
@@ -250,11 +314,11 @@ export default function WaiterDashboardPage() {
           </div>
         </section>
 
-        {/* Right Column: My Tables Overview */}
+        {/* Right Column: Tables overview */}
         <section className="space-y-6">
-          {/* My Tables Status */}
+          {/* Tables status */}
           <Card
-            title="My Assigned Tables"
+            title="Tables Overview"
             action={
               <Link to="/waiter/tables" className="text-xs font-semibold text-primary hover:underline">
                 Table Map →
@@ -337,7 +401,7 @@ export default function WaiterDashboardPage() {
                 </div>
               </>
             ) : (
-              <p className="text-xs text-muted">No tables assigned.</p>
+              <p className="text-xs text-muted">No occupied tables.</p>
             )}
           </Card>
 
@@ -358,23 +422,39 @@ export default function WaiterDashboardPage() {
               <div className="rounded-lg bg-surface-secondary p-3">
                 <CreditCard className="size-5 mx-auto text-primary mb-1" />
                 <p className="text-xs text-muted">Card</p>
-                <p className="text-lg font-black text-primary">—</p>
+                <p className="text-lg font-black text-primary">{formatCurrency(paymentTotals.card)}</p>
               </div>
               <div className="rounded-lg bg-surface-secondary p-3">
                 <Banknote className="size-5 mx-auto text-emerald-500 mb-1" />
                 <p className="text-xs text-muted">Cash</p>
-                <p className="text-lg font-black text-emerald-500">—</p>
+                <p className="text-lg font-black text-emerald-500">{formatCurrency(paymentTotals.cash)}</p>
               </div>
               <div className="rounded-lg bg-surface-secondary p-3">
                 <Users className="size-5 mx-auto text-blue-500 mb-1" />
                 <p className="text-xs text-muted">Mobile</p>
-                <p className="text-lg font-black text-blue-500">—</p>
+                <p className="text-lg font-black text-blue-500">{formatCurrency(paymentTotals.mobile)}</p>
               </div>
             </div>
           </Card>
 
           {/* Quick Actions */}
           <Card title="Quick Actions" className="rounded-2xl shadow-xs space-y-2">
+            <Link to={PATHS.waiter.newOrder} className="block">
+              <Button className="w-full justify-start gap-2">
+                <Plus className="size-4" />
+                <span>New Order</span>
+              </Button>
+            </Link>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2"
+              onClick={() => void handleReleaseExpiredHolds()}
+              disabled={releasingHolds}
+            >
+              <Timer className="size-4" />
+              <span>{releasingHolds ? "Releasing…" : "Release Expired Holds"}</span>
+            </Button>
+            {holdsNotice && <p className="text-xs text-muted">{holdsNotice}</p>}
             <Link to="/waiter/payments" className="block">
               <Button variant="outline" className="w-full justify-start gap-2">
                 <CreditCard className="size-4" />
@@ -428,6 +508,7 @@ export default function WaiterDashboardPage() {
         <OrderDetailsModal
           key={selectedOrder.id}
           order={selectedOrder}
+          actorRole="WAITER"
           onClose={() => setSelectedOrder(null)}
           onSave={handleUpdateStatus}
         />

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { AlertCircle, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertCircle, Plus, X } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Badge from "../../../shared/components/ui/Badge";
@@ -18,6 +19,7 @@ import {
 } from "../types";
 import { listOrders, updateOrderStatus } from "../api/ordersApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
+import { PATHS } from "../../../app/paths";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 
@@ -131,6 +133,15 @@ export default function OrdersPage({ role }: { role: "staff" | "admin" }) {
             : "Incoming orders, kitchen preparation, and customer handovers"
         }
         search={{ value: search, onChange: setSearch }}
+        action={
+          role === "staff" ? (
+            <Link to={PATHS.waiter.newOrder}>
+              <Button>
+                <Plus className="mr-1 size-4" /> New Order
+              </Button>
+            </Link>
+          ) : undefined
+        }
       />
 
       {errorMessage && (
@@ -192,6 +203,7 @@ export default function OrdersPage({ role }: { role: "staff" | "admin" }) {
           key={selected.id}
           order={selected}
           readOnly={role === "admin"}
+          actorRole={role === "admin" ? "ADMIN" : "WAITER"}
           onClose={() => setSelected(null)}
           onSave={role === "staff" ? updateStatus : undefined}
           onOrderUpdated={(updated) => {

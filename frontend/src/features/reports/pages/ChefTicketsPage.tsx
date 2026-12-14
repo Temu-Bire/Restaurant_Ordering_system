@@ -1,65 +1,141 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Flame,
-  CheckCircle2,
-  Truck,
-  Utensils,
-  Check,
-  Package,
-  RefreshCw,
+  AlertCircle,
   Bell,
+  Check,
   ChefHat,
+  Flame,
+  Package,
+  Play,
+  RefreshCw,
   Timer,
+  Utensils,
+  X,
 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Card from "../../../shared/components/ui/Card";
 import Badge from "../../../shared/components/ui/Badge";
 import Button from "../../../shared/components/ui/Button";
-import OrderDetailsModal from "../../orders/components/OrderDetailsModal";
-import { getStaffDashboard, type StaffDashboardData } from "../api/reportsApi";
-import { updateOrderStatus } from "../../orders/api/ordersApi";
+import Select from "../../../shared/components/ui/Select";
+import {
+  cancelTicket,
+  cancelTicketItem,
+  completeTicket,
+  completeTicketItem,
+  listStations,
+  listTickets,
+  listTicketsByStation,
+  startTicket,
+  startTicketItem,
+  type KitchenStation,
+  type KitchenTicket,
+  type TicketItem,
+  type TicketStatus,
+} from "../../kitchen/api/kitchenApi";
+import { useNotifications } from "../../notifications/context/NotificationsContext";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import type { Order, OrderStatus } from "../../orders/types";
 
-type KitchenStatus = "preparing" | "ready" | "outForDelivery" | "all";
+type StatusFilter = "all" | TicketStatus;
+
+const STATUS_TABS: Array<{ value: StatusFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "PENDING", label: "Pending" },
+  { value: "IN_PROGRESS", label: "Preparing" },
+  { value: "READY", label: "Ready" },
+];
+
+function waitingFor(iso: string): string {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  return `${Math.floor(mins / 60)}h ${mins % 60}m ago`;
+}
+
+function modifierText(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  try {
+    const text = JSON.stringify(value);
+    return text === "{}" || text === "[]" ? "" : text;
+  } catch {
+    return "";
+  }
+}
+
+function playBeep() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.frequency.value = 880;
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start();
+    oscillator.stop(ctx.currentTime + 0.36);
+  } catch {
+    // sound is best-effort only
+  }
+}
 
 export default function ChefTicketsPage() {
   const { t } = useTranslation();
-  const [data, setData] = useState<StaffDashboardData | null>(null);
+  const { eventCounter } = useNotifications();
+  const [tickets, setTickets] = useState<KitchenTicket[]>([]);
+  const [stations, setStations] = useState<KitchenStation[]>([]);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [filterStatus, setFilterStatus] = useState<KitchenStatus>("all");
+  const [actionError, setActionError] = useState("");
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>("all");
+  const [stationId, setStationId] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
+  const firstEventRef = useRef(true);
 
-  async function loadDashboard() {
+  const loadTickets = useCallback(async () => {
     try {
-      const res = await getStaffDashboard();
       setLoadError("");
-      setData(res);
+      const fetched = stationId
+        ? await listTicketsByStation(stationId)
+        : await listTickets({ limit: 100 });
+      // The queue shows work still to do plus just-finished tickets.
+      setTickets(fetched.filter((ticket) => ticket.status !== "CANCELLED"));
     } catch (err) {
       console.error(err);
       setLoadError(err instanceof Error ? err.message : "Failed to load tickets");
+    } finally {
+      setLoading(false);
     }
-  }
+  }, [stationId]);
 
   useEffect(() => {
-    void loadDashboard();
-    if (autoRefresh) {
-      const interval = setInterval(() => {
-        void loadDashboard();
-      }, 10000);
-      return () => clearInterval(interval);
-    }
-  }, [autoRefresh]);
+    void loadTickets();
+    listStations({ isActive: true })
+      .then(setStations)
+      .catch(() => setStations([]));
+  }, [loadTickets]);
 
-  // Play notification sound for new tickets
   useEffect(() => {
-    if (soundEnabled && data?.orders?.preparing) {
-      // Could play a sound here for new tickets
+    if (!autoRefresh) return;
+    const interval = setInterval(() => void loadTickets(), 15000);
+    return () => clearInterval(interval);
+  }, [autoRefresh, loadTickets]);
+
+  // Live push: refetch the queue (and beep) on every socket notification.
+  useEffect(() => {
+    if (firstEventRef.current) {
+      firstEventRef.current = false;
+      return;
     }
-  }, [data?.orders?.preparing?.length, soundEnabled]);
+    if (eventCounter > 0) {
+      void loadTickets();
+      if (soundEnabled) playBeep();
+    }
+  }, [eventCounter, loadTickets, soundEnabled]);
 
   const today = new Date().toLocaleDateString("en-US", {
     month: "short",
@@ -67,107 +143,73 @@ export default function ChefTicketsPage() {
     year: "numeric",
   });
 
-  async function handleUpdateStatus(id: string, status: OrderStatus) {
+  async function runTicketAction(ticketId: string, action: () => Promise<unknown>) {
+    setBusyTicketId(ticketId);
+    setActionError("");
     try {
-      await updateOrderStatus(id, status);
-      await loadDashboard();
-      setSelectedOrder(null);
+      await action();
+      await loadTickets();
     } catch (err) {
-      console.error("Failed to update status", err);
+      setActionError(err instanceof Error ? err.message : "Failed to update the ticket");
+    } finally {
+      setBusyTicketId(null);
     }
   }
 
-  if (!data) {
-    if (loadError) {
-      return (
-        <div className="flex flex-col items-center gap-3 py-16 text-center">
-          <p className="text-sm font-semibold text-rose-500">Failed to load tickets: {loadError}</p>
-          <Button size="sm" onClick={() => void loadDashboard()}>Retry</Button>
-        </div>
-      );
+  async function runItemAction(
+    ticket: KitchenTicket,
+    item: TicketItem,
+    action: (ticketId: string, itemId: string) => Promise<unknown>,
+  ) {
+    setBusyTicketId(ticket.id);
+    setActionError("");
+    try {
+      await action(ticket.id, item.id);
+      await loadTickets();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update the item");
+    } finally {
+      setBusyTicketId(null);
     }
-    return <p className="py-10 text-center text-muted">{t("loading")}</p>;
   }
 
-  // Transform orders into kitchen tickets
-  const getKitchenTickets = () => {
-    const tickets: Array<{
-      order: Order;
-      kitchenStatus: KitchenStatus;
-      priority: number;
-      prepTime: string;
-    }> = [];
+  const stationName = useCallback(
+    (id: string | null) => stations.find((s) => s.id === id)?.name ?? null,
+    [stations],
+  );
 
-    // Preparing orders
-    (data.orders?.preparing || []).forEach((order) => {
-      tickets.push({
-        order,
-        kitchenStatus: "preparing",
-        priority: order.type === "delivery" ? 1 : 2,
-        prepTime: calculatePrepTime(order.date),
-      });
-    });
+  const visibleTickets =
+    filterStatus === "all"
+      ? tickets
+      : tickets.filter((ticket) => ticket.status === filterStatus);
 
-    // Ready orders
-    (data.orders?.ready || []).forEach((order) => {
-      tickets.push({
-        order,
-        kitchenStatus: "ready",
-        priority: order.type === "delivery" ? 1 : 2,
-        prepTime: calculatePrepTime(order.date),
-      });
-    });
+  const countFor = (status: StatusFilter) =>
+    status === "all" ? tickets.length : tickets.filter((x) => x.status === status).length;
 
-    // Out for delivery orders
-    (data.orders?.outForDelivery || []).forEach((order) => {
-      tickets.push({
-        order,
-        kitchenStatus: "outForDelivery",
-        priority: 1,
-        prepTime: calculatePrepTime(order.date),
-      });
-    });
+  if (loading) return <p className="py-10 text-center text-muted">{t("loading")}</p>;
 
-    // Sort by priority and time
-    return tickets.sort((a, b) => a.priority - b.priority || new Date(a.order.date).getTime() - new Date(b.order.date).getTime());
-  };
-
-  function calculatePrepTime(orderDate: string): string {
-    const diff = Date.now() - new Date(orderDate).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "Just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    return `${hours}h ${mins % 60}m ago`;
+  if (loadError && tickets.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <p className="text-sm font-semibold text-rose-500">Failed to load tickets: {loadError}</p>
+        <Button size="sm" onClick={() => void loadTickets()}>
+          Retry
+        </Button>
+      </div>
+    );
   }
-
-  const tickets = getKitchenTickets();
-  const filteredTickets = filterStatus === "all" ? tickets : tickets.filter((t) => t.kitchenStatus === filterStatus);
-
-  const statusCounts = {
-    preparing: tickets.filter((t) => t.kitchenStatus === "preparing").length,
-    ready: tickets.filter((t) => t.kitchenStatus === "ready").length,
-    outForDelivery: tickets.filter((t) => t.kitchenStatus === "outForDelivery").length,
-    all: tickets.length,
-  };
 
   return (
     <>
       <PageHeader
         title="Kitchen Tickets"
-        description={`Live order queue & preparation management · ${today}`}
+        description={`Live preparation queue · ${today}`}
       />
 
-      {/* Header Controls */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-1 bg-surface-secondary rounded-lg p-1" role="group" aria-label="Ticket status filters">
-            {([
-              { value: "all", label: "All", icon: <Package className="size-3.5" /> },
-              { value: "preparing", label: "Preparing", icon: <Flame className="size-3.5" /> },
-              { value: "ready", label: "Ready", icon: <CheckCircle2 className="size-3.5" /> },
-              { value: "outForDelivery", label: "Handover", icon: <Truck className="size-3.5" /> },
-            ] as const).map((filter) => (
+          <div className="flex gap-1 rounded-lg bg-surface-secondary p-1" role="group" aria-label="Ticket status filters">
+            {STATUS_TABS.map((filter) => (
               <button
                 key={filter.value}
                 onClick={() => setFilterStatus(filter.value)}
@@ -178,14 +220,21 @@ export default function ChefTicketsPage() {
                 }`}
                 aria-pressed={filterStatus === filter.value}
               >
-                {filter.icon}
                 <span>{filter.label}</span>
-                <span className="size-4.5 rounded-full bg-primary/20 text-primary text-[10px] flex items-center justify-center font-bold">
-                  {statusCounts[filter.value as keyof typeof statusCounts]}
+                <span className="flex size-4 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">
+                  {countFor(filter.value)}
                 </span>
               </button>
             ))}
           </div>
+          <Select
+            value={stationId}
+            onChange={(e) => setStationId(e.target.value)}
+            options={[
+              { value: "", label: "All stations" },
+              ...stations.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
         </div>
 
         <div className="flex items-center gap-2">
@@ -193,7 +242,6 @@ export default function ChefTicketsPage() {
             variant={autoRefresh ? "secondary" : "outline"}
             size="sm"
             onClick={() => setAutoRefresh(!autoRefresh)}
-            className="inline-flex items-center gap-1.5"
           >
             <RefreshCw className={`size-4 ${autoRefresh ? "animate-spin" : ""}`} />
             <span>{autoRefresh ? "Auto Refresh" : "Manual Refresh"}</span>
@@ -202,211 +250,229 @@ export default function ChefTicketsPage() {
             variant={soundEnabled ? "secondary" : "outline"}
             size="sm"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className="inline-flex items-center gap-1.5"
           >
             <Bell className="size-4" />
             <span>{soundEnabled ? "Sound On" : "Sound Off"}</span>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadDashboard}
-            className="inline-flex items-center gap-1.5"
-            disabled={autoRefresh}
-          >
+          <Button variant="outline" size="sm" onClick={() => void loadTickets()}>
             <RefreshCw className="size-4" />
             <span>Refresh Now</span>
           </Button>
         </div>
       </div>
 
-      {/* Ticket Queue */}
+      {(loadError || actionError) && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-xs font-medium text-danger">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{actionError || loadError}</span>
+        </div>
+      )}
+
       <div className="space-y-4">
-        {filteredTickets.length === 0 ? (
-          <Card className="py-16 text-center rounded-2xl shadow-xs">
-            <ChefHat className="size-16 mx-auto text-muted/30 mb-4" />
-            <h3 className="text-lg font-bold text-foreground mb-1">
-              {filterStatus === "all" ? "No Tickets in Queue" : `No ${filterStatus} Tickets`}
-            </h3>
+        {visibleTickets.length === 0 ? (
+          <Card className="rounded-2xl py-16 text-center shadow-xs">
+            <ChefHat className="mx-auto mb-4 size-16 text-muted/30" />
+            <h3 className="mb-1 text-lg font-bold text-foreground">No Tickets in Queue</h3>
             <p className="text-sm text-muted">
-              {filterStatus === "all"
-                ? "All caught up! New orders will appear here automatically."
-                : `No tickets with status "${filterStatus}" at the moment.`}
+              All caught up! New confirmed orders appear here as kitchen tickets.
             </p>
           </Card>
         ) : (
-          filteredTickets.map((ticket) => (
-            <Card
-              key={ticket.order.id}
-              className={`rounded-xl shadow-xs border-l-4 transition-all hover:shadow-sm ${
-                ticket.kitchenStatus === "preparing"
-                  ? "border-primary"
-                  : ticket.kitchenStatus === "ready"
-                  ? "border-emerald-500"
-                  : "border-blue-500"
-              }`}
-            >
-              <div className="p-4">
-                {/* Ticket Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-foreground">#{ticket.order.id}</span>
+          visibleTickets.map((ticket) => {
+            const busy = busyTicketId === ticket.id;
+            const openItems = ticket.items.filter(
+              (item) => item.status === "PENDING" || item.status === "IN_PROGRESS",
+            );
+            return (
+              <Card
+                key={ticket.id}
+                className={`rounded-xl border-l-4 shadow-xs transition-all hover:shadow-sm ${
+                  ticket.status === "IN_PROGRESS"
+                    ? "border-primary"
+                    : ticket.status === "READY"
+                      ? "border-emerald-500"
+                      : ticket.status === "SERVED"
+                        ? "border-border"
+                        : "border-amber-500"
+                }`}
+              >
+                <div className="p-4">
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="font-mono text-sm font-bold text-foreground">
+                        #{ticket.orderNumber}
+                      </span>
                       <Badge
                         variant={
-                          ticket.kitchenStatus === "preparing"
+                          ticket.status === "IN_PROGRESS"
                             ? "preparing"
-                            : ticket.kitchenStatus === "ready"
-                            ? "ready"
-                            : "neutral"
+                            : ticket.status === "READY"
+                              ? "ready"
+                              : "neutral"
                         }
                         className="text-xs font-bold"
                       >
-                        {ticket.kitchenStatus}
+                        {ticket.status.replace("_", " ")}
                       </Badge>
-                      {ticket.order.type === "delivery" && (
+                      {ticket.priority > 0 && (
                         <Badge variant="neutral" className="text-[10px] font-bold">
-                          <Truck className="size-2.5 mr-0.5" />
-                          Delivery
+                          <Flame className="mr-0.5 size-2.5" /> Priority {ticket.priority}
                         </Badge>
                       )}
-                      {ticket.order.type === "takeaway" && (
-                        <Badge variant="neutral" className="text-[10px] font-bold">
-                          <Package className="size-2.5 mr-0.5" />
-                          Takeaway
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-muted">
-                      {ticket.order.table && (
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                          <Utensils className="size-3.5 text-primary" />
-                          Table {ticket.order.table}
+                      <div className="flex items-center gap-3 text-xs text-muted">
+                        {ticket.tableNumber != null && (
+                          <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                            <Utensils className="size-3.5 text-primary" />
+                            Table {ticket.tableNumber}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <Timer className="size-3.5" />
+                          {waitingFor(ticket.createdAt)}
                         </span>
-                      )}
-                      <span className="font-mono">{ticket.prepTime}</span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {ticket.kitchenStatus === "preparing" && (
-                      <>
-                         <Button
-                           size="sm"
-                           variant="primary"
-                           onClick={() => handleUpdateStatus(ticket.order.id, "ready")}
-                           className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                         >
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ticket.status === "PENDING" && (
+                        <Button
+                          size="sm"
+                          onClick={() => void runTicketAction(ticket.id, () => startTicket(ticket.id))}
+                          disabled={busy}
+                        >
+                          <Play className="size-3.5" />
+                          <span>Accept</span>
+                        </Button>
+                      )}
+                      {ticket.status === "IN_PROGRESS" && (
+                        <Button
+                          size="sm"
+                          onClick={() => void runTicketAction(ticket.id, () => completeTicket(ticket.id))}
+                          disabled={busy}
+                        >
                           <Check className="size-3.5" />
                           <span>Mark Ready</span>
                         </Button>
-                      </>
-                    )}
-                    {ticket.kitchenStatus === "ready" && ticket.order.type !== "delivery" && (
-                      <>
+                      )}
+                      {ticket.status === "READY" && (
+                        <span className="text-xs font-medium text-emerald-600">
+                          Ready — waiting for the waiter handover
+                        </span>
+                      )}
+                      {(ticket.status === "PENDING" || ticket.status === "IN_PROGRESS") && (
                         <Button
                           size="sm"
-                          variant="primary"
-                          onClick={() => handleUpdateStatus(ticket.order.id, "served")}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm(`Cancel ticket #${ticket.orderNumber}?`)) {
+                              void runTicketAction(ticket.id, () => cancelTicket(ticket.id));
+                            }
+                          }}
                         >
-                          <Utensils className="size-3.5" />
-                          <span>Mark Served</span>
+                          <X className="size-3.5" />
+                          <span>Cancel</span>
                         </Button>
-                      </>
-                    )}
-                    {ticket.kitchenStatus === "ready" && ticket.order.type === "delivery" && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => handleUpdateStatus(ticket.order.id, "out_for_delivery")}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <Truck className="size-3.5" />
-                          <span>Handover</span>
-                        </Button>
-                      </>
-                    )}
-                    {ticket.kitchenStatus === "outForDelivery" && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => handleUpdateStatus(ticket.order.id, "delivered")}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <CheckCircle2 className="size-3.5" />
-                          <span>Delivered</span>
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSelectedOrder(ticket.order)}
-                      className="text-xs whitespace-nowrap"
-                    >
-                      Details
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Order Items - Kitchen View */}
-                <div className="space-y-2">
-                  {ticket.order.lines.map((line) => (
-                    <div
-                      key={`${ticket.order.id}-${line.foodId}`}
-                      className="flex items-center justify-between py-2 border-b border-border/50"
-                    >
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <span className="font-bold text-primary text-sm">{line.quantity}</span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-medium text-foreground truncate">{line.name}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted">
-                        <Timer className="size-3.5" />
-                        <span>{ticket.prepTime}</span>
-                      </div>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  </div>
 
-                {/* Ticket Footer - Order Summary */}
-                <div className="mt-3 pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-4 text-muted">
-                    <span className="font-medium">Total: {ticket.order.lines.reduce((s, l) => s + l.quantity, 0)} items</span>
-                    <span className="font-mono font-bold text-foreground">{ticket.order.total.toFixed(2)} ETB</span>
+                  {ticket.notes && (
+                    <p className="mb-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+                      Note: {ticket.notes}
+                    </p>
+                  )}
+
+                  <div className="space-y-1">
+                    {ticket.items.map((item) => {
+                      const modifiers = modifierText(item.modifiers);
+                      const station = stationName(item.stationId);
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 border-b border-border/50 py-2 last:border-0"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                              <span className="text-sm font-bold text-primary">{item.quantity}</span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-foreground">{item.foodName}</p>
+                              <p className="text-xs text-muted">
+                                {[station, modifiers, item.notes].filter(Boolean).join(" · ")}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Badge
+                              variant={
+                                item.status === "IN_PROGRESS"
+                                  ? "preparing"
+                                  : item.status === "READY"
+                                    ? "ready"
+                                    : item.status === "CANCELLED"
+                                      ? "cancelled"
+                                      : "neutral"
+                              }
+                              className="text-[10px] font-bold"
+                            >
+                              {item.status.replace("_", " ")}
+                            </Badge>
+                            {ticket.status !== "READY" && ticket.status !== "SERVED" && (
+                              <>
+                                {item.status === "PENDING" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => void runItemAction(ticket, item, startTicketItem)}
+                                  >
+                                    Start
+                                  </Button>
+                                )}
+                                {item.status === "IN_PROGRESS" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => void runItemAction(ticket, item, completeTicketItem)}
+                                  >
+                                    <Check className="size-3.5" /> Done
+                                  </Button>
+                                )}
+                                {(item.status === "PENDING" || item.status === "IN_PROGRESS") && (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void runItemAction(ticket, item, cancelTicketItem)}
+                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 disabled:opacity-40"
+                                  >
+                                    <X className="size-3.5" /> Cancel item
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSelectedOrder(ticket.order)}
-                      className="text-xs"
-                    >
-                      View Full Order
-                    </Button>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3 text-xs">
+                    <span className="inline-flex items-center gap-1 font-medium text-muted">
+                      <Package className="size-3.5" />
+                      {ticket.items.reduce((sum, item) => sum + item.quantity, 0)} items
+                      {openItems.length > 0 && ticket.status === "IN_PROGRESS"
+                        ? ` · ${openItems.length} item(s) still open`
+                        : ""}
+                    </span>
                   </div>
                 </div>
-              </div>
-            </Card>
-          ))
+              </Card>
+            );
+          })
         )}
       </div>
-
-      {selectedOrder && (
-        <OrderDetailsModal
-          key={selectedOrder.id}
-          order={selectedOrder}
-          onClose={() => setSelectedOrder(null)}
-          onSave={handleUpdateStatus}
-        />
-      )}
     </>
   );
 }

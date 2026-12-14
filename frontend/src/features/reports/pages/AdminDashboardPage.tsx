@@ -83,6 +83,13 @@ export default function AdminDashboardPage() {
         description="Restaurant sales, inventory, and operations overview"
       />
 
+      {data.dataAsOf && (
+        <p className="-mt-3 mb-4 text-[11px] text-muted">
+          Report data as of {new Date(data.dataAsOf).toLocaleTimeString()} (updates via events, may
+          lag slightly).
+        </p>
+      )}
+
       {/* Top Controls: Period selector + Quick Actions */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -409,6 +416,9 @@ export default function AdminDashboardPage() {
           {/* Recent Inventory Movement Activity */}
           <Card title="Recent Stock Movements" className="rounded-2xl shadow-xs">
             <div className="space-y-2 text-xs">
+              {data.recentActivity.length === 0 && (
+                <p className="text-xs text-muted py-2">No recent stock movements.</p>
+              )}
               {data.recentActivity.map((act) => (
                 <div key={act.id} className="flex justify-between items-center py-1 border-b border-border/50 text-[11px]">
                   <div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Calendar, Users, Clock, Trash2, CheckCircle2 } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
@@ -21,6 +22,8 @@ import {
   type CreateReservationInput,
 } from "../api/reservationsApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
+import { useAuth } from "../../auth/hooks/useAuth";
+import { PATHS } from "../../../app/paths";
 import { listTables } from "../../tables/api/tablesApi";
 import type { RestaurantTable } from "../../tables/types";
 
@@ -42,6 +45,10 @@ const STATUS_VARIANT: Record<string, "pending" | "confirmed" | "ready" | "served
 
 export default function ReservationsPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const isWaiter = user?.role === "WAITER";
+  const isStaff = isWaiter || user?.role === "ADMIN";
   const [list, setList] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [openModal, setOpenModal] = useState(false);
@@ -127,6 +134,16 @@ export default function ReservationsPage() {
     }
   }
 
+  async function handleSeat(id: string) {
+    try {
+      await updateReservation(id, { status: "seated" });
+      void fetchReservations();
+    } catch (err) {
+      setErrorMessage("Failed to seat this reservation");
+      console.error(err);
+    }
+  }
+
   async function handleCancel(id: string) {
     try {
       await cancelReservation(id);
@@ -185,6 +202,21 @@ export default function ReservationsPage() {
       className: "text-right",
       cell: (r) => (
         <div className="flex items-center justify-end gap-1.5">
+          {isStaff && (r.status === "pending" || r.status === "confirmed") && (
+            <Button size="sm" variant="outline" onClick={() => void handleSeat(r.id)}>
+              Seat
+            </Button>
+          )}
+          {isWaiter && (r.status === "seated" || r.status === "confirmed" || r.status === "pending") && (
+            <Button
+              size="sm"
+              onClick={() =>
+                navigate(`${PATHS.waiter.newOrder}?reservationId=${encodeURIComponent(r.id)}`)
+              }
+            >
+              Start order
+            </Button>
+          )}
           {r.status !== "cancelled" && (
             <Button
               size="sm"

@@ -132,3 +132,29 @@ export const statusOptions = (
   value,
   label: ORDER_STATUS_LABEL[value] ?? value,
 }));
+
+/**
+ * Status targets each role may set (mirrors the backend transition matrix):
+ * CHEF prepares/marks ready; WAITER confirms, cancels and serves/hands over.
+ */
+export function statusOptionsForRole(role?: string | null) {
+  if (role === "CHEF") {
+    return statusOptions.filter((o) => o.value === "preparing" || o.value === "ready");
+  }
+  if (role === "WAITER") {
+    return statusOptions.filter(
+      (o) =>
+        o.value === "confirmed" ||
+        o.value === "served" ||
+        o.value === "picked_up" ||
+        o.value === "out_for_delivery" ||
+        o.value === "delivered" ||
+        o.value === "completed" ||
+        o.value === "cancelled",
+    );
+  }
+  if (role === "ADMIN") {
+    return [];
+  }
+  return statusOptions;
+}

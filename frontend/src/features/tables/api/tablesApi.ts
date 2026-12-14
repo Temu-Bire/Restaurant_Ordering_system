@@ -26,6 +26,14 @@ export async function listTables(): Promise<RestaurantTable[]> {
   return (raw ?? []).map(mapTable);
 }
 
+export async function listAvailableTables(partySize: number): Promise<RestaurantTable[]> {
+  const raw = await api.catalog.get<RawTable[]>(
+    `/tables/available?partySize=${encodeURIComponent(String(partySize))}`,
+    { auth: false },
+  );
+  return (raw ?? []).map(mapTable);
+}
+
 export async function createTable(
   input: { name: string; seats: number; section?: string; status?: TableStatus } | string,
   seatsArg?: number

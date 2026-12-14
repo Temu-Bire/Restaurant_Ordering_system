@@ -29,6 +29,8 @@ export interface NotificationToast {
 interface NotificationsContextType {
   items: NotificationItem[];
   unreadCount: number;
+  /** Increments on every live socket notification; pages can watch this to refetch. */
+  eventCounter: number;
   loading: boolean;
   connected: boolean;
   toasts: NotificationToast[];
@@ -44,6 +46,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [eventCounter, setEventCounter] = useState(0);
   const [loading, setLoading] = useState(false);
   const [connected, setConnected] = useState(false);
   const [toasts, setToasts] = useState<NotificationToast[]>([]);
@@ -156,6 +159,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         return [payload, ...current].slice(0, 50);
       });
       setUnreadCount((count) => count + 1);
+      setEventCounter((count) => count + 1);
       pushToast(payload);
     });
 
@@ -179,6 +183,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       value={{
         items,
         unreadCount,
+        eventCounter,
         loading,
         connected,
         toasts,

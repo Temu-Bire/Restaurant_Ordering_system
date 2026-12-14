@@ -40,8 +40,11 @@ export const ROLE_HIERARCHY: Record<Role, number> = {
   [Role.CUSTOMER]: 1,
 };
 
+/** Roles are exact: WAITER and CHEF are incomparable, and ADMIN does not
+ *  perform WAITER/CHEF/CUSTOMER work (spec §2). Route access therefore
+ *  requires an exact role match — no hierarchy inheritance. */
 export function hasRole(userRole: Role, requiredRole: Role): boolean {
-  return ROLE_HIERARCHY[userRole] >= ROLE_HIERARCHY[requiredRole];
+  return userRole === requiredRole;
 }
 
 export function isStaffRole(role: Role): boolean {

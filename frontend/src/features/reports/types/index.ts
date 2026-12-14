@@ -15,6 +15,8 @@ export interface ReportData {
 }
 
 export interface AdminDashboardData {
+  /** Latest projection watermark (eventual consistency indicator, FR-78). */
+  dataAsOf?: string | null;
   today: {
     totalOrders: number;
     paidRevenue: number;
@@ -78,6 +80,8 @@ export interface AdminDashboardData {
 }
 
 export interface StaffDashboardData {
+  /** Latest projection watermark (eventual consistency indicator, FR-78). */
+  dataAsOf?: string | null;
   operationalCounts: {
     actionRequired: number;
     preparing: number;

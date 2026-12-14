@@ -10,6 +10,7 @@ import StatCard from "../../../shared/components/ui/StatCard";
 import RecordPaymentForm, {
   type PaymentInput,
 } from "../components/PaymentForm";
+import CashSessionPanel from "../components/CashSessionPanel";
 import type { Payment } from "../types";
 import { PAYMENT_LABEL, type PaymentMethod } from "../../orders/types";
 import { listPayments, recordPayment, refundPayment } from "../api/paymentsApi";
@@ -164,11 +165,17 @@ export default function PaymentsPage({ role }: { role: "staff" | "admin" }) {
       {role === "staff" ? (
         <div className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
           {table}
-          <Card title="Record Payment">{form}</Card>
+          <div className="space-y-5">
+            <Card title="Record Payment">{form}</Card>
+            <CashSessionPanel payments={list} canManage />
+          </div>
         </div>
       ) : (
         <>
           {table}
+          <div className="mt-5 max-w-md">
+            <CashSessionPanel payments={list} canManage={false} />
+          </div>
           <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Record Payment">
             {form}
           </Modal>

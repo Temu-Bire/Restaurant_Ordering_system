@@ -12,7 +12,8 @@ import {
   ORDER_STATUS_LABEL,
   ORDER_TYPE_LABEL,
   PAYMENT_STATUS_LABEL,
-  statusOptions,
+  statusOptions as allStatusOptions,
+  statusOptionsForRole,
   type Order,
   type OrderStatus,
 } from "../types";
@@ -21,6 +22,8 @@ import { handoverOrder } from "../api/ordersApi";
 interface OrderDetailsModalProps {
   order: Order;
   readOnly?: boolean;
+  /** Acting user's role; filters status targets and handover (chef never hands over). */
+  actorRole?: string | null;
   onClose: () => void;
   onSave?: (id: string, status: OrderStatus) => void;
   onOrderUpdated?: (updated: Order) => void;
@@ -41,6 +44,7 @@ function getGradient(name: string) {
 export default function OrderDetailsModal({
   order,
   readOnly = false,
+  actorRole = null,
   onClose,
   onSave,
   onOrderUpdated,
@@ -100,9 +104,9 @@ export default function OrderDetailsModal({
     }
   }
 
-  // Determine handover button for Staff
+  // Determine handover button for Staff (waiters only — chefs never hand over)
   let handoverButton: { label: ReactNode; action: () => void; variant?: "primary" | "secondary" } | null = null;
-  if (!readOnly) {
+  if (!readOnly && actorRole !== "CHEF" && actorRole !== "ADMIN") {
     if (order.type === "dine-in" && (order.status === "ready" || order.status === "preparing")) {
       handoverButton = {
         label: (
@@ -387,7 +391,7 @@ export default function OrderDetailsModal({
                 <Select
                   label="Override Status"
                   value={status}
-                  options={statusOptions}
+                  options={actorRole ? statusOptionsForRole(actorRole) : allStatusOptions}
                   onChange={(e) => setStatus(e.target.value as OrderStatus)}
                 />
               </div>
