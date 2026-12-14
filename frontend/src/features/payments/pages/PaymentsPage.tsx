@@ -12,7 +12,7 @@ import RecordPaymentForm, {
 } from "../components/PaymentForm";
 import type { Payment } from "../types";
 import { PAYMENT_LABEL, type PaymentMethod } from "../../orders/types";
-import { listPayments, recordPayment } from "../api/paymentsApi";
+import { listPayments, recordPayment, refundPayment } from "../api/paymentsApi";
 import { listOrders } from "../../orders/api/ordersApi";
 import type { Order } from "../../orders/types";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
@@ -63,6 +63,24 @@ export default function PaymentsPage({ role }: { role: "staff" | "admin" }) {
     if (role === "admin") setModalOpen(true);
   }
 
+  async function refund(payment: Payment) {
+    const reason = window.prompt(
+      `Refund ${formatCurrency(payment.amount)} for order #${payment.orderId}? Enter a reason:`,
+      "Customer request"
+    );
+    if (!reason) return;
+
+    try {
+      await refundPayment(payment.id, reason);
+      setList(await listPayments());
+    } catch (err) {
+      console.error(err);
+      window.alert(
+        err instanceof Error ? err.message : "The refund could not be processed."
+      );
+    }
+  }
+
   const columns: Column<Payment>[] = [
     { header: "Receipt", cell: (p) => p.receipt ?? "—" },
     { header: "Order", cell: (p) => `#${p.orderId}` },
@@ -80,13 +98,23 @@ export default function PaymentsPage({ role }: { role: "staff" | "admin" }) {
       className: "text-right",
       cell: (p) =>
         p.paid ? (
-          <button
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-          >
-            <Printer className="size-3.5" />
-            <span>Print</span>
-          </button>
+          <div className="flex items-center justify-end gap-3">
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+            >
+              <Printer className="size-3.5" />
+              <span>Print</span>
+            </button>
+            {role === "admin" && (
+              <button
+                onClick={() => refund(p)}
+                className="inline-flex items-center gap-1 font-semibold text-danger hover:underline"
+              >
+                <span>Refund</span>
+              </button>
+            )}
+          </div>
         ) : (
           <button
             onClick={() => startRecord(p.orderId)}

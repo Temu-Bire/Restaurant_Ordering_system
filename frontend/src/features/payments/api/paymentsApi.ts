@@ -14,3 +14,10 @@ export async function recordPayment(body: {
 }): Promise<Payment> {
   return api.payment.post<Payment>("/payments", body);
 }
+
+export async function refundPayment(
+  paymentId: string,
+  reason: string
+): Promise<Payment> {
+  return api.payment.post<Payment>(`/payments/${paymentId}/refund`, { reason });
+}

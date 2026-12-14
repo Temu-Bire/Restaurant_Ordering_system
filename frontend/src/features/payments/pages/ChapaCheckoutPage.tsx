@@ -15,7 +15,7 @@ import { getOrder, verifyPayment } from "../../orders/api/ordersApi";
 import type { Order } from "../../orders/types";
 
 export default function ChapaCheckoutPage() {
-  const { txRef } = useParams<{ txRef: string }>();
+  const { orderId, txRef } = useParams<{ orderId: string; txRef: string }>();
   const navigate = useNavigate();
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -29,13 +29,13 @@ export default function ChapaCheckoutPage() {
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    if (!txRef) {
-      setLoadError("Transaction reference is missing");
+    if (!txRef || !orderId) {
+      setLoadError("Transaction reference or order ID is missing");
       setLoading(false);
       return;
     }
 
-    getOrder(txRef)
+    getOrder(orderId)
       .then((data) => {
         setOrder(data);
         if (data.customerPhone) {
@@ -55,7 +55,7 @@ export default function ChapaCheckoutPage() {
     setErrorMessage("");
 
     try {
-      await verifyPayment(order.id, outcome, txRef);
+      await verifyPayment(order.uuid ?? order.id, outcome, txRef);
 
       if (outcome === "SUCCESS") {
         setPaymentSuccess(true);

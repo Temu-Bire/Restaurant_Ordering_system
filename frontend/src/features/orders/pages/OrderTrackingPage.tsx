@@ -158,11 +158,11 @@ export default function OrderTrackingPage() {
                   size="sm"
                   onClick={() => {
                     const checkoutUrl = order.payment?.checkoutUrl;
-                    const txRef = order.payment?.txRef || order.id;
+                    const txRef = order.payment?.txRef || order.uuid || order.id;
                     if (checkoutUrl && isExternalCheckoutUrl(checkoutUrl)) {
                       window.location.href = checkoutUrl;
                     } else {
-                      navigate(`/chapa-checkout/${txRef}`);
+                      navigate(`/chapa-checkout/${order.uuid ?? order.id}/${txRef}`);
                     }
                   }}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 shadow-xs"

@@ -21,7 +21,7 @@ import OptionPicker from "../../../shared/components/ui/OptionPicker";
 import Modal from "../../../shared/components/ui/Modal";
 import { useCart } from "../hooks/useCart";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
-import { createOrder } from "../../orders/api/ordersApi";
+import { createOrder, initiatePayment } from "../../orders/api/ordersApi";
 import { listTables } from "../../tables/api/tablesApi";
 import { listAddresses, createAddress } from "../../addresses/api/addressesApi";
 import { getDeliveryQuote } from "../../delivery/api/deliveryApi";
@@ -184,8 +184,42 @@ export default function CartPage() {
       setReviewing(false);
       clear();
 
-      const checkoutUrl = order.payment?.checkoutUrl;
-      const txRef = order.payment?.txRef || order.id;
+      // Initiate payment to get the real txRef from the payment service.
+      // The order response does not carry txRef (only the payment service knows it).
+      // Use order.uuid (the internal DB id) — the payment service stores by UUID, not display id.
+      let txRef: string = order.uuid ?? order.id;
+      let checkoutUrl: string | undefined = order.payment?.checkoutUrl;
+      let paymentRecord: any;
+      let lastInitiateErr: unknown;
+      // Retry initiation briefly: createOrder publishes payment.requested to the
+      // order-service outbox and the payment-service consumer creates the order
+      // snapshot + payment record asynchronously. Without this retry we would race
+      // the consumer, end up with no payment record, and verify would 404
+      // "Payment record not found".
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          paymentRecord = await initiatePayment(order.uuid ?? order.id, "Chapa");
+          lastInitiateErr = undefined;
+          break;
+        } catch (err) {
+          lastInitiateErr = err;
+          if (attempt < 5) {
+            // give the payment.requested consumer time to create the order snapshot
+            await new Promise((resolve) => setTimeout(resolve, 800));
+          }
+        }
+      }
+      if (!paymentRecord) {
+        setSubmitError(
+          lastInitiateErr instanceof Error
+            ? lastInitiateErr.message
+            : "Failed to initiate payment. Try again.",
+        );
+        setSubmitting(false);
+        return;
+      }
+      txRef = paymentRecord?.txRef || order.uuid || order.id;
+      checkoutUrl = paymentRecord?.checkoutUrl || checkoutUrl;
 
       if (checkoutUrl) {
         if (isExternalCheckoutUrl(checkoutUrl)) {
@@ -195,11 +229,11 @@ export default function CartPage() {
             const parsed = new URL(checkoutUrl, window.location.origin);
             navigate(`${parsed.pathname}${parsed.search}`);
           } catch {
-            navigate(`/chapa-checkout/${txRef}`);
+            navigate(`/chapa-checkout/${order.uuid ?? order.id}/${txRef}`);
           }
         }
       } else {
-        navigate(`/chapa-checkout/${txRef}`);
+        navigate(`/chapa-checkout/${order.uuid ?? order.id}/${txRef}`);
       }
     } catch (err: unknown) {
       console.error("Order creation failed", err);
