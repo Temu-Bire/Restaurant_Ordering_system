@@ -99,7 +99,7 @@ export class CatalogClient implements OnModuleInit {
   handleMenuItemEvent(payload: MenuItemCreatedPayload | MenuItemUpdatedPayload) {
     const snapshot: SnapshotFood = {
       foodId: payload.foodId,
-      name: payload.name,
+      name: payload.name ?? this.foodCache.get(payload.foodId)?.name ?? 'Unknown',
       price: String(payload.price ?? '0'),
       isAvailable: !!payload.isAvailable,
     };
@@ -215,12 +215,13 @@ export class CatalogClient implements OnModuleInit {
     return { ...DEFAULT_SETTINGS };
   }
 
-  async reserveQuantity(foodId: string, quantity: number, authorization?: string) {
+  async reserveQuantity(foodId: string, quantity: number) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authorization) headers.Authorization = authorization;
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
       const res = await fetch(`${this.baseUrl}/menu/${foodId}/reserve`, {
         method: 'POST',
         body: JSON.stringify({ quantity }),
@@ -242,10 +243,11 @@ export class CatalogClient implements OnModuleInit {
     }
   }
 
-  async releaseQuantity(foodId: string, quantity: number, authorization?: string) {
+  async releaseQuantity(foodId: string, quantity: number) {
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authorization) headers.Authorization = authorization;
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
       const res = await fetch(`${this.baseUrl}/menu/${foodId}/release`, {
         method: 'POST',
         body: JSON.stringify({ quantity }),

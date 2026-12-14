@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsEnum } from 'class-validator';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus } from '@prisma/client-order';
 
 export class UpdateOrderStatusDto {
   @Transform(({ value }) => {

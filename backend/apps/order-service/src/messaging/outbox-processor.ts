@@ -1,5 +1,6 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { MessagingService } from '@app/messaging/messaging.service.js';
+import { OUTBOX_EXCHANGE } from '@app/messaging/exchanges.js';
 
 /**
  * Outbox Processor.
@@ -8,22 +9,27 @@ import { MessagingService } from '@app/messaging/messaging.service.js';
  * the publisher was temporarily unavailable.
  */
 @Injectable()
-export class OutboxProcessor implements OnModuleDestroy {
+export class OutboxProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OutboxProcessor.name);
   private intervalRef?: NodeJS.Timeout;
 
   constructor(
     private readonly messaging: MessagingService,
-    private readonly exchange: string,
+    @Inject(OUTBOX_EXCHANGE) private readonly exchange: string,
   ) {}
 
   start() {
+    if (this.intervalRef) return;
     this.intervalRef = setInterval(() => {
       void this.messaging
         .publishPendingOutbox(this.exchange)
         .catch((err) => this.logger.warn(`Outbox publish sweep failed: ${err.message}`));
     }, 5_000);
     this.logger.log(`Outbox processor started (exchange: ${this.exchange}, 5s sweep)`);
+  }
+
+  async onModuleInit() {
+    this.start();
   }
 
   async onModuleDestroy() {

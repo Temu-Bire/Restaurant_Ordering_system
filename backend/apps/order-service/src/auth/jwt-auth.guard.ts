@@ -41,7 +41,7 @@ export class JwtAuthGuard {
     try {
       const secret = this.config.get<string>('jwt.secret') ?? process.env.JWT_SECRET;
       const payload = this.jwtService.verify<JwtPayload>(token, { secret });
-      req['user'] = payload;
+      (req as any).user = payload;
       return true;
     } catch (err: any) {
       this.logger.warn(`JWT verification failed: ${err.message}`);

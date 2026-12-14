@@ -27,7 +27,7 @@ export class RolesGuard implements CanActivate {
     }
 
     const req = context.switchToHttp().getRequest<Request>();
-    const user = req['user'] as { globalRole?: Role } | undefined;
+    const user = (req as any).user as { globalRole?: Role } | undefined;
 
     if (!user) {
       this.logger.warn('No user attached to request');

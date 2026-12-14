@@ -1,4 +1,4 @@
-import { OrderStatus, OrderType } from '@prisma/client';
+import { OrderStatus, OrderType } from '@prisma/client-order';
 
 export const OPEN_ORDER_STATUSES: OrderStatus[] = [
   OrderStatus.PENDING,

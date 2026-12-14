@@ -12,7 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { OrderType } from '@prisma/client';
+import { OrderType } from '@prisma/client-order';
 
 export class CreateOrderItemDto {
   @IsUUID()

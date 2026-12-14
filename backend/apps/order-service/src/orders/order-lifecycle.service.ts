@@ -4,7 +4,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
-import { OrderStatus, OrderType } from '@prisma/client';
+import { OrderStatus, OrderType } from '@prisma/client-order';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogClient } from '../clients/catalog-client.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
@@ -140,7 +140,178 @@ export class OrderLifecycleService {
   }
 
   async cleanupExpiredHolds(): Promise<{ releasedTables: number }> {
-    return { releasedTables: 0 };
+    const now = new Date();
+    // Idempotent: only orders that are still PENDING and whose hold has
+    // expired are considered.
+    const expiredOrders = await this.prisma.order.findMany({
+      where: { status: OrderStatus.PENDING, heldUntil: { lt: now } },
+      orderBy: { createdAt: 'asc' },
+    });
+    let releasedTables = 0;
+    for (const order of expiredOrders) {
+      if (order.tableId) {
+        // Release the table only if no other live order owns it.
+        try {
+          const table: any = await this.catalog.getTable(order.tableId);
+          if (table.activeOrderId && table.activeOrderId !== order.id) {
+            continue;
+          }
+        } catch {
+          // Table lookup failed; do not release the table.
+          continue;
+        }
+        releasedTables++;
+      }
+      // Cancel the stale order; this also releases its reserved quantities.
+      try {
+        await this.changeStatus(
+          order.id,
+          OrderStatus.CANCELLED,
+          { id: order.customerId ?? 'system', role: 'WAITER' },
+          order,
+        );
+      } catch {
+        // Already cancelled concurrently; the cleanup stays idempotent.
+      }
+    }
+    return { releasedTables };
+  }
+
+  /**
+   * Apply a successful payment to the order.
+   *
+   * Payment Service is the source of truth for the payment record; this method
+   * mirrors the result locally and (when the order is still PENDING) confirms
+   * it, which in turn emits `order.confirmed` so Kitchen can create a ticket.
+   * Idempotent: replaying the same event is a no-op.
+   */
+  async applyPaymentSuccess(
+    orderId: string,
+    paymentId?: string,
+    correlationId = '',
+  ): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+      this.logger.warn(`payment.succeeded for unknown order ${orderId}`);
+      return;
+    }
+    if (order.paymentStatus === 'PAID' && order.paymentId === (paymentId ?? order.paymentId)) {
+      return;
+    }
+
+    const shouldConfirm = order.status === OrderStatus.PENDING;
+
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          paymentStatus: 'PAID',
+          ...(paymentId ? { paymentId } : {}),
+          ...(shouldConfirm ? { status: OrderStatus.CONFIRMED, heldUntil: null } : {}),
+        },
+        include: orderInclude,
+      });
+
+      if (shouldConfirm) {
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.ORDER_CONFIRMED,
+            version: 1,
+            data: {
+              orderId: updated.id,
+              orderNumber: updated.number,
+              customerId: updated.customerId ?? '',
+              confirmedAt: new Date().toISOString(),
+              tableId: updated.tableId ?? undefined,
+              tableLabel: updated.tableLabel ?? undefined,
+              type: updated.type,
+              prepTimeMinutes: updated.prepTimeMinutes ?? undefined,
+              items: updated.items.map((item: any) => ({
+                orderItemId: item.id,
+                foodId: item.foodId,
+                name: item.name,
+                unitPrice: item.unitPrice.toString(),
+                quantity: item.quantity,
+              })),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId,
+          },
+          tx,
+        );
+      }
+    });
+
+    this.logger.log(
+      `Order ${order.number} marked PAID${shouldConfirm ? ' and CONFIRMED' : ''}`,
+    );
+  }
+
+  /**
+   * Apply a failed/expired payment. A still-PENDING order is cancelled and its
+   * reserved menu quantities are released; a confirmed order keeps its status
+   * but records the failed payment. Idempotent.
+   */
+  async applyPaymentFailure(
+    orderId: string,
+    reason = 'PAYMENT_FAILED',
+    correlationId = '',
+  ): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+      this.logger.warn(`payment.failed for unknown order ${orderId}`);
+      return;
+    }
+    if (order.paymentStatus === 'PAID') {
+      // Never downgrade a paid order because of a late/duplicate failure event.
+      return;
+    }
+
+    if (order.status === OrderStatus.PENDING) {
+      await this.changeStatus(
+        order.id,
+        OrderStatus.CANCELLED,
+        { id: 'system', role: 'SYSTEM' },
+        order,
+        { paymentStatus: 'FAILED', correlationId },
+        undefined,
+      );
+      this.logger.log(`Order ${order.number} cancelled after failed payment (${reason})`);
+      return;
+    }
+
+    await this.prisma.order.update({
+      where: { id: orderId },
+      data: { paymentStatus: 'FAILED' },
+    });
+  }
+
+  /**
+   * Reflect a kitchen "ticket ready" event on the order. Idempotent.
+   */
+  async applyKitchenReady(orderId: string, correlationId = ''): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+      this.logger.warn(`kitchen.ticket-ready for unknown order ${orderId}`);
+      return;
+    }
+    if (order.status === OrderStatus.READY || order.status === OrderStatus.SERVED ||
+        order.status === OrderStatus.PICKED_UP || order.status === OrderStatus.OUT_FOR_DELIVERY ||
+        order.status === OrderStatus.DELIVERED || order.status === OrderStatus.COMPLETED) {
+      return;
+    }
+    if (order.status !== OrderStatus.CONFIRMED && order.status !== OrderStatus.PREPARING) {
+      return;
+    }
+    await this.changeStatus(
+      order.id,
+      OrderStatus.READY,
+      { id: 'system', role: 'SYSTEM' },
+      order,
+      { correlationId },
+      undefined,
+    );
+    this.logger.log(`Order ${order.number} marked READY from kitchen event`);
   }
 
   async changeStatus(
@@ -162,7 +333,7 @@ export class OrderLifecycleService {
       return toOrderResponse(refreshed!);
     }
 
-    const allowed = PERMITTED_STATUS_TRANSITIONS[order.status] ?? [];
+    const allowed = (PERMITTED_STATUS_TRANSITIONS as any)[order.status] ?? [];
     if (!allowed.includes(targetStatus)) {
       throw new BadRequestException(
         `Cannot transition order status from ${order.status} to ${targetStatus}`,
@@ -215,6 +386,11 @@ export class OrderLifecycleService {
               orderNumber: txUpdated.number,
               customerId: txUpdated.customerId ?? '',
               confirmedAt: new Date().toISOString(),
+              tableId: txUpdated.tableId ?? undefined,
+              tableLabel: txUpdated.tableLabel ?? undefined,
+              tableNumber: undefined,
+              type: txUpdated.type,
+              prepTimeMinutes: txUpdated.prepTimeMinutes ?? undefined,
               items: txUpdated.items.map((item: any) => ({
                 orderItemId: item.id,
                 foodId: item.foodId,
@@ -278,6 +454,24 @@ export class OrderLifecycleService {
               customerId: txUpdated.customerId ?? '',
               completedAt: new Date().toISOString(),
               total: txUpdated.total.toString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId: (extraData?.correlationId as string) ?? '',
+          },
+          tx,
+        );
+      }
+
+      if (targetStatus === OrderStatus.READY) {
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.ORDER_READY,
+            version: 1,
+            data: {
+              orderId: txUpdated.id,
+              orderNumber: txUpdated.number,
+              customerId: txUpdated.customerId ?? '',
+              readyAt: new Date().toISOString(),
             },
             occurredAt: new Date().toISOString(),
             correlationId: (extraData?.correlationId as string) ?? '',

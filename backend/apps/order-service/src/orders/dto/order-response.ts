@@ -4,7 +4,7 @@ import {
   Prisma,
   OrderStatus,
   OrderType,
-} from '@prisma/client';
+} from '@prisma/client-order';
 
 export type OrderRecord = Order & {
   items: OrderItem[];

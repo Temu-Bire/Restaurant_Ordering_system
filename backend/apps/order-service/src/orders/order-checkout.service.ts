@@ -3,8 +3,8 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { OrderStatus, OrderType } from '@prisma/client';
+import { Prisma } from '@prisma/client-order';
+import { OrderStatus, OrderType } from '@prisma/client-order';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogClient } from '../clients/catalog-client.js';
 import { IdentityClient } from '../clients/identity-client.js';
@@ -191,11 +191,11 @@ export class OrderCheckoutService {
     const reserved: { foodId: string; quantity: number }[] = [];
     try {
       for (const line of lines) {
-        await this.catalog.reserveQuantity(line.foodId, line.quantity, authorization);
+        await this.catalog.reserveQuantity(line.foodId, line.quantity);
         reserved.push({ foodId: line.foodId, quantity: line.quantity });
       }
     } catch (error) {
-      await this.releaseReserved(reserved, authorization);
+      await this.releaseReserved(reserved);
       throw error;
     }
 
@@ -245,22 +245,48 @@ export class OrderCheckoutService {
           tx,
         );
 
+        // Emit payment.requested immediately so the payment service can
+        // create the order snapshot and initiate the payment record before
+        // the customer reaches the checkout page. Without this the payment
+        // service has no record when the customer calls verify.
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.PAYMENT_REQUESTED,
+            version: 1,
+            data: {
+              orderId: order.id,
+              orderNumber: order.number,
+              customerId: order.customerId ?? '',
+              customerName: order.customerName,
+              amount: order.total.toString(),
+              currency: 'ETB',
+              method: 'MOBILE',
+              requestedAt: new Date().toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId,
+          },
+          tx,
+        );
+
         return order;
       });
 
       return toOrderResponse(result);
     } catch (error) {
-      await this.releaseReserved(reserved, authorization);
+      await this.releaseReserved(reserved);
       throw error;
     }
   }
 
   private async releaseReserved(
     reserved: { foodId: string; quantity: number }[],
-    authorization?: string,
   ) {
+    const released = new Set<string>();
     for (const item of reserved) {
-      await this.catalog.releaseQuantity(item.foodId, item.quantity, authorization);
+      if (released.has(item.foodId)) continue;
+      released.add(item.foodId);
+      await this.catalog.releaseQuantity(item.foodId, item.quantity);
     }
   }
 
@@ -275,6 +301,7 @@ export class OrderCheckoutService {
       customerId: order.customerId ?? '',
       customerName: order.customerName,
       customerPhone: order.customerPhone ?? '',
+      placedAt: (order.createdAt ?? new Date()).toISOString(),
       type: order.type,
       status: order.status,
       subtotal: order.subtotal.toString(),
