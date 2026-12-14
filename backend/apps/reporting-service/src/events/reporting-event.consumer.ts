@@ -4,6 +4,7 @@ import { ReportsService } from '../reports/reports.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
+import { resolveOrderEventsExchange, resolvePaymentEventsExchange, resolveKitchenEventsExchange } from '@app/messaging/exchanges.js';
 import { Prisma } from '@prisma/client-reporting';
 
 interface OrderItemData {
@@ -20,6 +21,7 @@ interface OrderPlacedData {
   customerId: string;
   customerName: string;
   customerPhone: string;
+  placedAt: string;
   type: string;
   status: string;
   subtotal: string;
@@ -130,22 +132,23 @@ export class ReportingEventConsumer implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const exchange = 'reporting.events';
+    const orderExchange = resolveOrderEventsExchange();
+    const paymentExchange = resolvePaymentEventsExchange();
+    const kitchenExchange = resolveKitchenEventsExchange();
 
     // Order events
-    await this.subscribe(exchange, 'order-placed', EVENT_NAMES.ORDER_PLACED, this.handleOrderPlaced);
-    await this.subscribe(exchange, 'order-confirmed', EVENT_NAMES.ORDER_CONFIRMED, this.handleOrderConfirmed);
-    await this.subscribe(exchange, 'order-completed', EVENT_NAMES.ORDER_COMPLETED, this.handleOrderCompleted);
-    await this.subscribe(exchange, 'order-cancelled', EVENT_NAMES.ORDER_CANCELLED, this.handleOrderCancelled);
+    await this.subscribe(orderExchange, 'order-placed', EVENT_NAMES.ORDER_PLACED, this.handleOrderPlaced);
+    await this.subscribe(orderExchange, 'order-confirmed', EVENT_NAMES.ORDER_CONFIRMED, this.handleOrderConfirmed);
+    await this.subscribe(orderExchange, 'order-completed', EVENT_NAMES.ORDER_COMPLETED, this.handleOrderCompleted);
+    await this.subscribe(orderExchange, 'order-cancelled', EVENT_NAMES.ORDER_CANCELLED, this.handleOrderCancelled);
 
     // Payment events
-    await this.subscribe(exchange, 'payment-succeeded', EVENT_NAMES.PAYMENT_SUCCEEDED, this.handlePaymentSucceeded);
-    await this.subscribe(exchange, 'payment-failed', EVENT_NAMES.PAYMENT_FAILED, this.handlePaymentFailed);
-    await this.subscribe(exchange, 'payment-refunded', EVENT_NAMES.PAYMENT_REFUNDED, this.handlePaymentRefunded);
+    await this.subscribe(paymentExchange, 'payment-succeeded', EVENT_NAMES.PAYMENT_SUCCEEDED, this.handlePaymentSucceeded);
+    await this.subscribe(paymentExchange, 'payment-failed', EVENT_NAMES.PAYMENT_FAILED, this.handlePaymentFailed);
+    await this.subscribe(paymentExchange, 'payment-refunded', EVENT_NAMES.PAYMENT_REFUNDED, this.handlePaymentRefunded);
 
     // Kitchen events
-    await this.subscribe(exchange, 'kitchen-ticket-ready', EVENT_NAMES.KITCHEN_TICKET_READY, this.handleKitchenTicketReady);
-
+    await this.subscribe(kitchenExchange, 'kitchen-ticket-ready', EVENT_NAMES.KITCHEN_TICKET_READY, this.handleKitchenTicketReady);
   }
 
   private async subscribe(
@@ -160,29 +163,9 @@ export class ReportingEventConsumer implements OnModuleInit {
       eventType,
       async (event: any) => {
         this.logger.log(`Processing ${eventType}: ${event.id}`);
-        try {
-          // Check idempotency via inbox
-          const isDuplicate = await this.prisma.processedEvent.findUnique({
-            where: { eventId: event.id },
-          });
-          if (isDuplicate) {
-            this.logger.log(`Duplicate event ${event.id} skipped`);
-            return;
-          }
-
-          await handler.call(this, event.data, event.correlationId);
-
-          // Mark as processed
-          await this.prisma.processedEvent.create({
-            data: {
-              eventId: event.id,
-              eventType: event.type,
-              consumerService: 'reporting-service',
-            },
-          });
-        } catch (error: unknown) {
-          this.logger.error(`Failed to process ${eventType}: ${error instanceof Error ? error.message : 'Unknown error'}`, error instanceof Error ? error.stack : undefined);
-        }
+        // Errors are intentionally not swallowed: RabbitMqConsumer retries
+        // and ultimately dead-letters them instead of marking them processed.
+        await handler.call(this, event.data, event.correlationId);
       },
       'reporting-service',
     );
@@ -196,7 +179,7 @@ export class ReportingEventConsumer implements OnModuleInit {
     data: OrderPlacedData,
     correlationId: string,
   ): Promise<void> {
-    const date = this.getBusinessDate(data.orderId);
+    const date = this.getBusinessDate(data.placedAt);
     
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - increment total orders
@@ -247,7 +230,6 @@ export class ReportingEventConsumer implements OnModuleInit {
       await this.upsertDailySales(tx, date, {
         totalSales: { increment: total },
         completedOrders: { increment: 1 },
-        avgOrderValue: { set: total },
       });
 
       // Update OrderStatistics - increment completed orders
@@ -377,7 +359,8 @@ export class ReportingEventConsumer implements OnModuleInit {
   // ============================================================================
 
   private getBusinessDate(dateStr?: string): Date {
-    const date = dateStr ? new Date(dateStr) : new Date();
+    const parsed = dateStr ? new Date(dateStr) : new Date();
+    const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
     // Convert to Addis Ababa timezone (UTC+3) for business date
     const addisDate = new Date(date.getTime() + 3 * 60 * 60 * 1000);
     addisDate.setUTCHours(0, 0, 0, 0);
@@ -425,16 +408,12 @@ export class ReportingEventConsumer implements OnModuleInit {
     date: Date,
     data: Record<string, IncrementData>,
   ): Promise<void> {
-    const updateData: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (value.increment !== undefined) {
-        updateData[key] = { increment: this.toDecimal(value.increment) };
-      } else if (value.decrement !== undefined) {
-        updateData[key] = { decrement: this.toDecimal(value.decrement) };
-      } else if (value.set !== undefined) {
-        updateData[key] = value.set instanceof Date ? value.set : this.toDecimal(value.set);
-      }
-    }
+    const { createData, updateData } = this.buildAggregateData(data, [
+      'totalSales',
+      'cashSales',
+      'cardSales',
+      'mobileSales',
+    ]);
 
     await tx.dailySales.upsert({
       where: { date },
@@ -448,10 +427,24 @@ export class ReportingEventConsumer implements OnModuleInit {
         cashSales: new Prisma.Decimal(0),
         cardSales: new Prisma.Decimal(0),
         mobileSales: new Prisma.Decimal(0),
-        ...updateData,
+        ...createData,
       },
       update: updateData,
     });
+
+    // avgOrderValue must always be a true average (total sales / completed
+    // orders), never the most recent order total.
+    const row = await tx.dailySales.findUnique({ where: { date } });
+    if (row) {
+      const avg =
+        row.completedOrders > 0
+          ? row.totalSales.div(row.completedOrders)
+          : new Prisma.Decimal(0);
+      await tx.dailySales.update({
+        where: { date },
+        data: { avgOrderValue: avg },
+      });
+    }
   }
 
   private async upsertOrderStatistics(
@@ -459,12 +452,7 @@ export class ReportingEventConsumer implements OnModuleInit {
     date: Date,
     data: Record<string, { increment: number }>,
   ): Promise<void> {
-    const updateData: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (value.increment !== undefined) {
-        updateData[key] = { increment: value.increment };
-      }
-    }
+    const { createData, updateData } = this.buildAggregateData(data, []);
 
     await tx.orderStatistics.upsert({
       where: { date },
@@ -484,7 +472,7 @@ export class ReportingEventConsumer implements OnModuleInit {
         dineInOrders: 0,
         takeawayOrders: 0,
         deliveryOrders: 0,
-        ...updateData,
+        ...createData,
       },
       update: updateData,
     });
@@ -498,12 +486,7 @@ export class ReportingEventConsumer implements OnModuleInit {
     categoryId: string | undefined,
     data: Record<string, IncrementData>,
   ): Promise<void> {
-    const updateData: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (value.increment !== undefined) {
-        updateData[key] = { increment: this.toDecimal(value.increment) };
-      }
-    }
+    const { createData, updateData } = this.buildAggregateData(data, ['revenue']);
 
     await tx.menuItemSales.upsert({
       where: { foodId_date: { foodId, date } },
@@ -516,7 +499,7 @@ export class ReportingEventConsumer implements OnModuleInit {
         quantitySold: 0,
         revenue: new Prisma.Decimal(0),
         orderCount: 0,
-        ...updateData,
+        ...createData,
       },
       update: updateData,
     });
@@ -527,12 +510,12 @@ export class ReportingEventConsumer implements OnModuleInit {
     date: Date,
     data: Record<string, { increment: number | Prisma.Decimal }>,
   ): Promise<void> {
-    const updateData: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (value.increment !== undefined) {
-        updateData[key] = { increment: this.toDecimal(value.increment) };
-      }
-    }
+    const { createData, updateData } = this.buildAggregateData(data, [
+      'cashAmount',
+      'cardAmount',
+      'mobileAmount',
+      'refundAmount',
+    ]);
 
     await tx.paymentStatistics.upsert({
       where: { date },
@@ -546,7 +529,7 @@ export class ReportingEventConsumer implements OnModuleInit {
         cardAmount: new Prisma.Decimal(0),
         mobileAmount: new Prisma.Decimal(0),
         refundAmount: new Prisma.Decimal(0),
-        ...updateData,
+        ...createData,
       },
       update: updateData,
     });
@@ -556,16 +539,11 @@ export class ReportingEventConsumer implements OnModuleInit {
     tx: any,
     data: Record<string, IncrementData>,
   ): Promise<void> {
-    const updateData: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (value.increment !== undefined) {
-        updateData[key] = { increment: this.toDecimal(value.increment) };
-      } else if (value.decrement !== undefined) {
-        updateData[key] = { decrement: this.toDecimal(value.decrement) };
-      } else if (value.set !== undefined) {
-        updateData[key] = value.set instanceof Date ? value.set : this.toDecimal(value.set);
-      }
-    }
+    const { createData, updateData } = this.buildAggregateData(
+      data,
+      ['totalSales', 'cashSales', 'cardSales', 'mobileSales'],
+      ['lastOrderAt'],
+    );
 
     await tx.branchSales.upsert({
       where: { id: 'global' },
@@ -579,14 +557,80 @@ export class ReportingEventConsumer implements OnModuleInit {
         cashSales: new Prisma.Decimal(0),
         cardSales: new Prisma.Decimal(0),
         mobileSales: new Prisma.Decimal(0),
-        ...updateData,
+        ...createData,
       },
       update: updateData,
     });
+
+    const row = await tx.branchSales.findUnique({ where: { id: 'global' } });
+    if (row) {
+      const avg =
+        row.completedOrders > 0
+          ? row.totalSales.div(row.completedOrders)
+          : new Prisma.Decimal(0);
+      await tx.branchSales.update({
+        where: { id: 'global' },
+        data: { avgOrderValue: avg },
+      });
+    }
   }
 
   private toDecimal(value: DecimalInput): Prisma.Decimal {
     if (value instanceof Prisma.Decimal) return value;
     return new Prisma.Decimal(value);
+  }
+
+  /**
+   * Prisma does not accept atomic operations (`{ increment }`) inside a
+   * `create` payload, and Int columns must receive plain numbers (not
+   * Decimal). This builds both the `create` values and the `update` atomic
+   * operations, using `decimalFields` to decide the column type.
+   */
+  private buildAggregateData(
+    data: Record<string, IncrementData>,
+    decimalFields: readonly string[],
+    dateFields: readonly string[] = [],
+  ): { createData: Record<string, unknown>; updateData: Record<string, unknown> } {
+    const decimals = new Set(decimalFields);
+    const dates = new Set(dateFields);
+    const createData: Record<string, unknown> = {};
+    const updateData: Record<string, unknown> = {};
+
+    for (const [key, value] of Object.entries(data)) {
+      if (value.set !== undefined) {
+        createData[key] = value.set;
+        updateData[key] = value.set;
+        continue;
+      }
+
+      if (dates.has(key)) {
+        continue;
+      }
+
+      if (decimals.has(key)) {
+        if (value.increment !== undefined) {
+          const amount = this.toDecimal(value.increment);
+          createData[key] = amount;
+          updateData[key] = { increment: amount };
+        } else if (value.decrement !== undefined) {
+          const amount = this.toDecimal(value.decrement);
+          createData[key] = new Prisma.Decimal(0).minus(amount);
+          updateData[key] = { decrement: amount };
+        }
+        continue;
+      }
+
+      if (value.increment !== undefined) {
+        const amount = Number(value.increment);
+        createData[key] = amount;
+        updateData[key] = { increment: amount };
+      } else if (value.decrement !== undefined) {
+        const amount = Number(value.decrement);
+        createData[key] = -amount;
+        updateData[key] = { decrement: amount };
+      }
+    }
+
+    return { createData, updateData };
   }
 }

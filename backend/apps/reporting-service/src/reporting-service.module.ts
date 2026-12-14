@@ -6,10 +6,12 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
 import { MessagingModule } from '@app/messaging/messaging.module.js';
+import { resolveReportingEventsExchange } from '@app/messaging/exchanges.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { EventsModule } from './events/events.module.js';
 import { ReportingServiceController } from './reporting-service.controller.js';
 import { ReportingServiceService } from './reporting-service.service.js';
+import { HealthController } from './health/health.controller.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
@@ -19,11 +21,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     PrismaModule,
     OutboxModule,
     InboxModule,
-    MessagingModule,
+    MessagingModule.forRoot(resolveReportingEventsExchange()),
     ReportsModule,
     EventsModule,
   ],
-  controllers: [ReportingServiceController],
+  controllers: [ReportingServiceController, HealthController],
   providers: [ReportingServiceService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class ReportingServiceModule implements OnModuleInit {
