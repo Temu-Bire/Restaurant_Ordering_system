@@ -27,14 +27,14 @@ See `backend/docs/` for the gateway, API map, schema split, and resolved decisio
 
 There are no services on 3013/3017/3018 — inventory, workforce, and engagement were
 removed; Catalog owns menu/stock/tables/reservations/reviews and Notification is back on 3019.
-Redis is not used by any service.
+Redis is used by the Catalog service as an optional menu cache (`REDIS_URL`, `backend/apps/catalog-service/.env.example`); without it the catalog still works, just uncached.
 
 ## One-time setup
 
 From the repository root:
 
 ```powershell
-# 1. Infrastructure (PostgreSQL + RabbitMQ only; Redis is not required)
+# 1. Infrastructure (PostgreSQL + RabbitMQ + Redis for the catalog menu cache)
 docker compose -f backend/docker-compose.infra.yml up -d
 
 # 2. Install dependencies
@@ -164,9 +164,8 @@ running stack, then point `VITE_API_GATEWAY_URL` at it.
 
 ## Known gaps
 
-- `POST /orders/cleanup-holds` is a stub returning `{ releasedTables: 0 }`.
-- Reporting `delivery.feesCollectedToday` is always `0` because daily aggregates do not
-  separate delivery fees.
+- `POST /orders/cleanup-holds` (WAITER) releases expired dine-in holds via Catalog.
+- Reporting `delivery.feesCollectedToday` sums delivery fees accumulated from completed-order events (0 for days before the delivery-fees migration).
 - A dedicated kitchen-ticket feed per station is future work; the chef dashboard derives
   queues from the staff dashboard's order-status lists.
 - `EMAIL_API_URL` is optional; without it the notification service logs email to the

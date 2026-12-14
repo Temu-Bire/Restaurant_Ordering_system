@@ -34,7 +34,7 @@ Flat `deliveryFee` from global Settings plus eligibility rules (`maxDeliveryDist
 
 ## 7. Reporting access **[done]**
 
-Reports are `ADMIN`-only except `GET /reports/dashboard/staff` (ADMIN/WAITER/CHEF) for operational counts. Low-stock alerts derive live from Catalog over HTTP; the legacy `InventoryAlerts` table is no longer read. `avgOrderValue` is always recomputed as `totalSales / completedOrders` (never copied from the latest order), and `delivery.feesCollectedToday` in dashboards is reported as `0` because daily aggregates do not separate delivery fees.
+Reports are `ADMIN`-only except `GET /reports/dashboard/staff` (ADMIN/WAITER/CHEF) for operational counts. Low-stock alerts derive live from Catalog over HTTP; the legacy `InventoryAlerts` table is no longer read. `avgOrderValue` is always recomputed as `totalSales / completedOrders` (never copied from the latest order), and `delivery.feesCollectedToday` sums the `deliveryFees` accumulated on completed orders since the `add_order_statistics_delivery_fees` migration (earlier days report 0). Dashboards also expose `dataAsOf` (latest processed-event watermark) for the eventual-consistency indicator.
 
 ## 8. Notification delivery **[done]**
 
@@ -45,7 +45,7 @@ Reports are `ADMIN`-only except `GET /reports/dashboard/staff` (ADMIN/WAITER/CHE
 
 ## 9. Known gaps / future work **[open]**
 
-- `POST /orders/cleanup-holds` is a stub returning `{ releasedTables: 0 }` (table holds moved to Catalog; expiry handling not needed yet).
+- `POST /orders/cleanup-holds` (WAITER) releases expired dine-in holds: it asks Catalog for expired reservations/tables and cancels those still awaiting payment.
 - Chef dashboard kitchen queues come from the staff dashboard's order-status lists; a dedicated kitchen-ticket feed per station is future work.
 - Orphan DB schemas from removed services (`inventory`, `engagement`, `workforce`) can be dropped manually on long-lived databases (see schema-split.md).
-- Redis is not used by any service; the documented port is kept only for legacy infrastructure.
+- Redis is used by Catalog service only, as an optional menu/categories cache (`REDIS_URL`); when unset or unreachable the service works without caching. The infra compose file already runs Redis on 6379.

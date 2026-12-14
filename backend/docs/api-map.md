@@ -51,7 +51,7 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/inventory/:id/receive` `/waste` `/count` `/adjust` | POST | ADMIN, CHEF | Stock movements (receive/waste/count/adjust) |
 | `/tables` | GET | Public | |
 | `/tables/available` | GET | Public | `?partySize=&at=` — tables free for that party/time |
-| `/tables` | POST/PATCH | ADMIN, WAITER | |
+| `/tables` | POST/PATCH | ADMIN | |
 | `/tables/:id/status` | PATCH | ADMIN, WAITER | |
 | `/tables/:id` | DELETE | ADMIN | |
 | `/reservations` | GET | Authenticated | |
@@ -74,20 +74,25 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/orders` | GET | WAITER, CHEF, ADMIN | Staff list (`page`, `limit`, `status`) |
 | `/orders/mine` | GET | CUSTOMER | Own orders |
 | `/orders/mine/completed-items` | GET | CUSTOMER | Flat `[{ orderId, orderItemId, foodId }]` for review eligibility |
-| `/orders` | POST | CUSTOMER, WAITER, ADMIN | Checkout. `DINE_IN` requires `tableId`/`reservationId`; `DELIVERY` requires address; waiter walk-ins use `customerId: null` + name/phone. Quantities reserved in Catalog atomically |
+| `/orders` | POST | CUSTOMER, WAITER | Checkout. `DINE_IN` auto-assigns the smallest suitable free table and records a reservation when neither `tableId` nor `reservationId` is given (explicit `tableId` is capacity-checked); `DELIVERY` requires address and is customer-only (waiters get 403); waiter walk-ins use `customerId: null` + name/phone. Quantities reserved in Catalog atomically |
 | `/orders/:id` | GET | Owner staff/CUSTOMER | |
-| `/orders/:id/status` | PATCH | WAITER, CHEF, ADMIN | Lifecycle transitions; cancel releases reserved quantities |
-| `/orders/:id/handover` | PATCH | WAITER, ADMIN | Pickup/delivery handover |
-| `/orders/:id/cancel` | POST | Owner/WAITER/ADMIN | Releases reserved quantities |
-| `/orders/:id/table` | PATCH | WAITER, ADMIN | Assign table snapshot (`tableId`) |
-| `/orders/cleanup-holds` | POST | WAITER, ADMIN | Currently a stub returning `{ releasedTables: 0 }` |
+| `/orders/:id/status` | PATCH | WAITER, CHEF | Per-role transition matrix: CHEF only →PREPARING/→READY; WAITER confirm/cancel/serve/handover progression. ADMIN is read-only for orders |
+| `/orders/:id/handover` | PATCH | WAITER | Pickup/delivery handover |
+| `/orders/:id/cancel` | POST | Owner/WAITER | Releases reserved quantities |
+| `/orders/:id/table` | PATCH | WAITER | Assign table snapshot (`tableId`) |
+| `/orders/cleanup-holds` | POST | WAITER | Releases expired dine-in holds (tables + reservations) |
 
 ## Kitchen (port 3016)
 
 | Path | Method | Roles | Notes |
 |------|--------|-------|-------|
-| `/tickets` | GET | CHEF, ADMIN | Kitchen tickets |
-| `/tickets/:id/status` | PATCH | CHEF, ADMIN | Preparation status |
+| `/tickets` | GET | CHEF, ADMIN | Kitchen tickets (paginated, `?status=&tableId=`) |
+| `/tickets/station/:stationId` | GET | CHEF, ADMIN | Tickets routed to a station |
+| `/tickets/:id` | GET | CHEF, ADMIN | Single ticket with items |
+| `/tickets` | POST | CHEF | Manual ticket creation (normally event-created) |
+| `/tickets/:id` | PATCH | CHEF | Update status/priority/notes |
+| `/tickets/:id/start` `/complete` `/serve` `/cancel` | PATCH | CHEF | Accept → ready (emits `kitchen.ticket-ready`) → served/cancel |
+| `/tickets/:id/items/:itemId/start` `/complete` `/cancel` | PATCH | CHEF | Per-item preparation status |
 | `/stations` | GET | CHEF, ADMIN | Prep stations |
 | `/stations` | POST/PATCH/DELETE | ADMIN | |
 
@@ -102,6 +107,7 @@ Tickets are also created/consumed from order events (`ORDER_CONFIRMED`/`ORDER_CA
 | `/payments/:id/refund` | POST | ADMIN | Refund a paid payment; emits `payment.refunded` |
 | `/payments/verify/:txRef` | GET | Public | |
 | `/payments` | GET | WAITER, ADMIN | List payments |
+| `/payments` | POST | WAITER | Record an in-person payment |
 | `/payments/webhook/chapa` | POST | Public (signature header) | `x-chapa-signature` / `chapa-signature` |
 | `/cash-sessions/open` | POST | WAITER, ADMIN | Open the single global session |
 | `/cash-sessions/current` | GET | WAITER, ADMIN | |
