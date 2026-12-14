@@ -66,7 +66,7 @@ export async function startHttpService(
   module: Type<unknown>,
   options: HttpAppOptions & { port: number },
 ): Promise<INestApplication> {
-  const app = await NestFactory.create(module);
+  const app = await NestFactory.create(module, { rawBody: true });
   configureHttpApp(app, options);
   await listenHttpApp(app, options.port);
   return app;

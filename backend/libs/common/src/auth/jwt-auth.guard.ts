@@ -8,11 +8,18 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import type { Request } from 'express';
+import { Role } from '@app/contracts';
 import type { JwtPayload } from '@app/contracts';
 
 interface AuthenticatedRequest extends Request {
   user: JwtPayload;
 }
+
+const INTERNAL_SERVICE_PAYLOAD: JwtPayload = {
+  sub: 'internal-service',
+  email: 'internal@service',
+  globalRole: Role.ADMIN,
+};
 
 function getHttpRequest(context: ExecutionContext): AuthenticatedRequest {
   if (typeof context.getType === 'function' && (context.getType() as string) === 'graphql') {
@@ -45,6 +52,19 @@ export class JwtAuthGuard {
     }
 
     const req = getHttpRequest(context);
+
+    // Service-to-service calls (for example order -> catalog stock reservation)
+    // authenticate with the shared internal token instead of a user JWT.
+    const internalToken = process.env.INTERNAL_API_TOKEN;
+    const providedInternalToken = req.headers['x-internal-token'];
+    if (
+      internalToken &&
+      typeof providedInternalToken === 'string' &&
+      providedInternalToken === internalToken
+    ) {
+      req.user = { ...INTERNAL_SERVICE_PAYLOAD };
+      return true;
+    }
 
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
