@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional, Inject } from '@nestjs/common';
 import { RabbitMqPublisher } from './rabbitmq-publisher.js';
 import { RabbitMqConsumer } from './rabbitmq-consumer.js';
+import type { ConsumerEventEnvelope } from './rabbitmq-consumer.js';
 import { TransactionalOutbox } from './transactional-outbox.js';
 
 /**
@@ -24,7 +25,15 @@ export class MessagingService {
   async publish(
     exchange: string,
     routingKey: string,
-    event: { id: string; type: string; data: unknown; correlationId?: string },
+    event: {
+      id: string;
+      type: string;
+      data: unknown;
+      correlationId?: string;
+      version?: number;
+      occurredAt?: string;
+      source?: string;
+    },
     options?: { delayMs?: number; expiration?: string },
   ): Promise<void> {
     await this.publisher.publish(exchange, routingKey, event, options);
@@ -38,7 +47,7 @@ export class MessagingService {
     queue: string,
     routingKey: string,
     handler: (
-      event: { id: string; type: string; data: unknown; correlationId: string },
+      event: ConsumerEventEnvelope,
       ctx: { consumerService: string },
     ) => Promise<void>,
     consumerService: string,

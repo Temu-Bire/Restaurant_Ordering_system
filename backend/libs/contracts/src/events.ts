@@ -110,6 +110,7 @@ export interface OrderPlacedPayload {
   customerId: string;
   customerName: string;
   customerPhone: string;
+  placedAt: string;
   type: string;
   status: string;
   subtotal: string;
