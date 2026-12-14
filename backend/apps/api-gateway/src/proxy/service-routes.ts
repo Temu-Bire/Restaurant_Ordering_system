@@ -4,6 +4,7 @@ export type ServiceKey =
   | 'order'
   | 'payment'
   | 'kitchen'
+  | 'notification'
   | 'reporting';
 
 export const SERVICE_ENV_KEYS: Record<ServiceKey, string> = {
@@ -12,6 +13,7 @@ export const SERVICE_ENV_KEYS: Record<ServiceKey, string> = {
   order: 'ORDER_SERVICE_URL',
   payment: 'PAYMENT_SERVICE_URL',
   kitchen: 'KITCHEN_SERVICE_URL',
+  notification: 'NOTIFICATION_SERVICE_URL',
   reporting: 'REPORTING_SERVICE_URL',
 };
 
@@ -21,6 +23,7 @@ export const DEFAULT_SERVICE_URLS: Record<ServiceKey, string> = {
   order: 'http://localhost:3014',
   payment: 'http://localhost:3015',
   kitchen: 'http://localhost:3016',
+  notification: 'http://localhost:3019',
   reporting: 'http://localhost:3020',
 };
 
@@ -40,6 +43,7 @@ export const ROUTE_PREFIXES: Record<string, ServiceKey> = {
   'cash-sessions': 'payment',
   tickets: 'kitchen',
   stations: 'kitchen',
+  notifications: 'notification',
   reports: 'reporting',
 };
 
