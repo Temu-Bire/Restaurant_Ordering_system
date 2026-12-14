@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   Param,
@@ -82,7 +83,7 @@ export class OrdersController {
     return this.queries.findOne(id, toActor(user));
   }
 
-  @Roles(Role.CUSTOMER, Role.WAITER, Role.ADMIN)
+  @Roles(Role.CUSTOMER, Role.WAITER)
   @Post()
   create(
     @Body() dto: CreateOrderDto,
@@ -91,6 +92,9 @@ export class OrdersController {
     @Headers('authorization') authorization?: string,
   ) {
     const isCustomer = user.globalRole === Role.CUSTOMER;
+    if (!isCustomer && String(dto.type).toUpperCase().replace(/-/g, '_') === 'DELIVERY') {
+      throw new ForbiddenException('Waiters can only create dine-in and takeaway orders');
+    }
     const customerId = isCustomer ? user.sub : (dto.customerId ?? null);
 
     return this.checkout.create({
@@ -98,14 +102,11 @@ export class OrdersController {
       dto,
       correlationId: correlationId || user.sub,
       authorization,
+      actorRole: user.globalRole ?? Role.CUSTOMER,
     });
   }
 
-  @Roles(
-    Role.WAITER,
-    Role.CHEF,
-    Role.ADMIN,
-  )
+  @Roles(Role.WAITER)
   @Post('cleanup-holds')
   cleanupHolds() {
     return this.lifecycle.cleanupExpiredHolds();
@@ -114,7 +115,6 @@ export class OrdersController {
   @Roles(
     Role.WAITER,
     Role.CHEF,
-    Role.ADMIN,
   )
   @Patch(':id/status')
   updateStatus(
@@ -126,10 +126,7 @@ export class OrdersController {
     return this.lifecycle.updateStatus(id, dto, toActor(user), authorization);
   }
 
-  @Roles(
-    Role.WAITER,
-    Role.ADMIN,
-  )
+  @Roles(Role.WAITER)
   @Patch(':id/handover')
   handover(
     @Param('id') id: string,
@@ -140,20 +137,20 @@ export class OrdersController {
     return this.lifecycle.handover(id, toActor(user), dto, authorization);
   }
 
-  @Roles(Role.CUSTOMER)
+  @Roles(Role.CUSTOMER, Role.WAITER)
   @Post(':id/cancel')
   cancel(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
     @Headers('authorization') authorization?: string,
   ) {
+    if (user.globalRole === Role.WAITER) {
+      return this.lifecycle.cancelByStaff(id, toActor(user), authorization);
+    }
     return this.lifecycle.cancel(id, user.sub, authorization);
   }
 
-  @Roles(
-    Role.WAITER,
-    Role.ADMIN,
-  )
+  @Roles(Role.WAITER)
   @Patch(':id/table')
   assignTable(
     @Param('id') id: string,

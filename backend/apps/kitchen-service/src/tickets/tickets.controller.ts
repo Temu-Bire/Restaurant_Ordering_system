@@ -57,13 +57,13 @@ export class TicketsController {
     return this.tickets.findById(id);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Post()
   async create(@Body() dto: CreateTicketDto): Promise<TicketResponse> {
     return this.tickets.create(dto);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -72,31 +72,31 @@ export class TicketsController {
     return this.tickets.update(id, dto);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':id/start')
   async start(@Param('id') id: string): Promise<TicketResponse> {
     return this.tickets.startTicket(id);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':id/complete')
   async complete(@Param('id') id: string): Promise<TicketResponse> {
     return this.tickets.completeTicket(id);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':id/serve')
   async serve(@Param('id') id: string): Promise<TicketResponse> {
     return this.tickets.serveTicket(id);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':id/cancel')
   async cancel(@Param('id') id: string): Promise<TicketResponse> {
     return this.tickets.cancelTicket(id);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':ticketId/items/:itemId')
   async updateItem(
     @Param('ticketId') ticketId: string,
@@ -106,7 +106,7 @@ export class TicketsController {
     return this.tickets.updateItem(ticketId, itemId, dto);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':ticketId/items/:itemId/start')
   async startItem(
     @Param('ticketId') ticketId: string,
@@ -115,7 +115,7 @@ export class TicketsController {
     return this.tickets.startItem(ticketId, itemId);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':ticketId/items/:itemId/complete')
   async completeItem(
     @Param('ticketId') ticketId: string,
@@ -124,7 +124,7 @@ export class TicketsController {
     return this.tickets.completeItem(ticketId, itemId);
   }
 
-  @Roles(Role.CHEF, Role.ADMIN)
+  @Roles(Role.CHEF)
   @Patch(':ticketId/items/:itemId/cancel')
   async cancelItem(
     @Param('ticketId') ticketId: string,

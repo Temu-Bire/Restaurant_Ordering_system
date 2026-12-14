@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ export interface CreateOrderContext {
   dto: CreateOrderDto;
   correlationId: string;
   authorization?: string;
+  actorRole?: string;
 }
 
 function toRad(deg: number): number {
@@ -53,6 +55,10 @@ export class OrderCheckoutService {
 
   async create(ctx: CreateOrderContext): Promise<OrderResponse> {
     const { customerId, dto, correlationId, authorization } = ctx;
+
+    if (ctx.actorRole === 'WAITER' && dto.type === OrderType.DELIVERY) {
+      throw new ForbiddenException('Waiters can only create dine-in and takeaway orders');
+    }
 
     const settings = await this.catalog.getSettings();
     const typeEnabled =
@@ -96,13 +102,9 @@ export class OrderCheckoutService {
     let partySize: number | null = null;
     let heldUntil: Date | null = null;
     let pickupInstructions: string | null = null;
+    let autoReservationId: string | null = null;
 
     if (dto.type === OrderType.DINE_IN) {
-      if (!dto.tableId && !dto.reservationId) {
-        throw new BadRequestException(
-          'A table or reservation is required for dine-in orders',
-        );
-      }
       if (dto.reservationId) {
         const reservation = await this.catalog.getReservation(
           dto.reservationId,
@@ -117,11 +119,41 @@ export class OrderCheckoutService {
         tableId = reservation.tableId;
         tableLabel = reservation.tableName ?? reservation.tableId;
         partySize = dto.partySize ?? reservation.partySize ?? 2;
-      } else {
-        tableId = dto.tableId!;
-        const table = await this.catalog.getTable(dto.tableId!);
-        tableLabel = table?.name ?? dto.tableId!;
+      } else if (dto.tableId) {
         partySize = dto.partySize ?? 2;
+        const table = await this.catalog.getTable(dto.tableId);
+        if (table && partySize > table.seats) {
+          throw new BadRequestException(
+            `Party size (${partySize}) exceeds table capacity (${table.seats} seats)`,
+          );
+        }
+        tableId = dto.tableId!;
+        tableLabel = table?.name ?? dto.tableId!;
+      } else {
+        // Spec §5.4: pick the smallest suitable free table and record a reservation.
+        partySize = dto.partySize ?? 2;
+        const durationMinutes = 120;
+        const nowIso = new Date().toISOString();
+        const available = await this.catalog.getAvailableTables(partySize, nowIso, durationMinutes);
+        const chosen = available?.[0];
+        if (!chosen) {
+          throw new BadRequestException(`No suitable free table is available for a party of ${partySize}`);
+        }
+        const reservation = await this.catalog.createReservation(
+          {
+            tableId: chosen.id,
+            partySize,
+            reservationAt: nowIso,
+            durationMinutes,
+            customerName: dto.customerName?.trim() || undefined,
+            customerPhone: dto.customerPhone?.trim() || undefined,
+            customerId: customerId ?? undefined,
+          },
+          authorization,
+        );
+        autoReservationId = reservation.id;
+        tableId = reservation.tableId;
+        tableLabel = reservation.tableName ?? chosen.name ?? reservation.tableId;
       }
       if (partySize < 1) {
         throw new BadRequestException('Please specify a valid party size for dine-in');
@@ -196,6 +228,9 @@ export class OrderCheckoutService {
       }
     } catch (error) {
       await this.releaseReserved(reserved);
+      if (autoReservationId) {
+        await this.catalog.cancelReservation(autoReservationId, authorization);
+      }
       throw error;
     }
 
@@ -275,6 +310,9 @@ export class OrderCheckoutService {
       return toOrderResponse(result);
     } catch (error) {
       await this.releaseReserved(reserved);
+      if (autoReservationId) {
+        await this.catalog.cancelReservation(autoReservationId, authorization);
+      }
       throw error;
     }
   }

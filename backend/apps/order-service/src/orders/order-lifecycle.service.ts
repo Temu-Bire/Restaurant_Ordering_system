@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   Optional,
@@ -46,6 +47,35 @@ export const PERMITTED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = 
   [OrderStatus.COMPLETED]: [],
   [OrderStatus.CANCELLED]: [],
 };
+
+/**
+ * Per-role transition matrix (spec FR-32 / §4.4: every status change is
+ * allowed only for the correct role or service). ADMIN is deliberately
+ * absent: admins oversee orders read-only and never perform waiter/chef
+ * order work. SYSTEM actors are internal event appliers (payment results,
+ * kitchen-ready, hold cleanup).
+ */
+export const ROLE_STATUS_TRANSITIONS: Record<OrderStatus, string[]> = {
+  [OrderStatus.PENDING]: [],
+  [OrderStatus.CONFIRMED]: ['WAITER', 'SYSTEM'],
+  [OrderStatus.PREPARING]: ['CHEF', 'SYSTEM'],
+  [OrderStatus.READY]: ['CHEF', 'SYSTEM'],
+  [OrderStatus.SERVED]: ['WAITER'],
+  [OrderStatus.PICKED_UP]: ['WAITER'],
+  [OrderStatus.OUT_FOR_DELIVERY]: ['WAITER'],
+  [OrderStatus.DELIVERED]: ['WAITER'],
+  [OrderStatus.COMPLETED]: ['WAITER'],
+  [OrderStatus.CANCELLED]: ['WAITER', 'CUSTOMER', 'SYSTEM'],
+};
+
+export function assertRoleCanTransition(actorRole: string, target: OrderStatus): void {
+  const allowed = ROLE_STATUS_TRANSITIONS[target] ?? [];
+  if (!allowed.includes(actorRole)) {
+    throw new ForbiddenException(
+      `Role ${actorRole} is not allowed to move an order to ${target}`,
+    );
+  }
+}
 
 @Injectable()
 export class OrderLifecycleService {
@@ -114,6 +144,14 @@ export class OrderLifecycleService {
       id: customerId,
       role: 'CUSTOMER',
     }, order, undefined, authorization);
+  }
+
+  async cancelByStaff(id: string, actor: Actor, authorization?: string): Promise<OrderResponse> {
+    const order = await this.orderQuery.findRecord(id, actor);
+    if (order.status === OrderStatus.COMPLETED || order.status === OrderStatus.CANCELLED) {
+      throw new BadRequestException('This order can no longer be cancelled');
+    }
+    return this.changeStatus(order.id, OrderStatus.CANCELLED, actor, order, undefined, authorization);
   }
 
   async assignTable(
@@ -339,6 +377,7 @@ export class OrderLifecycleService {
         `Cannot transition order status from ${order.status} to ${targetStatus}`,
       );
     }
+    assertRoleCanTransition(actor.role, targetStatus);
 
     let cancelledItems: { foodId: string; quantity: number }[] = [];
 
@@ -425,6 +464,24 @@ export class OrderLifecycleService {
         );
       }
 
+      if (targetStatus === OrderStatus.PREPARING) {
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.ORDER_PREPARING,
+            version: 1,
+            data: {
+              orderId: txUpdated.id,
+              orderNumber: txUpdated.number,
+              customerId: txUpdated.customerId ?? '',
+              preparingAt: new Date().toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId: (extraData?.correlationId as string) ?? '',
+          },
+          tx,
+        );
+      }
+
       if (targetStatus === OrderStatus.CANCELLED) {
         await this.outbox.save(
           {
@@ -454,6 +511,8 @@ export class OrderLifecycleService {
               customerId: txUpdated.customerId ?? '',
               completedAt: new Date().toISOString(),
               total: txUpdated.total.toString(),
+              deliveryFee: txUpdated.deliveryFee?.toString() ?? '0',
+              type: txUpdated.type,
             },
             occurredAt: new Date().toISOString(),
             correlationId: (extraData?.correlationId as string) ?? '',

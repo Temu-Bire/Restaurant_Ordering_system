@@ -277,6 +277,54 @@ export class CatalogClient implements OnModuleInit {
     }>(`/reservations/${reservationId}`, { authorization });
   }
 
+  async getAvailableTables(partySize: number, atIso: string, durationMinutes: number) {
+    return this.fetchJson<Array<{ id: string; name: string; seats: number }>>(
+      `/tables/available?partySize=${encodeURIComponent(String(partySize))}&at=${encodeURIComponent(atIso)}&durationMinutes=${encodeURIComponent(String(durationMinutes))}`,
+    );
+  }
+
+  async createReservation(
+    data: Record<string, unknown>,
+    authorization?: string,
+  ): Promise<{ id: string; tableId: string; tableName?: string }> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authorization) headers.Authorization = authorization;
+      const res = await fetch(`${this.baseUrl}/reservations`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+        signal: controller.signal,
+        headers,
+      });
+      if (!res.ok) {
+        throw new BadGatewayException(
+          `Catalog could not auto-assign a table (reservation returned ${res.status})`,
+        );
+      }
+      return (await res.json()) as { id: string; tableId: string; tableName?: string };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  async cancelReservation(reservationId: string, authorization?: string) {
+    try {
+      const headers: Record<string, string> = {};
+      if (authorization) headers.Authorization = authorization;
+      const res = await fetch(`${this.baseUrl}/reservations/${reservationId}`, {
+        method: 'DELETE',
+        headers,
+      });
+      if (!res.ok) {
+        this.logger.warn(`Catalog reservation cancel for ${reservationId} returned ${res.status}`);
+      }
+    } catch (err: any) {
+      this.logger.warn(`Catalog reservation cancel for ${reservationId} failed: ${err.message}`);
+    }
+  }
+
   async getDeliveryQuote(distanceKm: number, amount: number) {
     const quote = await this.fetchJson<{
       eligible: boolean;

@@ -53,14 +53,14 @@ export class TablesController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.ADMIN, Role.WAITER)
+  @Roles(Role.ADMIN)
   @Post()
   create(@Body() dto: CreateTableDto) {
     return this.tables.create(dto);
   }
 
   @ApiBearerAuth()
-  @Roles(Role.ADMIN, Role.WAITER)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateTableDto) {
     return this.tables.update(id, dto);

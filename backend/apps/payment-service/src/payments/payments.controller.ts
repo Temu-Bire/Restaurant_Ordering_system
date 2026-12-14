@@ -44,7 +44,7 @@ export class PaymentsController {
     return this.payments.findAll(page, limit, status as any);
   }
 
-  @Roles(Role.WAITER, Role.ADMIN)
+  @Roles(Role.WAITER)
   @Post()
   async record(
     @Body() dto: RecordPaymentDto,

@@ -19,6 +19,7 @@ export const EVENT_NAMES = {
 
   ORDER_PLACED: 'order.placed',
   ORDER_CONFIRMED: 'order.confirmed',
+  ORDER_PREPARING: 'order.preparing',
   ORDER_CANCELLED: 'order.cancelled',
   ORDER_COMPLETED: 'order.completed',
   ORDER_READY: 'order.ready',
@@ -135,6 +136,13 @@ export interface OrderConfirmedPayload {
   prepTimeMinutes?: number;
 }
 
+export interface OrderPreparingPayload {
+  orderId: string;
+  orderNumber: number;
+  customerId: string;
+  preparingAt: string;
+}
+
 export interface OrderCancelledPayload {
   orderId: string;
   orderNumber: number;
@@ -149,6 +157,8 @@ export interface OrderCompletedPayload {
   customerId: string;
   completedAt: string;
   total: string;
+  deliveryFee?: string;
+  type?: string;
 }
 
 export interface OrderReadyPayload {
