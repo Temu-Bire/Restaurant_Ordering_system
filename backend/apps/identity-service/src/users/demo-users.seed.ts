@@ -49,7 +49,7 @@ export async function seedDemoUsers(
         email: demo.email,
         password: passwordHash,
         fullName: demo.fullName,
-        globalRole: demo.role,
+        globalRole: demo.role as any,
         isActive: true,
       },
     });

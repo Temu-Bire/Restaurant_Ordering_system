@@ -60,7 +60,7 @@ export class UsersService {
           password: passwordHash,
           fullName: dto.fullName,
           phone: dto.phone,
-          globalRole,
+          globalRole: globalRole as any,
           isActive: dto.isActive ?? true,
         },
       });
@@ -123,6 +123,36 @@ export class UsersService {
     return toPublicUser(user);
   }
 
+  /** Internal contact lookup used by the Notification Service for email. */
+  async getContact(id: string): Promise<{
+    id: string;
+    email: string;
+    fullName: string;
+    globalRole: string;
+    isActive: boolean;
+  }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        globalRole: true,
+        isActive: true,
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      globalRole: String(user.globalRole),
+      isActive: user.isActive,
+    };
+  }
+
   async update(id: string, dto: UpdateUserDto, actorId: string): Promise<PublicUser> {
     const actor = await this.prisma.user.findUnique({
       where: { id: actorId },
@@ -170,7 +200,7 @@ export class UsersService {
           fullName: dto.fullName ?? user.fullName,
           email: dto.email ?? user.email,
           phone: dto.phone ?? user.phone,
-          globalRole: nextRole ?? user.globalRole,
+          globalRole: (nextRole ?? user.globalRole) as any,
           isActive: dto.isActive ?? user.isActive,
         },
         });
@@ -210,7 +240,7 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    if (user.globalRole === Role.ADMIN) {
+    if (String(user.globalRole) === Role.ADMIN) {
       throw new BadRequestException('Super administrator accounts cannot be deleted');
     }
 

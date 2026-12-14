@@ -5,6 +5,8 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { CommonModule } from '@app/common/common.module.js';
+import { MessagingModule } from '@app/messaging/messaging.module.js';
+import { resolveIdentityEventsExchange } from '@app/messaging/exchanges.js';
 import { PrismaService } from './prisma/prisma.service.js';
 import { IdentityServiceController } from './identity-service.controller.js';
 import { IdentityServiceService } from './identity-service.service.js';
@@ -12,12 +14,14 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
 import { HealthController } from './health/health.controller.js';
+import { InternalController } from './internal/internal.controller.js';
 import { isDemoSeedingEnabled, seedDemoUsers } from './users/demo-users.seed.js';
 
 @Module({
   imports: [
     PrismaModule,
     OutboxModule,
+    MessagingModule.forRoot(resolveIdentityEventsExchange()),
     CommonModule,
     AuthModule,
     UsersModule,
@@ -27,7 +31,7 @@ import { isDemoSeedingEnabled, seedDemoUsers } from './users/demo-users.seed.js'
       limit: Number(process.env.THROTTLE_LIMIT) ?? 100,
     }]),
   ],
-  controllers: [IdentityServiceController, HealthController],
+  controllers: [IdentityServiceController, HealthController, InternalController],
   providers: [
     IdentityServiceService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -56,7 +60,7 @@ export class IdentityServiceModule implements OnModuleInit {
             email: seedEmail,
             password: hashedPassword,
             fullName: 'System Administrator',
-            globalRole: 'ADMIN',
+            globalRole: 'ADMIN' as any,
             isActive: true,
           },
         });
