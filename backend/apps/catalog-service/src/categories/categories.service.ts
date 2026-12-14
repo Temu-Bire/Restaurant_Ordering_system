@@ -2,22 +2,41 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isPrismaError } from '../common/prisma-errors.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 import { toCategoryResponse } from './dto/category-response.js';
+import { MenuCacheService } from '../cache/menu-cache.service.js';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: MenuCacheService,
+  ) {}
+
+  private async invalidateCaches() {
+    try {
+      await this.cache?.invalidatePattern('categories:*');
+      await this.cache?.invalidatePattern('menu:*');
+    } catch {
+      // cache invalidation must never fail the mutation
+    }
+  }
 
   async findAll() {
+    const cached = await this.cache?.get<any>('categories:list');
+    if (cached) return cached;
+
     const categories = await this.prisma.category.findMany({
       orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
     });
-    return categories.map((c) => toCategoryResponse(c));
+    const result = categories.map((c) => toCategoryResponse(c));
+    await this.cache?.set('categories:list', result, 120);
+    return result;
   }
 
   async create(dto: CreateCategoryDto, actorId: string) {
@@ -34,6 +53,7 @@ export class CategoriesService {
           isActive: true,
         },
       });
+      await this.invalidateCaches();
       return toCategoryResponse(category);
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
@@ -69,6 +89,7 @@ export class CategoriesService {
           ...(dto.isActive !== undefined && { isActive: dto.isActive }),
         },
       });
+      await this.invalidateCaches();
       return toCategoryResponse(category);
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
@@ -93,6 +114,7 @@ export class CategoriesService {
 
     try {
       await this.prisma.category.delete({ where: { id } });
+      await this.invalidateCaches();
     } catch (error) {
       if (isPrismaError(error, 'P2025')) {
         throw new NotFoundException('Category not found');

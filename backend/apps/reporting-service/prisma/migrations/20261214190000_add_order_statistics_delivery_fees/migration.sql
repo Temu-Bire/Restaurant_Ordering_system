@@ -1,0 +1,1 @@
+ALTER TABLE "OrderStatistics" ADD COLUMN "deliveryFees" DECIMAL(18,2) NOT NULL DEFAULT 0;

@@ -52,6 +52,8 @@ interface OrderCompletedData {
   customerId: string;
   completedAt: string;
   total: string;
+  deliveryFee?: string;
+  type?: string;
 }
 
 interface OrderCancelledData {
@@ -235,6 +237,7 @@ export class ReportingEventConsumer implements OnModuleInit {
       // Update OrderStatistics - increment completed orders
       await this.upsertOrderStatistics(tx, date, {
         completedOrders: { increment: 1 },
+        deliveryFees: { increment: new Prisma.Decimal(data.deliveryFee ?? 0) },
       });
 
       // Update BranchSales totals

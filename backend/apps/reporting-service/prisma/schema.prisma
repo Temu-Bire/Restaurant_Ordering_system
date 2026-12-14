@@ -92,6 +92,7 @@ model OrderStatistics {
   dineInOrders  Int      @default(0)
   takeawayOrders Int     @default(0)
   deliveryOrders Int     @default(0)
+  deliveryFees  Decimal  @default(0) @db.Decimal(18, 2)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

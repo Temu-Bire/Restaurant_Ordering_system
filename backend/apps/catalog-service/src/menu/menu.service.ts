@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -15,6 +16,9 @@ import { CreateMenuItemDto } from './dto/create-menu-item.dto.js';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto.js';
 import { UpdateManualAvailabilityDto } from './dto/update-availability.dto.js';
 import { toMenuItemResponse } from './dto/menu-item-response.js';
+import { MenuCacheService } from '../cache/menu-cache.service.js';
+
+const MENU_CACHE_TTL_SECONDS = 30;
 
 @Injectable()
 export class MenuService {
@@ -25,8 +29,17 @@ export class MenuService {
     private readonly outbox: TransactionalOutbox,
     private readonly config: ConfigService,
     @Inject(IMAGE_STORAGE) private readonly imageStorage: ImageStorage,
+    @Optional() private readonly cache?: MenuCacheService,
   ) {
     this.appUrl = config.get<string>('appUrl') ?? 'http://localhost:3012';
+  }
+
+  private async invalidateMenuCache() {
+    try {
+      await this.cache?.invalidatePattern('menu:*');
+    } catch {
+      // cache invalidation must never fail the mutation
+    }
   }
 
   async findAll({
@@ -42,6 +55,10 @@ export class MenuService {
     isAvailable?: boolean;
     search?: string;
   }) {
+    const cacheKey = `menu:list:${page}:${limit}:${categoryId ?? ''}:${isAvailable ?? ''}:${search ?? ''}`;
+    const cached = await this.cache?.get<any>(cacheKey);
+    if (cached) return cached;
+
     const skip = (page - 1) * limit;
     const where: any = {};
 
@@ -65,19 +82,27 @@ export class MenuService {
       this.prisma.food.count({ where }),
     ]);
 
-    return {
+    const result = {
       data: foods.map((food) => toMenuItemResponse(food, this.appUrl)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+    await this.cache?.set(cacheKey, result, MENU_CACHE_TTL_SECONDS);
+    return result;
   }
 
   async findOne(id: string) {
+    const cacheKey = `menu:item:${id}`;
+    const cached = await this.cache?.get<any>(cacheKey);
+    if (cached) return cached;
+
     const food = await this.prisma.food.findUnique({
       where: { id },
       include: { category: true },
     });
     if (!food) throw new NotFoundException('Menu item not found');
-    return toMenuItemResponse(food, this.appUrl);
+    const result = toMenuItemResponse(food, this.appUrl);
+    await this.cache?.set(cacheKey, result, MENU_CACHE_TTL_SECONDS);
+    return result;
   }
 
   async create(dto: CreateMenuItemDto, actorId: string) {
@@ -112,6 +137,7 @@ export class MenuService {
         correlationId: actorId,
       });
 
+      await this.invalidateMenuCache();
       return toMenuItemResponse(food, this.appUrl);
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
@@ -159,6 +185,7 @@ export class MenuService {
         correlationId: actorId,
       });
 
+      await this.invalidateMenuCache();
       return toMenuItemResponse(food, this.appUrl);
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
@@ -188,6 +215,7 @@ export class MenuService {
         occurredAt: new Date().toISOString(),
         correlationId: actorId,
       });
+      await this.invalidateMenuCache();
     } catch (error) {
       if (isPrismaError(error, 'P2025')) {
         throw new NotFoundException('Menu item not found');
@@ -229,6 +257,7 @@ export class MenuService {
       correlationId: actorId,
     });
 
+    await this.invalidateMenuCache();
     return toMenuItemResponse(food, this.appUrl);
   }
 
@@ -258,6 +287,7 @@ export class MenuService {
       where: { id },
       select: { availableQuantity: true },
     });
+    await this.invalidateMenuCache();
     return { foodId: id, quantity, availableQuantity: updated?.availableQuantity ?? null };
   }
 
@@ -277,6 +307,7 @@ export class MenuService {
       where: { id },
       select: { availableQuantity: true },
     });
+    await this.invalidateMenuCache();
     return { foodId: id, quantity, availableQuantity: updated?.availableQuantity ?? null };
   }
 
@@ -298,6 +329,7 @@ export class MenuService {
       include: { category: true },
     });
 
+    await this.invalidateMenuCache();
     return toMenuItemResponse(food, this.appUrl);
   }
 }

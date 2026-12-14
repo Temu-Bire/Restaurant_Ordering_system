@@ -16,6 +16,7 @@ import { IngredientsModule } from './ingredients/ingredients.module.js';
 import { TablesModule } from './tables/tables.module.js';
 import { ReservationsModule } from './reservations/reservations.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { MenuCacheModule } from './cache/menu-cache.module.js';
 import { CatalogServiceController } from './catalog-service.controller.js';
 import { CatalogServiceService } from './catalog-service.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -36,6 +37,7 @@ import { HealthController } from './health/health.controller.js';
     TablesModule,
     ReservationsModule,
     ReviewsModule,
+    MenuCacheModule,
   ],
   controllers: [CatalogServiceController, HealthController],
   providers: [

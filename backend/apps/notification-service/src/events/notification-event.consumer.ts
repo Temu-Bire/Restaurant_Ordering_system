@@ -55,6 +55,7 @@ export class NotificationEventConsumer implements OnModuleInit {
     const orderEvents = [
       EVENT_NAMES.ORDER_PLACED,
       EVENT_NAMES.ORDER_CONFIRMED,
+      EVENT_NAMES.ORDER_PREPARING,
       EVENT_NAMES.ORDER_READY,
       EVENT_NAMES.ORDER_COMPLETED,
       EVENT_NAMES.ORDER_CANCELLED,
@@ -113,6 +114,8 @@ export class NotificationEventConsumer implements OnModuleInit {
         return this.onOrderPlaced(data);
       case EVENT_NAMES.ORDER_CONFIRMED:
         return this.onOrderConfirmed(data);
+      case EVENT_NAMES.ORDER_PREPARING:
+        return this.onOrderPreparing(data);
       case EVENT_NAMES.ORDER_READY:
         return this.onOrderReady(data);
       case EVENT_NAMES.ORDER_COMPLETED:
@@ -195,6 +198,20 @@ export class NotificationEventConsumer implements OnModuleInit {
       title: `Order #${data.orderNumber} confirmed`,
       body: 'A kitchen ticket has been created.',
       data: { orderId: data.orderId, orderNumber: data.orderNumber },
+    });
+  }
+
+  private async onOrderPreparing(data: Record<string, any>): Promise<void> {
+    await this.notifyCustomer({
+      userId: data.customerId,
+      type: EVENT_NAMES.ORDER_PREPARING,
+      title: `Order #${data.orderNumber} is being prepared`,
+      body: 'The kitchen is preparing your order now.',
+      data: {
+        orderId: data.orderId,
+        orderNumber: data.orderNumber,
+        status: 'PREPARING',
+      },
     });
   }
 

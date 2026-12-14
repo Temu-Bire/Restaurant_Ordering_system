@@ -536,6 +536,18 @@ export class ReportsService {
     }
   }
 
+  private async getDataAsOf(): Promise<string | null> {
+    try {
+      const latest = await this.prisma.processedEvent.findFirst({
+        orderBy: { processedAt: 'desc' },
+        select: { processedAt: true },
+      });
+      return latest?.processedAt?.toISOString() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   private async fetchJson(url: string, authorization?: string): Promise<any> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
@@ -606,6 +618,22 @@ export class ReportsService {
     return body?.items ?? [];
   }
 
+  private async fetchRecentActivity(authorization?: string, limit = 8) {
+    const body = await this.fetchJson(
+      `${this.catalogBase()}/inventory/movements?limit=${limit}`,
+      authorization,
+    );
+    const raw = Array.isArray(body) ? body : body?.data ?? [];
+    return raw.map((m: any) => ({
+      id: m.id,
+      item: m.ingredientName ?? '—',
+      type: m.type ?? '',
+      delta: Number(m.quantityChanged ?? 0),
+      user: m.userName ?? 'System',
+      time: m.date ?? m.createdAt ?? new Date().toISOString(),
+    }));
+  }
+
   private splitLowStock(lowStock: any[]) {
     const lowStockItems = lowStock
       .filter((i: any) => Number(i.stock ?? 0) > 0)
@@ -638,7 +666,7 @@ export class ReportsService {
     this.assertReportsAccess(userRole);
     const today = this.todayStart();
 
-    const [todaySales, todayOrders, todayPayments, lowStock, tables, menuCounts, topSellingRaw, recentOrders] =
+    const [todaySales, todayOrders, todayPayments, lowStock, tables, menuCounts, topSellingRaw, recentOrders, recentActivity] =
       await Promise.all([
         this.prisma.dailySales.aggregate({
           where: { date: today },
@@ -658,6 +686,7 @@ export class ReportsService {
             takeawayOrders: true,
             deliveryOrders: true,
             deliveredOrders: true,
+            deliveryFees: true,
           },
         }),
         this.prisma.paymentStatistics.aggregate({
@@ -675,6 +704,7 @@ export class ReportsService {
           take: 5,
         }),
         this.fetchOrders(authorization, undefined, 5),
+        this.fetchRecentActivity(authorization),
       ]);
 
     const paidRevenue =
@@ -754,8 +784,10 @@ export class ReportsService {
     const prevSales = prevRows.reduce((acc, r) => acc + Number(r.totalSales), 0);
     const prevOrders = prevRows.reduce((acc, r) => acc + r.totalOrders, 0);
     const pctChange = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : 0);
+    const dataAsOf = await this.getDataAsOf();
 
     return {
+      dataAsOf,
       today: {
         totalOrders: todayOrders._sum.totalOrders || todaySales._sum.totalOrders || 0,
         paidRevenue,
@@ -787,7 +819,7 @@ export class ReportsService {
         totalToday: todayOrders._sum.deliveryOrders || 0,
         activeDeliveries: todayOrders._sum.outForDeliveryOrders || 0,
         deliveredToday: todayOrders._sum.deliveredOrders || 0,
-        feesCollectedToday: 0,
+        feesCollectedToday: Number(todayOrders._sum.deliveryFees || 0),
       },
       topSelling: topSellingRaw.map((i) => ({
         name: i.foodName,
@@ -795,7 +827,7 @@ export class ReportsService {
         revenue: Number(i._sum.revenue || 0),
       })),
       recentOrders,
-      recentActivity: [],
+      recentActivity,
       report: {
         chartTitle:
           period === 'daily'
@@ -829,7 +861,7 @@ export class ReportsService {
     this.assertStaffAccess(userRole);
     const today = this.todayStart();
 
-    const [todayOrders, lowStock, tables, pending, preparing, ready, outForDelivery, recent] =
+    const [todayOrders, lowStock, tables, pending, preparing, ready, outForDelivery, recent, recentActivity] =
       await Promise.all([
         this.prisma.orderStatistics.aggregate({
           where: { date: today },
@@ -850,6 +882,7 @@ export class ReportsService {
         this.fetchOrders(authorization, 'READY', 10),
         this.fetchOrders(authorization, 'OUT_FOR_DELIVERY', 10),
         this.fetchOrders(authorization, undefined, 10),
+        this.fetchRecentActivity(authorization),
       ]);
 
     const { lowStockItems, outOfStockItems } = this.splitLowStock(lowStock);
@@ -857,6 +890,7 @@ export class ReportsService {
     const pendingCount = (todayOrders._sum.pendingOrders || 0) + (todayOrders._sum.confirmedOrders || 0);
 
     return {
+      dataAsOf: await this.getDataAsOf(),
       operationalCounts: {
         actionRequired: pendingCount,
         preparing: todayOrders._sum.preparingOrders || 0,
@@ -879,7 +913,7 @@ export class ReportsService {
         lowStock: lowStockItems,
         outOfStock: outOfStockItems,
       },
-      recentActivity: [],
+      recentActivity,
       // Backwards compatibility fields
       pending: todayOrders._sum.pendingOrders || 0,
       confirmed: todayOrders._sum.confirmedOrders || 0,

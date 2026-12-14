@@ -6,6 +6,7 @@ import {
   createEmailProvider,
   type EmailProvider,
 } from './email-provider.js';
+import { BUILTIN_EMAIL_TEMPLATES, renderEmail, type EmailTemplate } from './email-templates.js';
 
 const RETRY_TICK_MS = 15_000;
 
@@ -27,7 +28,10 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
     private readonly identity: IdentityClient,
   ) {}
 
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
+    await this.seedTemplates().catch((err: unknown) => {
+      this.logger.warn(`Email template seeding failed: ${err instanceof Error ? err.message : String(err)}`);
+    });
     this.timer = setInterval(() => {
       void this.retryFailed().catch((err: unknown) => {
         this.logger.error(
@@ -41,6 +45,36 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  async seedTemplates(): Promise<void> {
+    for (const [eventType, template] of Object.entries(BUILTIN_EMAIL_TEMPLATES)) {
+      await this.prisma.notificationTemplate.upsert({
+        where: { eventType_channel: { eventType, channel: 'EMAIL' } },
+        update: {},
+        create: {
+          eventType,
+          channel: 'EMAIL',
+          titleTemplate: template.subject,
+          bodyTemplate: template.text,
+          emailSubject: template.subject,
+        },
+      });
+    }
+  }
+
+  private async resolveTemplate(notificationType: string): Promise<EmailTemplate | null> {
+    try {
+      const row = await this.prisma.notificationTemplate.findUnique({
+        where: { eventType_channel: { eventType: notificationType, channel: 'EMAIL' } },
+      });
+      if (row) {
+        return { subject: row.emailSubject ?? row.titleTemplate, text: row.bodyTemplate };
+      }
+    } catch {
+      // fall back to built-in templates
+    }
+    return null;
   }
 
   async deliver(deliveryId: string): Promise<void> {
@@ -81,10 +115,12 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
     const attempts = delivery.attempts + 1;
 
     try {
+      const template = await this.resolveTemplate(delivery.notification.type);
+      const email = renderEmail(delivery.notification, template);
       await this.provider.send({
         to: recipient,
-        subject: delivery.notification.title,
-        text: delivery.notification.body,
+        subject: email.subject,
+        text: email.text,
       });
 
       await this.prisma.notificationDelivery.update({
