@@ -93,10 +93,12 @@ export default function ChefTicketsPage() {
   const [stationId, setStationId] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
   const firstEventRef = useRef(true);
 
   const loadTickets = useCallback(async () => {
+    setRefreshing(true);
     try {
       setLoadError("");
       const fetched = stationId
@@ -109,6 +111,7 @@ export default function ChefTicketsPage() {
       setLoadError(err instanceof Error ? err.message : "Failed to load tickets");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [stationId]);
 
@@ -243,8 +246,8 @@ export default function ChefTicketsPage() {
             size="sm"
             onClick={() => setAutoRefresh(!autoRefresh)}
           >
-            <RefreshCw className={`size-4 ${autoRefresh ? "animate-spin" : ""}`} />
-            <span>{autoRefresh ? "Auto Refresh" : "Manual Refresh"}</span>
+            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+            <span>{autoRefresh ? "Auto Refresh On" : "Manual Refresh"}</span>
           </Button>
           <Button
             variant={soundEnabled ? "secondary" : "outline"}
@@ -300,7 +303,7 @@ export default function ChefTicketsPage() {
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span className="font-mono text-sm font-bold text-foreground">
-                        #{ticket.orderNumber}
+                        #ORD-{ticket.orderNumber}
                       </span>
                       <Badge
                         variant={

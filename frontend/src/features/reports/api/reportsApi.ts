@@ -1,4 +1,5 @@
 import { api } from "../../../lib/apiClient";
+import { mapApiOrderToOrder } from "../../orders/api/ordersApi";
 import type {
   AdminDashboardData,
   AnalyticsData,
@@ -16,11 +17,33 @@ export type {
 };
 
 export async function getAdminDashboard(period: Period = "weekly"): Promise<AdminDashboardData> {
-  return api.reporting.get<AdminDashboardData>(`/reports/dashboard/admin?period=${period}`);
+  const res = await api.reporting.get<AdminDashboardData>(`/reports/dashboard/admin?period=${period}`);
+  return {
+    ...res,
+    recentOrders: Array.isArray(res.recentOrders)
+      ? res.recentOrders.map((o) => mapApiOrderToOrder(o as unknown as Parameters<typeof mapApiOrderToOrder>[0]))
+      : [],
+  };
 }
 
 export async function getStaffDashboard(): Promise<StaffDashboardData> {
-  return api.reporting.get<StaffDashboardData>("/reports/dashboard/staff");
+  const res = await api.reporting.get<StaffDashboardData>("/reports/dashboard/staff");
+  const normalizeList = (arr?: unknown[]) =>
+    Array.isArray(arr)
+      ? arr.map((o) => mapApiOrderToOrder(o as Parameters<typeof mapApiOrderToOrder>[0]))
+      : [];
+
+  return {
+    ...res,
+    orders: {
+      pending: normalizeList(res.orders?.pending),
+      preparing: normalizeList(res.orders?.preparing),
+      ready: normalizeList(res.orders?.ready),
+      outForDelivery: normalizeList(res.orders?.outForDelivery),
+      recent: normalizeList(res.orders?.recent),
+    },
+    recentOrders: normalizeList(res.recentOrders),
+  };
 }
 
 interface OverviewResponse {

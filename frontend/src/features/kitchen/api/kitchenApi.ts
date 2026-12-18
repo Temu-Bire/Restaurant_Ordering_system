@@ -129,22 +129,3 @@ export async function listStations(params?: { isActive?: boolean }): Promise<Kit
   const body = await api.kitchen.get<unknown>(`/stations${qs}`, { auth: true });
   return unwrapList<KitchenStation>(body);
 }
-
-export async function createStation(body: {
-  name: string;
-  type?: StationType;
-  displayOrder?: number;
-}): Promise<KitchenStation> {
-  return api.kitchen.post<KitchenStation>("/stations", body, { auth: true });
-}
-
-export async function updateStation(
-  id: string,
-  body: Partial<{ name: string; type: StationType; displayOrder: number; isActive: boolean }>,
-): Promise<KitchenStation> {
-  return api.kitchen.patch<KitchenStation>(`/stations/${id}`, body, { auth: true });
-}
-
-export async function deleteStation(id: string): Promise<void> {
-  await api.kitchen.delete<void>(`/stations/${id}`, { auth: true });
-}

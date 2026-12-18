@@ -1,6 +1,7 @@
 import { Sparkles, CheckCircle2, Users, Pencil, Trash2 } from "lucide-react";
 import { cn } from "../../../lib/cn";
 import { TABLE_STATUS_LABEL, type RestaurantTable, type TableStatus } from "../types";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 
 const tones: Record<TableStatus, string> = {
   available: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
@@ -48,7 +49,7 @@ export default function TableTile({
           </span>
         </div>
 
-        <p className="text-base sm:text-lg font-bold text-foreground mt-1">{table.name}</p>
+        <p className="text-base sm:text-lg font-bold text-foreground mt-1">{formatTableName(table.name)}</p>
         <p className="mt-0.5 text-xs font-semibold text-muted">
           {detailed && `${table.seats} seats`}
         </p>

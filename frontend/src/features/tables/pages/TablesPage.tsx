@@ -18,6 +18,7 @@ import {
   deleteTable as apiDeleteTable,
 } from "../api/tablesApi";
 import { listOrders, assignTable } from "../../orders/api/ordersApi";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 import type { Order } from "../../orders/types";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -86,7 +87,13 @@ function TableFormModal({ table, onClose, onSave }: TableFormProps) {
   );
 }
 
-export default function TablesPage({ role: propRole }: { role?: string } = {}) {
+export default function TablesPage({
+  role: propRole,
+  embedded = false,
+}: {
+  role?: string;
+  embedded?: boolean;
+} = {}) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const role = propRole ?? user?.role ?? "staff";
@@ -105,7 +112,16 @@ export default function TablesPage({ role: propRole }: { role?: string } = {}) {
     listTables().then(setTables).catch(console.error);
     if (role === "staff") {
       listOrders()
-        .then((all) => setOrders(all.filter((o) => o.status !== "completed" && o.status !== "cancelled")))
+        .then((all) =>
+          setOrders(
+            all.filter(
+              (o) =>
+                o.type === "dine-in" &&
+                o.status !== "completed" &&
+                o.status !== "cancelled",
+            ),
+          ),
+        )
         .catch(console.error);
     }
   }, [role]);
@@ -179,7 +195,7 @@ export default function TablesPage({ role: propRole }: { role?: string } = {}) {
     try {
       await assignTable(orderId, tableId);
       const chosen = tables.find((t) => t.id === tableId);
-      setNotice(`Order #${orderId} assigned to ${chosen?.name ?? "table"}`);
+      setNotice(`Order #${orderId} assigned to ${chosen ? formatTableName(chosen.name) : "table"}`);
       setTables((prev) =>
         prev.map((t) => (t.id === tableId ? { ...t, status: "occupied" as TableStatus } : t))
       );
@@ -192,14 +208,16 @@ export default function TablesPage({ role: propRole }: { role?: string } = {}) {
 
   return (
     <>
-      <PageHeader
-        title={t("navTables")}
-        description={
-          role === "admin"
-            ? "Create and manage restaurant tables, sections, and seating capacities"
-            : "Live floor management: monitor occupancy, clearing, and table turnaround"
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title={t("navTables")}
+          description={
+            role === "admin"
+              ? "Create and manage restaurant tables, sections, and seating capacities"
+              : "Live floor management: monitor occupancy, clearing, and table turnaround"
+          }
+        />
+      )}
 
       {notice && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs font-semibold text-success">

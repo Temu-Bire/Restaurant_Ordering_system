@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChefHat,
   Flame,
   Package,
   Play,
@@ -47,8 +48,9 @@ function isToday(iso: string | null): boolean {
 export default function ChefDashboardPage() {
   const { t } = useTranslation();
   const { eventCounter } = useNotifications();
-  const [data, setData] = useState<StaffDashboardData | null>(null);
+  const [dashboard, setDashboard] = useState<StaffDashboardData | null>(null);
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [filterStatus, setFilterStatus] = useState<QueueFilter>("all");
@@ -57,16 +59,18 @@ export default function ChefDashboardPage() {
 
   const loadDashboard = useCallback(async () => {
     try {
-      const [dashboard, ticketList] = await Promise.all([
-        getStaffDashboard(),
+      const [ticketList, staffDash] = await Promise.all([
         listTickets({ limit: 100 }),
+        getStaffDashboard().catch(() => null),
       ]);
       setLoadError("");
-      setData(dashboard);
       setTickets(ticketList.filter((ticket) => ticket.status !== "CANCELLED"));
+      if (staffDash) setDashboard(staffDash);
     } catch (err) {
       console.error(err);
-      setLoadError(err instanceof Error ? err.message : "Failed to load dashboard");
+      setLoadError(err instanceof Error ? err.message : "Failed to load kitchen queue");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -108,8 +112,7 @@ export default function ChefDashboardPage() {
     const preparing = tickets.filter((x) => x.status === "IN_PROGRESS").length;
     const ready = tickets.filter((x) => x.status === "READY").length;
     const finishedToday = tickets.filter(
-      (x) =>
-        (x.status === "READY" || x.status === "SERVED") && isToday(x.completedAt),
+      (x) => (x.status === "READY" || x.status === "SERVED") && isToday(x.completedAt)
     );
     const prepMinutes = finishedToday
       .map((x) => {
@@ -126,60 +129,63 @@ export default function ChefDashboardPage() {
     return { pending, preparing, ready, readyToday: finishedToday.length, avgPrepMinutes };
   }, [tickets]);
 
-  const queueTickets = useMemo(() => {
-    const open = tickets
-      .filter(
-        (ticket) =>
-          ticket.status === "PENDING" ||
-          ticket.status === "IN_PROGRESS" ||
-          ticket.status === "READY",
-      )
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    const filtered =
-      filterStatus === "all" ? open : open.filter((ticket) => ticket.status === filterStatus);
-    return filtered.slice(0, 6);
-  }, [tickets, filterStatus]);
+  const openTickets = useMemo(
+    () =>
+      tickets
+        .filter(
+          (ticket) =>
+            ticket.status === "PENDING" ||
+            ticket.status === "IN_PROGRESS" ||
+            ticket.status === "READY"
+        )
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+    [tickets]
+  );
 
-  if (!data) {
-    if (loadError) {
-      return (
-        <div className="flex flex-col items-center gap-3 py-16 text-center">
-          <p className="text-sm font-semibold text-rose-500">Failed to load dashboard: {loadError}</p>
-          <Button size="sm" onClick={() => void loadDashboard()}>
-            Retry
-          </Button>
-        </div>
-      );
-    }
+  const queueTickets = useMemo(() => {
+    const filtered =
+      filterStatus === "all"
+        ? openTickets
+        : openTickets.filter((ticket) => ticket.status === filterStatus);
+    return filtered.slice(0, 8);
+  }, [openTickets, filterStatus]);
+
+  if (loading) {
     return <p className="py-10 text-center text-muted">{t("loading")}</p>;
   }
 
-  const stockAlerts = data.stockAlerts ?? { lowStock: [], outOfStock: [] };
+  if (loadError && tickets.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <p className="text-sm font-semibold text-rose-500">Failed to load dashboard: {loadError}</p>
+        <Button size="sm" onClick={() => void loadDashboard()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  const stockAlerts = dashboard?.stockAlerts ?? { lowStock: [], outOfStock: [] };
 
   const statusFilters: Array<{ value: QueueFilter; label: string; count: number }> = [
-    { value: "all", label: "All Tickets", count: queueTickets.length },
-    {
-      value: "PENDING",
-      label: "New",
-      count: tickets.filter((x) => x.status === "PENDING").length,
-    },
-    {
-      value: "IN_PROGRESS",
-      label: "Preparing",
-      count: tickets.filter((x) => x.status === "IN_PROGRESS").length,
-    },
-    {
-      value: "READY",
-      label: "Ready",
-      count: tickets.filter((x) => x.status === "READY").length,
-    },
+    { value: "all", label: "All Open", count: openTickets.length },
+    { value: "PENDING", label: "New", count: stats.pending },
+    { value: "IN_PROGRESS", label: "Preparing", count: stats.preparing },
+    { value: "READY", label: "Ready", count: stats.ready },
   ];
 
   return (
     <>
       <PageHeader
         title="Kitchen Dashboard"
-        description={`Live ticket management & prep queue · ${today}`}
+        description={`Live ticket queue & preparation status · ${today}`}
+        action={
+          <Link to={PATHS.chef.tickets}>
+            <Button size="sm">
+              <ChefHat className="mr-1.5 size-4" /> Full KDS Board
+            </Button>
+          </Link>
+        }
       />
 
       {(stockAlerts.outOfStock.length > 0 || stockAlerts.lowStock.length > 0) && (
@@ -199,7 +205,7 @@ export default function ChefDashboardPage() {
             </div>
           </div>
           <Link to={PATHS.chef.inventory} className="text-xs font-bold underline">
-            Record Receiving / Stock →
+            Update Stock →
           </Link>
         </div>
       )}
@@ -238,29 +244,34 @@ export default function ChefDashboardPage() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {statusFilters.map((filter) => (
-          <button
-            key={filter.value}
-            onClick={() => setFilterStatus(filter.value)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              filterStatus === filter.value
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-surface-secondary text-foreground hover:bg-surface-secondary/80"
-            }`}
-          >
-            <span>{filter.label}</span>
-            <span className="flex size-4 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">
-              {filter.count}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-foreground">Kitchen Ticket Queue</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {statusFilters.map((filter) => (
+                <button
+                  key={filter.value}
+                  type="button"
+                  onClick={() => setFilterStatus(filter.value)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    filterStatus === filter.value
+                      ? "bg-primary text-white shadow-xs"
+                      : "bg-surface-secondary text-foreground hover:bg-surface-secondary/80"
+                  }`}
+                >
+                  <span>{filter.label}</span>
+                  <span
+                    className={`flex size-4 items-center justify-center rounded-full text-[10px] font-bold ${
+                      filterStatus === filter.value
+                        ? "bg-white/20 text-white"
+                        : "bg-primary/15 text-primary"
+                    }`}
+                  >
+                    {filter.count}
+                  </span>
+                </button>
+              ))}
+            </div>
             <Link to={PATHS.chef.tickets} className="text-xs font-semibold text-primary hover:underline">
               Full Ticket View →
             </Link>
@@ -269,7 +280,7 @@ export default function ChefDashboardPage() {
           <div className="space-y-3">
             {queueTickets.length === 0 ? (
               <Card className="rounded-2xl py-12 text-center text-sm text-muted">
-                No kitchen tickets at the moment.
+                No kitchen tickets in this filter right now.
               </Card>
             ) : (
               queueTickets.map((ticket) => (
@@ -281,7 +292,7 @@ export default function ChefDashboardPage() {
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span className="font-mono text-sm font-bold text-foreground">
-                          #{ticket.orderNumber}
+                          #ORD-{ticket.orderNumber}
                         </span>
                         <Badge
                           variant={
@@ -296,7 +307,7 @@ export default function ChefDashboardPage() {
                           {ticket.status.replace("_", " ")}
                         </Badge>
                         <span className="text-xs text-muted">
-                          {ticket.tableNumber != null ? `Table ${ticket.tableNumber}` : "Kitchen"}
+                          {ticket.tableNumber != null ? `Table ${ticket.tableNumber}` : "Takeaway / Delivery"}
                         </span>
                         <span className="font-mono text-[10px] text-muted">
                           {formatTimeAgo(ticket.createdAt)}
@@ -327,7 +338,7 @@ export default function ChefDashboardPage() {
                         )}
                         <Link to={PATHS.chef.tickets}>
                           <Button size="sm" variant="outline">
-                            View
+                            Details
                           </Button>
                         </Link>
                       </div>
@@ -353,11 +364,11 @@ export default function ChefDashboardPage() {
           </div>
         </section>
 
-        <section>
+        <aside className="space-y-5">
           <Card title="Kitchen Performance" className="space-y-4 rounded-2xl shadow-xs">
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="rounded-lg bg-primary/10 p-3">
-                <p className="text-xs text-muted">Avg Prep Time (today)</p>
+                <p className="text-xs text-muted">Avg Prep Time</p>
                 <p className="text-lg font-black text-primary">
                   {stats.avgPrepMinutes == null ? "—" : `${stats.avgPrepMinutes} min`}
                 </p>
@@ -369,14 +380,19 @@ export default function ChefDashboardPage() {
             </div>
 
             <div className="border-t border-border pt-3">
-              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">
-                Priority Items (Low Stock)
-              </h4>
+              <div className="mb-2 flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted">
+                  Low Stock Ingredients
+                </h4>
+                <Link to={PATHS.chef.inventory} className="text-[11px] font-semibold text-primary hover:underline">
+                  Manage →
+                </Link>
+              </div>
               {stockAlerts.outOfStock.length > 0 ? (
                 <ul className="space-y-1.5 text-xs">
-                  {stockAlerts.outOfStock.slice(0, 3).map((item) => (
+                  {stockAlerts.outOfStock.slice(0, 4).map((item) => (
                     <li key={item.id} className="flex items-center justify-between text-rose-500">
-                      <span className="inline-flex max-w-[140px] items-center gap-1.5 font-bold">
+                      <span className="inline-flex max-w-[160px] items-center gap-1.5 font-bold">
                         <X className="size-3.5 shrink-0" />
                         <span className="truncate">{item.name}</span>
                       </span>
@@ -386,12 +402,12 @@ export default function ChefDashboardPage() {
                 </ul>
               ) : stockAlerts.lowStock.length > 0 ? (
                 <ul className="space-y-1.5 text-xs">
-                  {stockAlerts.lowStock.slice(0, 3).map((item) => (
+                  {stockAlerts.lowStock.slice(0, 4).map((item) => (
                     <li
                       key={item.id}
                       className="flex items-center justify-between text-amber-600 dark:text-amber-400"
                     >
-                      <span className="inline-flex max-w-[140px] items-center gap-1.5 font-semibold">
+                      <span className="inline-flex max-w-[160px] items-center gap-1.5 font-semibold">
                         <AlertTriangle className="size-3.5 shrink-0" />
                         <span className="truncate">{item.name}</span>
                       </span>
@@ -402,20 +418,34 @@ export default function ChefDashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="flex items-center gap-1 text-xs text-muted">
+                <p className="flex items-center gap-1.5 text-xs text-muted">
                   <Package className="size-3.5" /> All ingredients well stocked
                 </p>
               )}
             </div>
 
-            {data.dataAsOf && (
+            {dashboard?.dataAsOf && (
               <p className="border-t border-border pt-3 text-[11px] text-muted">
-                Report data as of {new Date(data.dataAsOf).toLocaleTimeString()} (updates via
-                events, may lag slightly).
+                Synced {new Date(dashboard.dataAsOf).toLocaleTimeString()}.
               </p>
             )}
           </Card>
-        </section>
+
+          <Card title="Quick Links" className="rounded-2xl shadow-xs space-y-2">
+            <Link to={PATHS.chef.menu} className="block">
+              <Button variant="outline" className="w-full justify-start gap-2">
+                <Utensils className="size-4" />
+                <span>Update Dish Availability</span>
+              </Button>
+            </Link>
+            <Link to={PATHS.chef.inventory} className="block">
+              <Button variant="outline" className="w-full justify-start gap-2">
+                <Package className="size-4" />
+                <span>Record Stock Changes</span>
+              </Button>
+            </Link>
+          </Card>
+        </aside>
       </div>
     </>
   );

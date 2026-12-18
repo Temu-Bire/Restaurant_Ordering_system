@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Package,
   CheckCircle2,
@@ -52,12 +53,18 @@ type StockFilter = "all" | StockStatus;
 
 export default function InventoryPage({ role }: { role: "staff" | "admin" }) {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const initialStock = searchParams.get("stock");
   const [items, setItems] = useState<Ingredient[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters & Search
   const [search, setSearch] = useState("");
-  const [stockFilter, setStockFilter] = useState<StockFilter>("all");
+  const [stockFilter, setStockFilter] = useState<StockFilter>(
+    initialStock === "low_stock" || initialStock === "out_of_stock"
+      ? initialStock
+      : "all"
+  );
 
   // Modals state
   const [itemFormOpen, setItemFormOpen] = useState(false);

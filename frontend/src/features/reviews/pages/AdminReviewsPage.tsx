@@ -22,7 +22,7 @@ import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatDate } from "../../../shared/utils/formatDate";
 import type { Review } from "../types";
 
-export default function AdminReviewsPage() {
+export default function AdminReviewsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stats, setStats] = useState({
@@ -84,11 +84,24 @@ export default function AdminReviewsPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("navReviews") || "Customer Reviews"}
-        description="Audit, monitor, and moderate food ratings and written feedback across the restaurant"
-        search={{ value: search, onChange: setSearch }}
-      />
+      {!embedded && (
+        <PageHeader
+          title={t("navReviews") || "Customer Reviews"}
+          description="Audit, monitor, and moderate food ratings and written feedback across the restaurant"
+          search={{ value: search, onChange: setSearch }}
+        />
+      )}
+      {embedded && (
+        <div className="mb-4 flex items-center justify-end">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search reviews..."
+            className="w-full sm:w-64 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-foreground placeholder:text-muted focus:outline-hidden focus:ring-1 focus:ring-primary"
+          />
+        </div>
+      )}
 
       {notice && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-xs font-semibold text-success">

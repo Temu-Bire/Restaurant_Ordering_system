@@ -28,6 +28,7 @@ import { getAdminDashboard, type AdminDashboardData, type Period } from "../api/
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatCurrency, formatCurrencyWhole } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 import type { Order } from "../../orders/types";
 
 export default function AdminDashboardPage() {
@@ -92,27 +93,27 @@ export default function AdminDashboardPage() {
 
       {/* Top Controls: Period selector + Quick Actions */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Link to="/admin/reports">
-            <Button size="sm" className="inline-flex items-center gap-1.5">
+            <Button size="sm" className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <BarChart3 className="size-4" />
               <span>Full Reports →</span>
             </Button>
           </Link>
           <Link to="/admin/inventory">
-            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
+            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Package className="size-4" />
               <span>Manage Inventory</span>
             </Button>
           </Link>
           <Link to="/admin/staff">
-            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
+            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Users className="size-4" />
               <span>Staff Management</span>
             </Button>
           </Link>
           <Link to="/admin/alerts">
-            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5">
+            <Button variant="secondary" size="sm" className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <AlertTriangle className="size-4" />
               <span>Alerts History</span>
             </Button>
@@ -471,7 +472,7 @@ export default function AdminDashboardPage() {
                         {order.customerName || "Customer"}
                       </p>
                       <p className="text-xs text-muted">
-                        {order.lines.reduce((s: number, l) => s + l.quantity, 0)} items · {order.table ? `Table ${order.table}` : order.type}
+                        {order.lines.reduce((s: number, l) => s + l.quantity, 0)} items · {order.table ? formatTableName(order.table) : order.type}
                       </p>
                     </div>
                   </div>
