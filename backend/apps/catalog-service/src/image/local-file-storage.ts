@@ -1,12 +1,10 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
-import { mkdirSync, unlink } from 'fs';
+import { mkdirSync } from 'fs';
+import { unlink, writeFile } from 'fs/promises';
 import { join } from 'path';
-import { promisify } from 'util';
 import { ImageStorage } from './image-storage.interface.js';
-
-const unlinkAsync = promisify(unlink);
 
 /**
  * Local disk image storage.
@@ -28,7 +26,7 @@ export class LocalFileStorage implements ImageStorage {
   async upload(file: any, destination?: string): Promise<string> {
     const ext = this.extension(file.mimetype);
     if (!ext) {
-      throw new BadRequestException('Use a PNG or JPG image');
+      throw new BadRequestException('Use a PNG, JPG, or WebP image');
     }
     const dir = destination ? join(this.uploadDir, destination) : this.uploadDir;
     mkdirSync(dir, { recursive: true });
@@ -36,7 +34,7 @@ export class LocalFileStorage implements ImageStorage {
     const filepath = join(dir, filename);
 
     // Write file to disk
-    await this.writeFile(filepath, file.buffer);
+    await writeFile(filepath, file.buffer);
 
     const relativePath = `/uploads/menu/${destination ? destination + '/' : ''}${filename}`;
     this.logger.debug(`Image stored locally: ${relativePath}`);
@@ -47,7 +45,7 @@ export class LocalFileStorage implements ImageStorage {
     if (!imagePath) return;
     try {
       const fullPath = join(process.cwd(), imagePath);
-      await unlinkAsync(fullPath);
+      await unlink(fullPath);
     } catch (err) {
       this.logger.debug(`Could not delete image file ${imagePath}: ${String(err)}`);
     }
@@ -67,14 +65,5 @@ export class LocalFileStorage implements ImageStorage {
       'image/webp': '.webp',
     };
     return map[mimetype] ?? null;
-  }
-
-  private writeFile(path: string, data: Buffer): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const fs = require('fs');
-      fs.writeFile(path, data, (err: NodeJS.ErrnoException | null) =>
-        err ? reject(err) : resolve(),
-      );
-    });
   }
 }
