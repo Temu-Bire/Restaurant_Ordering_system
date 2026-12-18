@@ -62,6 +62,7 @@ export interface OrderResponse {
   lines: OrderItemLineResponse[];
   handover?: {
     staffName: string;
+    staffId?: string;
     at: string;
     notes?: string;
   };
@@ -124,6 +125,7 @@ export const toOrderResponse = (order: OrderRecord): OrderResponse => {
     handover: order.handoverAt
       ? {
           staffName: order.handoverStaffId ?? 'Staff',
+          staffId: order.handoverStaffId ?? undefined,
           at: order.handoverAt.toISOString(),
           notes: order.handoverNotes ?? undefined,
         }

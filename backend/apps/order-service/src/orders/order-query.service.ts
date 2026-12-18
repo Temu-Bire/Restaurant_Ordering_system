@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client-order';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { IdentityClient } from '../clients/identity-client.js';
 import {
   orderInclude,
   OrderRecord,
@@ -35,7 +36,25 @@ const FULFILLED_STATUSES: OrderStatus[] = [
 
 @Injectable()
 export class OrderQueryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly identity: IdentityClient,
+  ) {}
+
+  /**
+   * Replace the raw handover staff UUID with the staff member's display name,
+   * resolved from the identity service (falls back to the stored id).
+   */
+  async withHandoverStaffName(response: OrderResponse): Promise<OrderResponse> {
+    const staffId = response.handover?.staffId;
+    if (staffId) {
+      const name = await this.identity.getContactName(staffId);
+      if (name) {
+        response.handover!.staffName = name;
+      }
+    }
+    return response;
+  }
 
   async findAll(
     actor: Actor,
@@ -64,8 +83,11 @@ export class OrderQueryService {
       }),
     ]);
 
+    const items = await Promise.all(
+      orders.map((order) => this.withHandoverStaffName(toOrderResponse(order))),
+    );
     return {
-      items: orders.map(toOrderResponse),
+      items,
       total,
       page,
       pageSize,
@@ -79,7 +101,9 @@ export class OrderQueryService {
       include: orderInclude,
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map(toOrderResponse);
+    return Promise.all(
+      orders.map((order) => this.withHandoverStaffName(toOrderResponse(order))),
+    );
   }
 
   async findMyCompletedItems(customerId: string) {
@@ -102,7 +126,7 @@ export class OrderQueryService {
     if (actor.role === 'CUSTOMER' && order.customerId !== actor.id) {
       throw new ForbiddenException('You can only view your own orders');
     }
-    return toOrderResponse(order);
+    return this.withHandoverStaffName(toOrderResponse(order));
   }
 
   private buildIdFilter(id: string): Prisma.OrderWhereInput {

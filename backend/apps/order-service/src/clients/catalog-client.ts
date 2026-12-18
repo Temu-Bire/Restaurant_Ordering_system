@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -19,6 +20,8 @@ interface SnapshotFood {
   name: string;
   price: string;
   isAvailable: boolean;
+  categoryId?: string;
+  categoryName?: string;
 }
 
 interface SnapshotSettings {
@@ -97,11 +100,14 @@ export class CatalogClient implements OnModuleInit {
   }
 
   handleMenuItemEvent(payload: MenuItemCreatedPayload | MenuItemUpdatedPayload) {
+    const existing = this.foodCache.get(payload.foodId);
     const snapshot: SnapshotFood = {
       foodId: payload.foodId,
-      name: payload.name ?? this.foodCache.get(payload.foodId)?.name ?? 'Unknown',
+      name: payload.name ?? existing?.name ?? 'Unknown',
       price: String(payload.price ?? '0'),
       isAvailable: !!payload.isAvailable,
+      categoryId: payload.categoryId ?? existing?.categoryId,
+      categoryName: existing?.categoryName,
     };
     this.foodCache.set(payload.foodId, snapshot);
   }
@@ -136,6 +142,8 @@ export class CatalogClient implements OnModuleInit {
     name: string;
     unitPrice: string;
     isAvailable: boolean;
+    categoryId?: string;
+    categoryName?: string;
     source: 'catalog' | 'snapshot';
   }> {
     const menuItem = await this.fetchJson<{
@@ -143,14 +151,20 @@ export class CatalogClient implements OnModuleInit {
       name: string;
       price: number;
       isAvailable: boolean;
+      categoryId?: string;
+      category?: { id: string; name: string };
     }>(`/menu/${foodId}`);
 
     if (menuItem) {
+      const categoryId = menuItem.category?.id ?? menuItem.categoryId;
+      const categoryName = menuItem.category?.name;
       const snapshot: SnapshotFood = {
         foodId: menuItem.id,
         name: menuItem.name,
         price: String(menuItem.price),
         isAvailable: menuItem.isAvailable,
+        categoryId,
+        categoryName,
       };
       this.foodCache.set(foodId, snapshot);
       return {
@@ -158,6 +172,8 @@ export class CatalogClient implements OnModuleInit {
         name: menuItem.name,
         unitPrice: String(menuItem.price),
         isAvailable: snapshot.isAvailable,
+        categoryId,
+        categoryName,
         source: 'catalog',
       };
     }
@@ -169,6 +185,8 @@ export class CatalogClient implements OnModuleInit {
         name: fallback.name,
         unitPrice: fallback.price,
         isAvailable: fallback.isAvailable,
+        categoryId: fallback.categoryId,
+        categoryName: fallback.categoryName,
         source: 'snapshot',
       };
     }
@@ -267,14 +285,40 @@ export class CatalogClient implements OnModuleInit {
     );
   }
 
-  async getReservation(reservationId: string, authorization?: string) {
-    return this.fetchJson<{
-      id: string;
-      tableId: string;
-      tableName?: string;
-      partySize: number;
-      status: string;
-    }>(`/reservations/${reservationId}`, { authorization });
+  /**
+   * Mark a table occupied by a dine-in order, or release it when the order is
+   * completed/cancelled. Catalog only releases when the caller still owns the
+   * table, so a late release cannot free another order's table.
+   */
+  async setTableOccupancy(
+    tableId: string,
+    orderId: string,
+    occupied: boolean,
+  ): Promise<void> {
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+      try {
+        const res = await fetch(`${this.baseUrl}/tables/${tableId}/occupancy`, {
+          method: 'PATCH',
+          body: JSON.stringify({ orderId, occupied }),
+          signal: controller.signal,
+          headers,
+        });
+        if (!res.ok) {
+          this.logger.warn(
+            `Catalog table occupancy update for ${tableId} returned ${res.status}`,
+          );
+        }
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    } catch (err: any) {
+      this.logger.warn(`Catalog table occupancy update for ${tableId} failed: ${err.message}`);
+    }
   }
 
   async getAvailableTables(partySize: number, atIso: string, durationMinutes: number) {
@@ -285,13 +329,13 @@ export class CatalogClient implements OnModuleInit {
 
   async createReservation(
     data: Record<string, unknown>,
-    authorization?: string,
   ): Promise<{ id: string; tableId: string; tableName?: string }> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authorization) headers.Authorization = authorization;
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
       const res = await fetch(`${this.baseUrl}/reservations`, {
         method: 'POST',
         body: JSON.stringify(data),
@@ -299,9 +343,11 @@ export class CatalogClient implements OnModuleInit {
         headers,
       });
       if (!res.ok) {
-        throw new BadGatewayException(
-          `Catalog could not auto-assign a table (reservation returned ${res.status})`,
-        );
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        const message = body?.message ?? `Catalog could not reserve a table (${res.status})`;
+        if (res.status === 409) throw new ConflictException(message);
+        if (res.status === 400 || res.status === 404) throw new BadRequestException(message);
+        throw new BadGatewayException(message);
       }
       return (await res.json()) as { id: string; tableId: string; tableName?: string };
     } finally {
@@ -309,10 +355,11 @@ export class CatalogClient implements OnModuleInit {
     }
   }
 
-  async cancelReservation(reservationId: string, authorization?: string) {
+  async cancelReservation(reservationId: string) {
     try {
       const headers: Record<string, string> = {};
-      if (authorization) headers.Authorization = authorization;
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
       const res = await fetch(`${this.baseUrl}/reservations/${reservationId}`, {
         method: 'DELETE',
         headers,

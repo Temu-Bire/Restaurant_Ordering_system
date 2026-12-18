@@ -65,6 +65,20 @@ export class OrderEventConsumer implements OnModuleInit {
 
     await this.messaging.subscribe(
       kitchenExchange,
+      'order-service-kitchen-preparation-updated',
+      EVENT_NAMES.KITCHEN_PREPARATION_UPDATED,
+      async (event: any) => {
+        const data = event.data ?? {};
+        this.logger.log(`kitchen.preparation-updated for order ${data.orderId}`);
+        if (data.status === 'IN_PROGRESS') {
+          await this.lifecycle.applyKitchenPreparing(data.orderId, event.correlationId ?? '');
+        }
+      },
+      'order-service',
+    );
+
+    await this.messaging.subscribe(
+      kitchenExchange,
       'order-service-kitchen-ticket-ready',
       EVENT_NAMES.KITCHEN_TICKET_READY,
       async (event: any) => {

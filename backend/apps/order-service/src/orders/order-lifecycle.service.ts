@@ -28,7 +28,11 @@ export interface Actor {
 
 export const PERMITTED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
-  [OrderStatus.CONFIRMED]: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
+  [OrderStatus.CONFIRMED]: [
+    OrderStatus.PREPARING,
+    OrderStatus.READY,
+    OrderStatus.CANCELLED,
+  ],
   [OrderStatus.PREPARING]: [
     OrderStatus.READY,
     OrderStatus.SERVED,
@@ -174,7 +178,7 @@ export class OrderLifecycleService {
       include: orderInclude,
     });
 
-    return toOrderResponse(updated);
+    return this.orderQuery.withHandoverStaffName(toOrderResponse(updated));
   }
 
   async cleanupExpiredHolds(): Promise<{ releasedTables: number }> {
@@ -253,6 +257,24 @@ export class OrderLifecycleService {
       if (shouldConfirm) {
         await this.outbox.save(
           {
+            type: EVENT_NAMES.ORDER_STATUS_CHANGED,
+            version: 1,
+            data: {
+              orderId: updated.id,
+              orderNumber: updated.number,
+              customerId: updated.customerId ?? '',
+              previousStatus: order.status,
+              status: OrderStatus.CONFIRMED,
+              type: updated.type,
+              changedAt: new Date().toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId,
+          },
+          tx,
+        );
+        await this.outbox.save(
+          {
             type: EVENT_NAMES.ORDER_CONFIRMED,
             version: 1,
             data: {
@@ -279,6 +301,10 @@ export class OrderLifecycleService {
         );
       }
     });
+
+    if (shouldConfirm && order.type === OrderType.DINE_IN && order.tableId) {
+      await this.catalog.setTableOccupancy(order.tableId, order.id, true);
+    }
 
     this.logger.log(
       `Order ${order.number} marked PAID${shouldConfirm ? ' and CONFIRMED' : ''}`,
@@ -322,6 +348,29 @@ export class OrderLifecycleService {
       where: { id: orderId },
       data: { paymentStatus: 'FAILED' },
     });
+  }
+
+  /**
+   * Reflect a kitchen "preparation updated" event on the order. Idempotent.
+   */
+  async applyKitchenPreparing(orderId: string, correlationId = ''): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+      this.logger.warn(`kitchen.preparation-updated for unknown order ${orderId}`);
+      return;
+    }
+    if (order.status !== OrderStatus.CONFIRMED) {
+      return;
+    }
+    await this.changeStatus(
+      order.id,
+      OrderStatus.PREPARING,
+      { id: 'system', role: 'SYSTEM' },
+      order,
+      { correlationId },
+      undefined,
+    );
+    this.logger.log(`Order ${order.number} marked PREPARING from kitchen event`);
   }
 
   /**
@@ -399,7 +448,10 @@ export class OrderLifecycleService {
       const data: Record<string, any> = { status: targetStatus };
 
       if (extraData) {
-        Object.assign(data, extraData);
+        // `correlationId` is event metadata used below when writing to the
+        // outbox; it is not a column on the Order model.
+        const { correlationId: _correlationId, ...orderFields } = extraData;
+        Object.assign(data, orderFields);
       }
 
       const txUpdated = await tx.order.update({
@@ -414,6 +466,27 @@ export class OrderLifecycleService {
           quantity: item.quantity,
         }));
       }
+
+      // Generic transition event consumed by reporting to keep live status
+      // counters accurate for every stage of the order lifecycle.
+      await this.outbox.save(
+        {
+          type: EVENT_NAMES.ORDER_STATUS_CHANGED,
+          version: 1,
+          data: {
+            orderId: txUpdated.id,
+            orderNumber: txUpdated.number,
+            customerId: txUpdated.customerId ?? '',
+            previousStatus: latest.status,
+            status: targetStatus,
+            type: txUpdated.type,
+            changedAt: new Date().toISOString(),
+          },
+          occurredAt: new Date().toISOString(),
+          correlationId: (extraData?.correlationId as string) ?? '',
+        },
+        tx,
+      );
 
       if (targetStatus === OrderStatus.CONFIRMED) {
         await this.outbox.save(
@@ -548,6 +621,19 @@ export class OrderLifecycleService {
       }
     }
 
-    return updated;
+    // Keep table occupancy in sync with the dine-in order lifecycle:
+    // a confirmed order occupies its table until completed or cancelled.
+    if (order.type === OrderType.DINE_IN && order.tableId) {
+      if (targetStatus === OrderStatus.CONFIRMED) {
+        await this.catalog.setTableOccupancy(order.tableId, resolvedId, true);
+      } else if (
+        targetStatus === OrderStatus.CANCELLED ||
+        targetStatus === OrderStatus.COMPLETED
+      ) {
+        await this.catalog.setTableOccupancy(order.tableId, resolvedId, false);
+      }
+    }
+
+    return this.orderQuery.withHandoverStaffName(updated);
   }
 }

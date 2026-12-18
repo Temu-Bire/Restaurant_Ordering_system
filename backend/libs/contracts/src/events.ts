@@ -23,11 +23,9 @@ export const EVENT_NAMES = {
   ORDER_CANCELLED: 'order.cancelled',
   ORDER_COMPLETED: 'order.completed',
   ORDER_READY: 'order.ready',
+  ORDER_STATUS_CHANGED: 'order.status-changed',
 
   TABLE_STATUS_CHANGED: 'table.status-changed',
-
-  RESERVATION_CREATED: 'reservation.created',
-  RESERVATION_CANCELLED: 'reservation.cancelled',
 
   PAYMENT_REQUESTED: 'payment.requested',
   PAYMENT_SUCCEEDED: 'payment.succeeded',
@@ -36,6 +34,7 @@ export const EVENT_NAMES = {
 
   KITCHEN_TICKET_CREATED: 'kitchen.ticket-created',
   KITCHEN_TICKET_READY: 'kitchen.ticket-ready',
+  KITCHEN_PREPARATION_UPDATED: 'kitchen.preparation-updated',
   KITCHEN_TICKET_ITEM_STATUS_CHANGED: 'kitchen.ticket-item-status-changed',
 
   SETTINGS_CHANGED: 'settings.changed',
@@ -103,6 +102,8 @@ export interface OrderItemEventPayload {
   name: string;
   unitPrice: string;
   quantity: number;
+  categoryId?: string;
+  categoryName?: string;
 }
 
 export interface OrderPlacedPayload {
@@ -167,26 +168,20 @@ export interface OrderReadyPayload {
   readyAt: string;
 }
 
+export interface OrderStatusChangedPayload {
+  orderId: string;
+  orderNumber: number;
+  customerId: string;
+  previousStatus: string;
+  status: string;
+  type: string;
+  changedAt: string;
+}
+
 export interface TableStatusChangedPayload {
   tableId: string;
   tableName: string;
   status: string;
-}
-
-export interface ReservationCreatedPayload {
-  reservationId: string;
-  orderId?: string;
-  tableId: string;
-  customerId: string;
-  customerName: string;
-  partySize: number;
-  reservationAt: string;
-}
-
-export interface ReservationCancelledPayload {
-  reservationId: string;
-  tableId: string;
-  cancelledAt: string;
 }
 
 export interface PaymentRequestedPayload {

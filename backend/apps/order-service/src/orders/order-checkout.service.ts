@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client-order';
 import { OrderStatus, OrderType } from '@prisma/client-order';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -78,6 +79,8 @@ export class OrderCheckoutService {
       name: string;
       unitPrice: Prisma.Decimal;
       quantity: number;
+      categoryId?: string;
+      categoryName?: string;
     }[] = [];
     let subtotal = new Prisma.Decimal(0);
 
@@ -88,7 +91,14 @@ export class OrderCheckoutService {
       }
       const unitPrice = new Prisma.Decimal(price.unitPrice);
       subtotal = subtotal.add(unitPrice.mul(item.quantity));
-      lines.push({ foodId: item.foodId, name: price.name, unitPrice, quantity: item.quantity });
+      lines.push({
+        foodId: item.foodId,
+        name: price.name,
+        unitPrice,
+        quantity: item.quantity,
+        categoryId: price.categoryId,
+        categoryName: price.categoryName,
+      });
     }
 
     const tax = subtotal.mul(new Prisma.Decimal(settings.taxRate)).div(100).toDecimalPlaces(2);
@@ -103,61 +113,56 @@ export class OrderCheckoutService {
     let heldUntil: Date | null = null;
     let pickupInstructions: string | null = null;
     let autoReservationId: string | null = null;
+    const orderId = randomUUID();
 
     if (dto.type === OrderType.DINE_IN) {
-      if (dto.reservationId) {
-        const reservation = await this.catalog.getReservation(
-          dto.reservationId,
-          authorization,
-        );
-        if (!reservation) {
-          throw new BadRequestException('Reservation not found');
-        }
-        if (reservation.status === 'cancelled') {
-          throw new BadRequestException('Reservation is cancelled');
-        }
-        tableId = reservation.tableId;
-        tableLabel = reservation.tableName ?? reservation.tableId;
-        partySize = dto.partySize ?? reservation.partySize ?? 2;
-      } else if (dto.tableId) {
-        partySize = dto.partySize ?? 2;
+      partySize = dto.partySize ?? 2;
+      if (partySize < 1) {
+        throw new BadRequestException('Please specify a valid party size for dine-in');
+      }
+      const durationMinutes = 120;
+      const nowIso = new Date().toISOString();
+      let chosenTableId: string;
+      let fallbackTableLabel: string;
+
+      if (dto.tableId) {
         const table = await this.catalog.getTable(dto.tableId);
-        if (table && partySize > table.seats) {
+        if (!table) {
+          throw new BadRequestException('Selected table was not found');
+        }
+        if (partySize > table.seats) {
           throw new BadRequestException(
             `Party size (${partySize}) exceeds table capacity (${table.seats} seats)`,
           );
         }
-        tableId = dto.tableId!;
-        tableLabel = table?.name ?? dto.tableId!;
+        chosenTableId = dto.tableId;
+        fallbackTableLabel = table.name ?? dto.tableId;
       } else {
         // Spec §5.4: pick the smallest suitable free table and record a reservation.
-        partySize = dto.partySize ?? 2;
-        const durationMinutes = 120;
-        const nowIso = new Date().toISOString();
         const available = await this.catalog.getAvailableTables(partySize, nowIso, durationMinutes);
         const chosen = available?.[0];
         if (!chosen) {
           throw new BadRequestException(`No suitable free table is available for a party of ${partySize}`);
         }
-        const reservation = await this.catalog.createReservation(
-          {
-            tableId: chosen.id,
-            partySize,
-            reservationAt: nowIso,
-            durationMinutes,
-            customerName: dto.customerName?.trim() || undefined,
-            customerPhone: dto.customerPhone?.trim() || undefined,
-            customerId: customerId ?? undefined,
-          },
-          authorization,
-        );
-        autoReservationId = reservation.id;
-        tableId = reservation.tableId;
-        tableLabel = reservation.tableName ?? chosen.name ?? reservation.tableId;
+        chosenTableId = chosen.id;
+        fallbackTableLabel = chosen.name ?? chosen.id;
       }
-      if (partySize < 1) {
-        throw new BadRequestException('Please specify a valid party size for dine-in');
-      }
+
+      // Reservations are only created as part of order creation and are tied
+      // to the order id so lifecycle cleanup (complete/cancel) can release them.
+      const reservation = await this.catalog.createReservation({
+        tableId: chosenTableId,
+        orderId,
+        partySize,
+        reservationAt: nowIso,
+        durationMinutes,
+        customerName: dto.customerName?.trim() || undefined,
+        customerPhone: dto.customerPhone?.trim() || undefined,
+        customerId: customerId ?? undefined,
+      });
+      autoReservationId = reservation.id;
+      tableId = reservation.tableId ?? chosenTableId;
+      tableLabel = reservation.tableName ?? fallbackTableLabel;
       heldUntil = new Date(Date.now() + AUTO_CANCEL_WINDOW_MS);
     } else if (dto.type === OrderType.TAKEAWAY) {
       pickupInstructions =
@@ -229,7 +234,7 @@ export class OrderCheckoutService {
     } catch (error) {
       await this.releaseReserved(reserved);
       if (autoReservationId) {
-        await this.catalog.cancelReservation(autoReservationId, authorization);
+        await this.catalog.cancelReservation(autoReservationId);
       }
       throw error;
     }
@@ -238,6 +243,7 @@ export class OrderCheckoutService {
       const result = await this.prisma.$transaction(async (tx) => {
         const order = await tx.order.create({
           data: {
+            id: orderId,
             idempotencyKey: dto.idempotencyKey ?? undefined,
             customerId,
             customerName: dto.customerName?.trim() || 'Customer',
@@ -284,6 +290,12 @@ export class OrderCheckoutService {
         // create the order snapshot and initiate the payment record before
         // the customer reaches the checkout page. Without this the payment
         // service has no record when the customer calls verify.
+        const requestedMethod = ['CASH', 'CARD', 'MOBILE'].includes(
+          String(dto.paymentMethod ?? '').trim().toUpperCase(),
+        )
+          ? String(dto.paymentMethod).trim().toUpperCase()
+          : 'MOBILE';
+
         await this.outbox.save(
           {
             type: EVENT_NAMES.PAYMENT_REQUESTED,
@@ -295,7 +307,7 @@ export class OrderCheckoutService {
               customerName: order.customerName,
               amount: order.total.toString(),
               currency: 'ETB',
-              method: 'MOBILE',
+              method: requestedMethod,
               requestedAt: new Date().toISOString(),
             },
             occurredAt: new Date().toISOString(),
@@ -311,7 +323,7 @@ export class OrderCheckoutService {
     } catch (error) {
       await this.releaseReserved(reserved);
       if (autoReservationId) {
-        await this.catalog.cancelReservation(autoReservationId, authorization);
+        await this.catalog.cancelReservation(autoReservationId);
       }
       throw error;
     }
@@ -358,6 +370,8 @@ export class OrderCheckoutService {
         name: line.name,
         unitPrice: line.unitPrice.toString(),
         quantity: line.quantity,
+        categoryId: line.categoryId,
+        categoryName: line.categoryName,
       })),
     };
   }

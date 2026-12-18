@@ -51,10 +51,6 @@ export class CreateOrderDto {
 
   @IsOptional()
   @IsUUID()
-  reservationId?: string;
-
-  @IsOptional()
-  @IsUUID()
   customerId?: string;
 
   @IsOptional()
