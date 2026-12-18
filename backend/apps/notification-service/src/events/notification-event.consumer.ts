@@ -5,7 +5,6 @@ import {
   resolveOrderEventsExchange,
   resolvePaymentEventsExchange,
   resolveKitchenEventsExchange,
-  resolveCatalogEventsExchange,
   resolveIdentityEventsExchange,
 } from '@app/messaging/exchanges.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -16,16 +15,6 @@ const STAFF_ALL = ['ADMIN', 'WAITER', 'CHEF'];
 function money(value: unknown): string {
   const amount = Number(value ?? 0);
   return `ETB ${Number.isFinite(amount) ? amount.toFixed(2) : '0.00'}`;
-}
-
-function when(value: unknown): string {
-  const date = value ? new Date(String(value)) : new Date();
-  if (Number.isNaN(date.getTime())) return String(value ?? '');
-  return date.toLocaleString('en-GB', {
-    timeZone: 'Africa/Addis_Ababa',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 }
 
 /**
@@ -49,7 +38,6 @@ export class NotificationEventConsumer implements OnModuleInit {
     const orderExchange = resolveOrderEventsExchange();
     const paymentExchange = resolvePaymentEventsExchange();
     const kitchenExchange = resolveKitchenEventsExchange();
-    const catalogExchange = resolveCatalogEventsExchange();
     const identityExchange = resolveIdentityEventsExchange();
 
     const orderEvents = [
@@ -79,14 +67,6 @@ export class NotificationEventConsumer implements OnModuleInit {
     ];
     for (const eventName of kitchenEvents) {
       await this.subscribe(kitchenExchange, eventName);
-    }
-
-    const catalogEvents = [
-      EVENT_NAMES.RESERVATION_CREATED,
-      EVENT_NAMES.RESERVATION_CANCELLED,
-    ];
-    for (const eventName of catalogEvents) {
-      await this.subscribe(catalogExchange, eventName);
     }
 
     await this.subscribe(identityExchange, EVENT_NAMES.USER_REGISTERED);
@@ -132,10 +112,6 @@ export class NotificationEventConsumer implements OnModuleInit {
         return this.onTicketCreated(data);
       case EVENT_NAMES.KITCHEN_TICKET_READY:
         return this.onTicketReady(data);
-      case EVENT_NAMES.RESERVATION_CREATED:
-        return this.onReservationCreated(data);
-      case EVENT_NAMES.RESERVATION_CANCELLED:
-        return this.onReservationCancelled(data);
       case EVENT_NAMES.USER_REGISTERED:
         return this.onUserRegistered(data);
       default:
@@ -377,59 +353,6 @@ export class NotificationEventConsumer implements OnModuleInit {
         ? `Ready for table ${data.tableLabel}.`
         : 'The kitchen ticket is ready to serve.',
       data: { ticketId: data.ticketId, orderId: data.orderId },
-    });
-  }
-
-  private async onReservationCreated(data: Record<string, any>): Promise<void> {
-    await this.notifyCustomer({
-      userId: data.customerId,
-      type: EVENT_NAMES.RESERVATION_CREATED,
-      title: 'Reservation received',
-      body: `Your table for ${data.partySize} guest(s) on ${when(
-        data.reservationAt,
-      )} has been received.`,
-      data: {
-        reservationId: data.reservationId,
-        tableId: data.tableId,
-        partySize: data.partySize,
-        reservationAt: data.reservationAt,
-      },
-      email: true,
-    });
-
-    this.notifications.broadcast({
-      roles: ['ADMIN', 'WAITER'],
-      type: EVENT_NAMES.RESERVATION_CREATED,
-      title: 'New reservation',
-      body: `${data.customerName ?? 'Customer'} reserved a table for ${
-        data.partySize
-      } on ${when(data.reservationAt)}.`,
-      data: { reservationId: data.reservationId, tableId: data.tableId },
-    });
-  }
-
-  private async onReservationCancelled(
-    data: Record<string, any>,
-  ): Promise<void> {
-    if (data.customerId) {
-      await this.notifyCustomer({
-        userId: data.customerId,
-        type: EVENT_NAMES.RESERVATION_CANCELLED,
-        title: 'Reservation cancelled',
-        body: 'Your table reservation has been cancelled.',
-        data: {
-          reservationId: data.reservationId,
-          tableId: data.tableId,
-        },
-      });
-    }
-
-    this.notifications.broadcast({
-      roles: ['ADMIN', 'WAITER'],
-      type: EVENT_NAMES.RESERVATION_CANCELLED,
-      title: 'Reservation cancelled',
-      body: 'A table reservation was cancelled.',
-      data: { reservationId: data.reservationId, tableId: data.tableId },
     });
   }
 
