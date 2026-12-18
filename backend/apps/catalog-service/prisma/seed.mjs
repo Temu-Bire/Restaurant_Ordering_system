@@ -152,6 +152,12 @@ async function main() {
     { id: INGREDIENTS.MANGO, name: 'Mango', unit: 'pcs', description: 'Ripe mangoes', stock: '25.000', minimum: '10.000', unitCost: '40.00' },
   ];
   for (const ingredient of ingredients) {
+    // Ingredients may already exist from seed-inventory.mjs with different
+    // UUIDs; skip by name so the two seeds can coexist idempotently.
+    const existingIngredient = await prisma.ingredient.findFirst({
+      where: { name: { equals: ingredient.name, mode: 'insensitive' } },
+    });
+    if (existingIngredient) continue;
     await prisma.ingredient.upsert({ where: { id: ingredient.id }, create: ingredient, update: ingredient });
     await prisma.stockMovement.upsert({
       where: { id: `60000000-0000-4000-8000-00000000000${ingredient.id.slice(-1)}` },

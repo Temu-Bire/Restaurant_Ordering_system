@@ -2,7 +2,9 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -28,6 +30,20 @@ function toActor(user: JwtPayload) {
   };
 }
 
+/**
+ * Reservations are internal table-hold records created by Order Service during
+ * checkout. They are not directly exposed through the public gateway; callers
+ * must present the shared internal service token.
+ */
+function assertInternalService(token?: string) {
+  const expected = process.env.INTERNAL_API_TOKEN;
+  if (!expected || token !== expected) {
+    throw new ForbiddenException(
+      'Reservations are managed through order checkout',
+    );
+  }
+}
+
 @ApiTags('reservations')
 @ApiBearerAuth()
 @Controller('reservations')
@@ -36,13 +52,23 @@ export class ReservationsController {
 
   @Roles(Role.CUSTOMER, Role.WAITER, Role.ADMIN)
   @Get()
-  findAll(@CurrentUser() user: JwtPayload, @Query('status') status?: string) {
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Headers('x-internal-token') token?: string,
+    @Query('status') status?: string,
+  ) {
+    assertInternalService(token);
     return this.reservations.findAll(toActor(user), { status });
   }
 
   @Roles(Role.CUSTOMER, Role.WAITER, Role.ADMIN)
   @Post()
-  create(@Body() dto: CreateReservationDto, @CurrentUser() user: JwtPayload) {
+  create(
+    @Body() dto: CreateReservationDto,
+    @CurrentUser() user: JwtPayload,
+    @Headers('x-internal-token') token?: string,
+  ) {
+    assertInternalService(token);
     return this.reservations.create(toActor(user), dto);
   }
 
@@ -51,7 +77,9 @@ export class ReservationsController {
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
+    @Headers('x-internal-token') token?: string,
   ) {
+    assertInternalService(token);
     return this.reservations.findOne(id, toActor(user));
   }
 
@@ -61,7 +89,9 @@ export class ReservationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateReservationDto,
+    @Headers('x-internal-token') token?: string,
   ) {
+    assertInternalService(token);
     return this.reservations.update(id, toActor(user), dto);
   }
 
@@ -70,7 +100,9 @@ export class ReservationsController {
   cancel(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
+    @Headers('x-internal-token') token?: string,
   ) {
+    assertInternalService(token);
     return this.reservations.cancel(id, toActor(user));
   }
 }

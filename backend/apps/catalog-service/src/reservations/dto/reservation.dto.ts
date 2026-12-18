@@ -49,6 +49,11 @@ export class CreateReservationDto {
   @IsUUID()
   customerId?: string;
 
+  /** Internal linkage to the order that created this reservation. */
+  @IsOptional()
+  @IsUUID()
+  orderId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

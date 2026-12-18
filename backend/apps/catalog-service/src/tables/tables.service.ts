@@ -124,6 +124,68 @@ export class TablesService {
     return toTableResponse(updated);
   }
 
+  /**
+   * Order-driven occupancy sync: a confirmed dine-in order occupies its table
+   * (status OCCUPIED + activeOrderId), and completing/cancelling releases the
+   * table only if the order still owns it. Emits table.status-changed.
+   */
+  async setOccupancy(id: string, orderId: string, occupied: boolean) {
+    const existing = await this.prisma.restaurantTable.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Table not found');
+
+    if (!occupied && existing.activeOrderId && existing.activeOrderId !== orderId) {
+      // Another order currently owns this table; ignore a stale release.
+      return toTableResponse(existing);
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const table = await tx.restaurantTable.update({
+        where: { id },
+        data: occupied
+          ? { status: TableStatus.OCCUPIED, activeOrderId: orderId }
+          : { status: TableStatus.AVAILABLE, activeOrderId: null, heldUntil: null },
+      });
+
+      // Reservations are created alongside dine-in orders and linked by
+      // orderId. Confirm the hold when the order occupies the table and
+      // release it when the order completes or is cancelled so the table can
+      // be auto-assigned again immediately.
+      await tx.reservation.updateMany({
+        where: {
+          orderId,
+          status: occupied
+            ? ReservationStatus.PENDING
+            : { in: [ReservationStatus.PENDING, ReservationStatus.CONFIRMED] },
+        },
+        data: {
+          status: occupied
+            ? ReservationStatus.CONFIRMED
+            : ReservationStatus.CANCELLED,
+        },
+      });
+
+      await this.outbox.save(
+        {
+          type: EVENT_NAMES.TABLE_STATUS_CHANGED,
+          version: 1,
+          data: {
+            tableId: table.id,
+            tableName: table.name,
+            status: table.status,
+            activeOrderId: table.activeOrderId ?? undefined,
+          },
+          occurredAt: new Date().toISOString(),
+          correlationId: orderId,
+        },
+        tx,
+      );
+
+      return table;
+    });
+
+    return toTableResponse(updated);
+  }
+
   async remove(id: string) {
     const existing = await this.prisma.restaurantTable.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Table not found');
@@ -164,7 +226,10 @@ export class TablesService {
     const end = new Date(start.getTime() + durationMinutes * 60_000);
 
     const tables = await this.prisma.restaurantTable.findMany({
-      where: { seats: { gte: partySize } },
+      where: {
+        seats: { gte: partySize },
+        status: { in: [TableStatus.AVAILABLE, TableStatus.FREE] },
+      },
       orderBy: [{ seats: 'asc' }, { name: 'asc' }],
     });
 

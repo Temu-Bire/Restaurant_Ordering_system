@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -70,4 +71,13 @@ export class UpdateTableStatusDto {
   @Transform(normalizeStatus)
   @IsEnum(TableStatus)
   status: TableStatus;
+}
+
+export class TableOccupancyDto {
+  @IsString()
+  @IsNotEmpty()
+  orderId: string;
+
+  @IsBoolean()
+  occupied: boolean;
 }

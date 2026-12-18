@@ -21,6 +21,7 @@ import {
   CreateTableDto,
   UpdateTableDto,
   UpdateTableStatusDto,
+  TableOccupancyDto,
 } from './dto/table.dto.js';
 import { AvailableTablesQueryDto } from './dto/available-tables-query.dto.js';
 import { TablesService } from './tables.service.js';
@@ -75,6 +76,16 @@ export class TablesController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.tables.updateStatus(id, dto, user.sub);
+  }
+
+  @ApiBearerAuth()
+  @Roles(Role.WAITER, Role.ADMIN)
+  @Patch(':id/occupancy')
+  setOccupancy(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TableOccupancyDto,
+  ) {
+    return this.tables.setOccupancy(id, dto.orderId, dto.occupied);
   }
 
   @ApiBearerAuth()

@@ -5,10 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ReservationStatus } from '@prisma/client-catalog';
-import { EVENT_NAMES } from '@app/contracts/events.js';
+import { ReservationStatus, TableStatus } from '@prisma/client-catalog';
 import { Role } from '@app/contracts/roles.js';
-import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TablesService } from '../tables/tables.service.js';
 import {
@@ -44,7 +42,6 @@ const toReservationResponse = (r: any, table?: { name: string; seats: number } |
 export class ReservationsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly outbox: TransactionalOutbox,
     private readonly tablesService: TablesService,
   ) {}
 
@@ -166,6 +163,12 @@ export class ReservationsService {
     if (!table) {
       throw new NotFoundException('Selected table was not found');
     }
+    if (
+      table.status !== TableStatus.AVAILABLE &&
+      table.status !== TableStatus.FREE
+    ) {
+      throw new ConflictException('Selected table is not currently available');
+    }
     if (dto.partySize > table.seats) {
       throw new BadRequestException(
         `Party size (${dto.partySize}) exceeds table capacity (${table.seats} seats)`,
@@ -181,40 +184,19 @@ export class ReservationsService {
 
     let reservation: any;
     try {
-      reservation = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.reservation.create({
-          data: {
-            tableId: table.id,
-            customerId,
-            customerName,
-            customerPhone: dto.customerPhone,
-            partySize: dto.partySize,
-            reservationAt: start,
-            durationMinutes,
-            status: ReservationStatus.PENDING,
-            notes: dto.notes,
-          },
-        });
-
-        await this.outbox.save(
-          {
-            type: EVENT_NAMES.RESERVATION_CREATED,
-            version: 1,
-            data: {
-              reservationId: created.id,
-              tableId: created.tableId,
-              customerId: created.customerId,
-              customerName: created.customerName,
-              partySize: created.partySize,
-              reservationAt: created.reservationAt.toISOString(),
-            },
-            occurredAt: new Date().toISOString(),
-            correlationId: actor.id,
-          },
-          tx,
-        );
-
-        return created;
+      reservation = await this.prisma.reservation.create({
+        data: {
+          tableId: table.id,
+          customerId,
+          customerName,
+          customerPhone: dto.customerPhone,
+          partySize: dto.partySize,
+          reservationAt: start,
+          durationMinutes,
+          status: ReservationStatus.PENDING,
+          orderId: dto.orderId,
+          notes: dto.notes,
+        },
       });
     } catch (error) {
       if (this.isReservationConflict(error)) {
@@ -278,43 +260,22 @@ export class ReservationsService {
 
     let updated: any;
     try {
-      updated = await this.prisma.$transaction(async (tx) => {
-        const row = await tx.reservation.update({
-          where: { id },
-          data: {
-            ...(dto.tableId !== undefined && { tableId: dto.tableId }),
-            ...(dto.partySize !== undefined && { partySize: dto.partySize }),
-            ...(dto.reservationAt !== undefined && {
-              reservationAt: new Date(dto.reservationAt),
-            }),
-            ...(dto.durationMinutes !== undefined && {
-              durationMinutes: dto.durationMinutes,
-            }),
-            ...(dto.status !== undefined && { status: dto.status }),
-            ...(dto.notes !== undefined && { notes: dto.notes }),
-            ...(dto.customerName !== undefined && { customerName: dto.customerName }),
-            ...(dto.customerPhone !== undefined && { customerPhone: dto.customerPhone }),
-          },
-        });
-
-        if (dto.status === ReservationStatus.CANCELLED) {
-          await this.outbox.save(
-            {
-              type: EVENT_NAMES.RESERVATION_CANCELLED,
-              version: 1,
-              data: {
-                reservationId: row.id,
-                tableId: row.tableId,
-                cancelledAt: new Date().toISOString(),
-              },
-              occurredAt: new Date().toISOString(),
-              correlationId: actor.id,
-            },
-            tx,
-          );
-        }
-
-        return row;
+      updated = await this.prisma.reservation.update({
+        where: { id },
+        data: {
+          ...(dto.tableId !== undefined && { tableId: dto.tableId }),
+          ...(dto.partySize !== undefined && { partySize: dto.partySize }),
+          ...(dto.reservationAt !== undefined && {
+            reservationAt: new Date(dto.reservationAt),
+          }),
+          ...(dto.durationMinutes !== undefined && {
+            durationMinutes: dto.durationMinutes,
+          }),
+          ...(dto.status !== undefined && { status: dto.status }),
+          ...(dto.notes !== undefined && { notes: dto.notes }),
+          ...(dto.customerName !== undefined && { customerName: dto.customerName }),
+          ...(dto.customerPhone !== undefined && { customerPhone: dto.customerPhone }),
+        },
       });
     } catch (error) {
       if (this.isReservationConflict(error)) {
