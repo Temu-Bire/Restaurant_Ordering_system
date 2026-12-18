@@ -13,6 +13,8 @@ interface OrderItemData {
   name: string;
   unitPrice: string;
   quantity: number;
+  categoryId?: string;
+  categoryName?: string;
 }
 
 interface OrderPlacedData {
@@ -37,13 +39,14 @@ interface OrderPlacedData {
   items: OrderItemData[];
 }
 
-interface OrderConfirmedData {
+interface OrderStatusChangedData {
   orderId: string;
   orderNumber: number;
   customerId: string;
-  confirmedAt: string;
-  items: OrderItemData[];
-  prepTimeMinutes?: number;
+  previousStatus: string;
+  status: string;
+  type: string;
+  changedAt: string;
 }
 
 interface OrderCompletedData {
@@ -140,7 +143,7 @@ export class ReportingEventConsumer implements OnModuleInit {
 
     // Order events
     await this.subscribe(orderExchange, 'order-placed', EVENT_NAMES.ORDER_PLACED, this.handleOrderPlaced);
-    await this.subscribe(orderExchange, 'order-confirmed', EVENT_NAMES.ORDER_CONFIRMED, this.handleOrderConfirmed);
+    await this.subscribe(orderExchange, 'order-status-changed', EVENT_NAMES.ORDER_STATUS_CHANGED, this.handleOrderStatusChanged);
     await this.subscribe(orderExchange, 'order-completed', EVENT_NAMES.ORDER_COMPLETED, this.handleOrderCompleted);
     await this.subscribe(orderExchange, 'order-cancelled', EVENT_NAMES.ORDER_CANCELLED, this.handleOrderCancelled);
 
@@ -189,34 +192,53 @@ export class ReportingEventConsumer implements OnModuleInit {
         totalOrders: { increment: 1 },
       });
 
-      // Update OrderStatistics - increment total orders and type-specific
+      // Update OrderStatistics - increment total and type-specific counts;
+      // new orders always start in PENDING.
       await this.upsertOrderStatistics(tx, date, {
         totalOrders: { increment: 1 },
+        pendingOrders: { increment: 1 },
         [this.getOrderTypeField(data.type)]: { increment: 1 },
       });
 
       // Update MenuItemSales for each item
       for (const item of data.items) {
-        await this.upsertMenuItemSales(tx, date, item.foodId, item.name, undefined, {
-          quantitySold: { increment: item.quantity },
-          revenue: { increment: new Prisma.Decimal(item.unitPrice).mul(item.quantity) },
-          orderCount: { increment: 1 },
-        });
+        await this.upsertMenuItemSales(
+          tx,
+          date,
+          item.foodId,
+          item.name,
+          item.categoryId,
+          item.categoryName,
+          {
+            quantitySold: { increment: item.quantity },
+            revenue: { increment: new Prisma.Decimal(item.unitPrice).mul(item.quantity) },
+            orderCount: { increment: 1 },
+          },
+        );
       }
     });
   }
 
-  private async handleOrderConfirmed(
-    data: OrderConfirmedData,
+  private async handleOrderStatusChanged(
+    data: OrderStatusChangedData,
     correlationId: string,
   ): Promise<void> {
-    const date = this.getBusinessDate(data.confirmedAt);
-    
+    const currentField = this.getOrderStatusField(data.status);
+    const previousField = this.getOrderStatusField(data.previousStatus);
+    if (!currentField && !previousField) return;
+
+    const date = this.getBusinessDate(data.changedAt);
+    const updates: Record<string, IncrementData> = {};
+    if (previousField && previousField !== currentField) {
+      updates[previousField] = { decrement: 1 };
+    }
+    if (currentField && previousField !== currentField) {
+      updates[currentField] = { increment: 1 };
+    }
+    if (Object.keys(updates).length === 0) return;
+
     await this.prisma.$transaction(async (tx) => {
-      // Update OrderStatistics - increment confirmed orders
-      await this.upsertOrderStatistics(tx, date, {
-        confirmedOrders: { increment: 1 },
-      });
+      await this.upsertOrderStatistics(tx, date, updates);
     });
   }
 
@@ -234,9 +256,9 @@ export class ReportingEventConsumer implements OnModuleInit {
         completedOrders: { increment: 1 },
       });
 
-      // Update OrderStatistics - increment completed orders
+      // OrderStatistics status counters are maintained by order.status-changed;
+      // here we only accumulate delivery fees for completed orders.
       await this.upsertOrderStatistics(tx, date, {
-        completedOrders: { increment: 1 },
         deliveryFees: { increment: new Prisma.Decimal(data.deliveryFee ?? 0) },
       });
 
@@ -259,11 +281,6 @@ export class ReportingEventConsumer implements OnModuleInit {
     await this.prisma.$transaction(async (tx) => {
       // Update DailySales - increment cancelled orders
       await this.upsertDailySales(tx, date, {
-        cancelledOrders: { increment: 1 },
-      });
-
-      // Update OrderStatistics - increment cancelled orders
-      await this.upsertOrderStatistics(tx, date, {
         cancelledOrders: { increment: 1 },
       });
 
@@ -379,6 +396,22 @@ export class ReportingEventConsumer implements OnModuleInit {
     }
   }
 
+  private getOrderStatusField(status: string): string | undefined {
+    switch (status?.toUpperCase()) {
+      case 'PENDING': return 'pendingOrders';
+      case 'CONFIRMED': return 'confirmedOrders';
+      case 'PREPARING': return 'preparingOrders';
+      case 'READY': return 'readyOrders';
+      case 'SERVED': return 'servedOrders';
+      case 'PICKED_UP': return 'pickedUpOrders';
+      case 'OUT_FOR_DELIVERY': return 'outForDeliveryOrders';
+      case 'DELIVERED': return 'deliveredOrders';
+      case 'COMPLETED': return 'completedOrders';
+      case 'CANCELLED': return 'cancelledOrders';
+      default: return undefined;
+    }
+  }
+
   private getPaymentMethodField(method: string): string {
     switch (method) {
       case 'CASH': return 'cashSales';
@@ -453,9 +486,9 @@ export class ReportingEventConsumer implements OnModuleInit {
   private async upsertOrderStatistics(
     tx: any,
     date: Date,
-    data: Record<string, { increment: number }>,
+    data: Record<string, IncrementData>,
   ): Promise<void> {
-    const { createData, updateData } = this.buildAggregateData(data, []);
+    const { createData, updateData } = this.buildAggregateData(data, ['deliveryFees']);
 
     await tx.orderStatistics.upsert({
       where: { date },
@@ -487,6 +520,7 @@ export class ReportingEventConsumer implements OnModuleInit {
     foodId: string,
     foodName: string,
     categoryId: string | undefined,
+    categoryName: string | undefined,
     data: Record<string, IncrementData>,
   ): Promise<void> {
     const { createData, updateData } = this.buildAggregateData(data, ['revenue']);
@@ -497,14 +531,19 @@ export class ReportingEventConsumer implements OnModuleInit {
         foodId,
         foodName,
         categoryId: categoryId || null,
-        categoryName: null,
+        categoryName: categoryName || null,
         date,
         quantitySold: 0,
         revenue: new Prisma.Decimal(0),
         orderCount: 0,
         ...createData,
       },
-      update: updateData,
+      update: {
+        foodName,
+        ...(categoryId ? { categoryId } : {}),
+        ...(categoryName ? { categoryName } : {}),
+        ...updateData,
+      },
     });
   }
 

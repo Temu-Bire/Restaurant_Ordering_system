@@ -23,6 +23,12 @@ import {
   SalesTrendResponse,
 } from './dto/report.dto.js';
 
+function parseLimit(raw: string | number | undefined, fallback = 10): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return fallback;
+  return Math.min(Math.floor(value), 100);
+}
+
 @ApiTags('Reports')
 @ApiBearerAuth()
 @Controller('reports')
@@ -140,9 +146,9 @@ export class ReportsController {
   async getTopSellingItems(
     @Query() filter: ReportFilterDto,
     @CurrentUser() user: JwtPayload,
-    @Query('limit') limit?: number,
+    @Query('limit') limit?: string,
   ): Promise<TopMenuItemResponse[]> {
-    return this.reportsService.getTopSellingItems(filter, user.sub, user.globalRole, limit || 10);
+    return this.reportsService.getTopSellingItems(filter, user.sub, user.globalRole, parseLimit(limit));
   }
 
   @Get('menu/least')
@@ -152,9 +158,9 @@ export class ReportsController {
   async getLeastSellingItems(
     @Query() filter: ReportFilterDto,
     @CurrentUser() user: JwtPayload,
-    @Query('limit') limit?: number,
+    @Query('limit') limit?: string,
   ): Promise<TopMenuItemResponse[]> {
-    return this.reportsService.getLeastSellingItems(filter, user.sub, user.globalRole, limit || 10);
+    return this.reportsService.getLeastSellingItems(filter, user.sub, user.globalRole, parseLimit(limit));
   }
 
   @Get('menu/categories')

@@ -58,8 +58,11 @@ export class ReportsService {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
     try {
+      const headers: Record<string, string> = {};
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
       const res = await fetch(`${catalogUrl}/inventory/low-stock`, {
-        headers: authorization ? { Authorization: authorization } : {},
+        headers,
         signal: controller.signal,
       });
       if (!res.ok) return [];
@@ -552,8 +555,12 @@ export class ReportsService {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
     try {
+      const headers: Record<string, string> = {};
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
+      if (authorization) headers.Authorization = authorization;
       const res = await fetch(url, {
-        headers: authorization ? { Authorization: authorization } : {},
+        headers,
         signal: controller.signal,
       });
       if (!res.ok) return null;
