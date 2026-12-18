@@ -86,13 +86,19 @@ export class KitchenEventConsumer implements OnModuleInit {
 
     // Route items to stations
     const itemsWithStations = await this.routeItemsToStations(data.items);
+    const parsedTableNumber = data.tableLabel
+      ? (() => {
+          const match = /(\d+)/.exec(data.tableLabel);
+          return match ? parseInt(match[1], 10) : undefined;
+        })()
+      : undefined;
 
     // Create ticket with items
     await this.ticketsService.create({
       orderId: data.orderId,
       orderNumber: data.orderNumber,
       tableId: data.tableId,
-      tableNumber: undefined,
+      tableNumber: parsedTableNumber,
       items: itemsWithStations,
       priority: data.prepTimeMinutes ? Math.max(0, 60 - data.prepTimeMinutes) : 0,
     });

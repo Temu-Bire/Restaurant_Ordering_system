@@ -1,6 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreateStationDto, UpdateStationDto } from './dto/station.dto.js';
 import { KitchenStation, StationType } from '@prisma/client-kitchen';
 
 export interface StationResponse {
@@ -14,8 +13,17 @@ export interface StationResponse {
 }
 
 @Injectable()
-export class StationsService {
+export class StationsService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.ensureDefaultStations();
+    } catch {
+      // Database might not be reachable yet during boot; ticket creation
+      // retries ensureDefaultStations on demand.
+    }
+  }
 
   private toResponse(station: KitchenStation): StationResponse {
     return {
@@ -49,7 +57,7 @@ export class StationsService {
     ]);
 
     return {
-      data: stations.map(this.toResponse),
+      data: stations.map((s) => this.toResponse(s)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -66,73 +74,7 @@ export class StationsService {
       where: { type, isActive: true },
       orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
     });
-    return stations.map(this.toResponse);
-  }
-
-  async create(dto: CreateStationDto): Promise<StationResponse> {
-    const existing = await this.prisma.kitchenStation.findFirst({
-      where: { name: dto.name },
-    });
-    if (existing) {
-      throw new BadRequestException('Station with this name already exists');
-    }
-
-    const station = await this.prisma.kitchenStation.create({
-      data: {
-        name: dto.name,
-        type: dto.type ?? StationType.GENERAL,
-        displayOrder: dto.displayOrder ?? 0,
-      },
-    });
-
-    return this.toResponse(station);
-  }
-
-  async update(id: string, dto: UpdateStationDto): Promise<StationResponse> {
-    const station = await this.prisma.kitchenStation.findFirst({
-      where: { id },
-    });
-    if (!station) {
-      throw new NotFoundException('Station not found');
-    }
-
-    // Check for duplicate name if name is being changed
-    if (dto.name && dto.name !== station.name) {
-      const existing = await this.prisma.kitchenStation.findFirst({
-        where: { name: dto.name },
-      });
-      if (existing) {
-        throw new BadRequestException('Station with this name already exists');
-      }
-    }
-
-    const updated = await this.prisma.kitchenStation.update({
-      where: { id },
-      data: {
-        name: dto.name,
-        type: dto.type,
-        displayOrder: dto.displayOrder,
-        isActive: dto.isActive,
-      },
-    });
-
-    return this.toResponse(updated);
-  }
-
-  async delete(id: string): Promise<void> {
-    const station = await this.prisma.kitchenStation.findFirst({
-      where: { id },
-      include: { ticketItems: true },
-    });
-    if (!station) {
-      throw new NotFoundException('Station not found');
-    }
-
-    if (station.ticketItems.length > 0) {
-      throw new BadRequestException('Cannot delete station with assigned ticket items');
-    }
-
-    await this.prisma.kitchenStation.delete({ where: { id } });
+    return stations.map((s) => this.toResponse(s));
   }
 
   async ensureDefaultStations(): Promise<StationResponse[]> {
@@ -143,6 +85,7 @@ export class StationsService {
       { name: 'Dessert', type: StationType.DESSERT, displayOrder: 40 },
       { name: 'Drinks', type: StationType.DRINKS, displayOrder: 50 },
       { name: 'Prep', type: StationType.PREP, displayOrder: 60 },
+      { name: 'General', type: StationType.GENERAL, displayOrder: 70 },
     ];
 
     const results: StationResponse[] = [];

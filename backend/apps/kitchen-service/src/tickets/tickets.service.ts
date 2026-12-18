@@ -66,7 +66,7 @@ export class TicketsService {
       completedAt: ticket.completedAt?.toISOString() ?? null,
       createdAt: ticket.createdAt.toISOString(),
       updatedAt: ticket.updatedAt.toISOString(),
-      items: ticket.items.map(this.toItemResponse),
+      items: ticket.items.map((item) => this.toItemResponse(item)),
     };
   }
 
@@ -112,7 +112,7 @@ export class TicketsService {
     ]);
 
     return {
-      data: tickets.map(this.toTicketResponse),
+      data: tickets.map((t) => this.toTicketResponse(t)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -135,17 +135,19 @@ export class TicketsService {
 
   async findByStation(
     stationId: string,
-    status?: TicketItemStatus,
-  ): Promise<TicketItemResponse[]> {
-    const items = await this.prisma.ticketItem.findMany({
-      where: {
-        stationId,
-        ...(status && { status }),
-      },
-      include: { ticket: true, station: true },
-      orderBy: [{ ticket: { priority: 'desc' } }, { ticket: { createdAt: 'asc' } }],
+    status?: TicketStatus,
+  ): Promise<TicketResponse[]> {
+    const where: any = {
+      items: { some: { stationId } },
+    };
+    if (status) where.status = status;
+
+    const tickets = await this.prisma.kitchenTicket.findMany({
+      where,
+      include: { items: true },
+      orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
     });
-    return items.map(this.toItemResponse);
+    return tickets.map((t) => this.toTicketResponse(t));
   }
 
   async create(dto: CreateTicketDto): Promise<TicketResponse> {
@@ -249,11 +251,53 @@ export class TicketsService {
     if (dto.notes !== undefined) data.notes = dto.notes;
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.status === 'IN_PROGRESS') {
+        await tx.ticketItem.updateMany({
+          where: { ticketId: id, status: TicketItemStatus.PENDING },
+          data: { status: TicketItemStatus.IN_PROGRESS, startedAt: now },
+        });
+      } else if (dto.status === 'READY') {
+        await tx.ticketItem.updateMany({
+          where: {
+            ticketId: id,
+            status: { in: [TicketItemStatus.PENDING, TicketItemStatus.IN_PROGRESS] },
+          },
+          data: { status: TicketItemStatus.READY, completedAt: now },
+        });
+      } else if (dto.status === 'CANCELLED') {
+        await tx.ticketItem.updateMany({
+          where: {
+            ticketId: id,
+            status: { in: [TicketItemStatus.PENDING, TicketItemStatus.IN_PROGRESS] },
+          },
+          data: { status: TicketItemStatus.CANCELLED, completedAt: now },
+        });
+      }
+
       const result = await tx.kitchenTicket.update({
         where: { id },
         data,
         include: { items: true },
       });
+
+      if (result.status === 'IN_PROGRESS' && ticket.status !== 'IN_PROGRESS') {
+        await this.outbox.save(
+          {
+            type: EVENT_NAMES.KITCHEN_PREPARATION_UPDATED,
+            version: 1,
+            data: {
+              ticketId: result.id,
+              orderId: result.orderId,
+              orderNumber: result.orderNumber,
+              status: result.status,
+              updatedAt: (result.startedAt ?? now).toISOString(),
+            },
+            occurredAt: new Date().toISOString(),
+            correlationId: result.orderId,
+          },
+          tx,
+        );
+      }
 
       if (result.status === 'READY' && ticket.status !== 'READY') {
         await this.outbox.save(
@@ -327,6 +371,11 @@ export class TicketsService {
         include: { station: true },
       });
 
+      const parentTicket = await tx.kitchenTicket.findUnique({
+        where: { id: ticketId },
+        include: { items: true },
+      });
+
       if (dto.status && dto.status !== item.status) {
         await this.outbox.save(
           {
@@ -335,15 +384,89 @@ export class TicketsService {
             data: {
               ticketId,
               ticketItemId: result.id,
-              orderId: undefined,
+              orderId: parentTicket?.orderId,
               status: result.status,
               changedAt: now.toISOString(),
             },
             occurredAt: new Date().toISOString(),
-            correlationId: ticketId,
+            correlationId: parentTicket?.orderId ?? ticketId,
           },
           tx,
         );
+      }
+
+      if (parentTicket) {
+        const activeItems = parentTicket.items.filter(
+          (i) => i.status !== TicketItemStatus.CANCELLED,
+        );
+        const allReady =
+          activeItems.length > 0 &&
+          activeItems.every((i) => i.status === TicketItemStatus.READY);
+
+        if (allReady && parentTicket.status !== TicketStatus.READY && parentTicket.status !== TicketStatus.SERVED) {
+          const updatedTicket = await tx.kitchenTicket.update({
+            where: { id: ticketId },
+            data: {
+              status: TicketStatus.READY,
+              startedAt: parentTicket.startedAt ?? now,
+              completedAt: parentTicket.completedAt ?? now,
+            },
+            include: { items: true },
+          });
+          await this.outbox.save(
+            {
+              type: EVENT_NAMES.KITCHEN_TICKET_READY,
+              version: 1,
+              data: {
+                ticketId: updatedTicket.id,
+                orderId: updatedTicket.orderId,
+                orderNumber: updatedTicket.orderNumber,
+                tableId: updatedTicket.tableId ?? undefined,
+                tableLabel: updatedTicket.tableNumber
+                  ? `Table ${updatedTicket.tableNumber}`
+                  : undefined,
+                type: 'DINE_IN',
+                items: updatedTicket.items.map((it) => ({
+                  ticketItemId: it.id,
+                  foodId: it.foodId,
+                  name: it.foodName,
+                  quantity: it.quantity,
+                })),
+                readyAt: (updatedTicket.completedAt ?? now).toISOString(),
+              },
+              occurredAt: new Date().toISOString(),
+              correlationId: updatedTicket.orderId,
+            },
+            tx,
+          );
+        } else if (
+          dto.status === TicketItemStatus.IN_PROGRESS &&
+          parentTicket.status === TicketStatus.PENDING
+        ) {
+          const updatedTicket = await tx.kitchenTicket.update({
+            where: { id: ticketId },
+            data: {
+              status: TicketStatus.IN_PROGRESS,
+              startedAt: parentTicket.startedAt ?? now,
+            },
+          });
+          await this.outbox.save(
+            {
+              type: EVENT_NAMES.KITCHEN_PREPARATION_UPDATED,
+              version: 1,
+              data: {
+                ticketId: updatedTicket.id,
+                orderId: updatedTicket.orderId,
+                orderNumber: updatedTicket.orderNumber,
+                status: updatedTicket.status,
+                updatedAt: now.toISOString(),
+              },
+              occurredAt: new Date().toISOString(),
+              correlationId: updatedTicket.orderId,
+            },
+            tx,
+          );
+        }
       }
 
       return result;
