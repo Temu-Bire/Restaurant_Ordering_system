@@ -10,8 +10,6 @@ const PUBLIC_ROUTES: Array<{ method: string; pattern: RegExp }> = [
   { method: 'GET', pattern: /^\/reviews\/food\/[^/]+$/ },
   { method: 'GET', pattern: /^\/reviews\/summary\/[^/]+$/ },
   { method: 'POST', pattern: /^\/payments\/webhook\/chapa$/ },
-  { method: 'POST', pattern: /^\/payments\/[^/]+\/verify$/ },
-  { method: 'GET', pattern: /^\/payments\/verify\/[^/]+$/ },
 ];
 
 const AUTH_ENDPOINT_PATTERN = /^\/auth\/(login|register|forgot-password|reset-password)$/;

@@ -36,7 +36,6 @@ export const ROUTE_PREFIXES: Record<string, ServiceKey> = {
   settings: 'catalog',
   inventory: 'catalog',
   tables: 'catalog',
-  reservations: 'catalog',
   reviews: 'catalog',
   orders: 'order',
   payments: 'payment',
