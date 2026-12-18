@@ -4,55 +4,65 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { ExceptionFilter, ArgumentsHost, ExecutionContext } from '@nestjs/common';
-import { GqlExecutionContext } from '@nestjs/graphql';
-import type { Request } from 'express';
+import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
+import type { Request, Response } from 'express';
 
 /**
- * Global Error Filter.
- * Catches all exceptions and returns a consistent error response format.
- * Includes correlation ID for tracing.
+ * Global HTTP error filter.
+ *
+ * Returns a consistent JSON error shape for REST responses (this system is
+ * HTTP-only — there is no GraphQL endpoint) and includes a correlation ID for
+ * tracing. Never leaks stack traces to clients.
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const gqlContext = GqlExecutionContext.create(host as unknown as ExecutionContext);
-    const req = gqlContext.getContext().req as Request;
-    const correlationId = (req as any).correlationId ?? 'unknown';
+    const ctx = host.switchToHttp();
+    const req = ctx.getRequest<Request>();
+    const res = ctx.getResponse<Response>();
 
+    const correlationId =
+      (req as Request & { correlationId?: string }).correlationId ?? 'unknown';
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    const message =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : 'Internal server error';
+    let message: string | string[] = 'Internal server error';
+    if (exception instanceof HttpException) {
+      const body = exception.getResponse();
+      if (typeof body === 'string') {
+        message = body;
+      } else if (body && typeof body === 'object') {
+        const candidate = (body as { message?: unknown }).message;
+        if (typeof candidate === 'string' || Array.isArray(candidate)) {
+          message = candidate as string | string[];
+        } else {
+          message = exception.message;
+        }
+      } else {
+        message = exception.message;
+      }
+    }
 
     this.logger.error(
-      `Exception: ${status} - ${JSON.stringify(message)}`,
+      `Exception: ${status} - ${
+        typeof message === 'string' ? message : JSON.stringify(message)
+      }`,
       exception instanceof Error ? exception.stack : undefined,
       { correlationId, path: req.url, method: req.method },
     );
 
-    const response = {
+    if (res.headersSent) return;
+
+    res.status(status).json({
       statusCode: status,
       timestamp: new Date().toISOString(),
       correlationId,
-      message:
-        typeof message === 'string'
-          ? message
-          : (message as any).message ?? 'Unknown error',
-    };
-
-    if (gqlContext.getContext().res) {
-      gqlContext.getContext().res.status(status).json(response);
-    } else {
-      // GraphQL context
-      throw exception;
-    }
+      message,
+      path: req.originalUrl ?? req.url,
+    });
   }
 }

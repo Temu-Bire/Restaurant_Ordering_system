@@ -40,7 +40,7 @@ export class OutboxProcessor implements OnModuleInit, OnModuleDestroy {
 
     this.intervalRef = setInterval(() => {
       void this.sweep();
-    }, Number(process.env.OUTBOX_SWEEP_MS ?? 5_000));
+    }, Number(process.env.OUTBOX_SWEEP_MS ?? 1_000));
 
     this.logger.log(`Outbox processor started (exchange: ${this.exchange})`);
   }
