@@ -487,7 +487,7 @@ export default function MenuManagementPage({
             alt={f.name}
             className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
             onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = "/doro-wot-feast.jpg";
+              (e.currentTarget as HTMLImageElement).src = "/default-food.png";
             }}
           />
           <label

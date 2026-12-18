@@ -15,6 +15,7 @@ import { listFoods, listCategories, mapApiFoodToFoodItem, type ApiCategory } fro
 import { listMyOrders } from "../../orders/api/ordersApi";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -67,7 +68,7 @@ export default function HomePage() {
                 to="/customer/menu"
                 className="inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-primary-hover"
               >
-                {t("browseMenu")} →
+                {t("browseMenu")}
               </Link>
               <Link
                 to="/customer/orders"
@@ -152,7 +153,7 @@ export default function HomePage() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-foreground">{t("popularDishes")}</h2>
           <Link to="/customer/menu" className="text-[13px] font-semibold text-primary hover:underline">
-            {t("viewAll")} →
+            {t("viewAll")}
           </Link>
         </div>
 
@@ -192,7 +193,7 @@ export default function HomePage() {
                     </Badge>
                   </div>
                   <p className="mt-2 text-xs text-muted">
-                    {order.lines.reduce((sum, l) => sum + l.quantity, 0)} items · {order.table ? `Table ${order.table}` : order.type}
+                    {order.lines.reduce((sum, l) => sum + l.quantity, 0)} items · {order.table ? formatTableName(order.table) : order.type}
                   </p>
                   <p className="mt-1 text-sm font-bold text-foreground">
                     {formatCurrency(order.total)}

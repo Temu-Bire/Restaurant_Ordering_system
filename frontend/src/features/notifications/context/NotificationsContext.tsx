@@ -142,6 +142,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    let disposed = false;
     const socket = io(`${gatewayUrl}/notifications`, {
       auth: { token },
       transports: ["websocket", "polling"],
@@ -149,23 +150,51 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     });
     socketRef.current = socket;
 
-    socket.on("connect", () => setConnected(true));
-    socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", () => setConnected(false));
+    socket.on("connect", () => {
+      // React StrictMode mounts/unmounts effects in dev before the handshake
+      // completes; disconnect cleanly once connected instead of aborting the
+      // socket mid-handshake (which logs a browser WebSocket warning).
+      if (disposed) {
+        socket.disconnect();
+        return;
+      }
+      setConnected(true);
+    });
+    socket.on("disconnect", () => {
+      if (!disposed) setConnected(false);
+    });
+    socket.on("connect_error", () => {
+      if (!disposed) setConnected(false);
+    });
 
     socket.on("notification", (payload: NotificationItem) => {
+      if (disposed) return;
+      const item: NotificationItem = {
+        ...payload,
+        read: payload.read ?? false,
+        readAt: payload.readAt ?? null,
+      };
       setItems((current) => {
-        if (current.some((item) => item.id === payload.id)) return current;
-        return [payload, ...current].slice(0, 50);
+        if (current.some((existing) => existing.id === item.id)) return current;
+        return [item, ...current].slice(0, 50);
       });
       setUnreadCount((count) => count + 1);
       setEventCounter((count) => count + 1);
-      pushToast(payload);
+      pushToast(item);
     });
 
     return () => {
-      socket.disconnect();
-      socketRef.current = null;
+      disposed = true;
+      if (socket.connected) {
+        socket.disconnect();
+      } else {
+        const timer = setTimeout(() => socket.disconnect(), 1500);
+        socket.once("connect", () => {
+          clearTimeout(timer);
+          socket.disconnect();
+        });
+      }
+      if (socketRef.current === socket) socketRef.current = null;
       setConnected(false);
     };
   }, [user, pushToast]);

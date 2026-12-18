@@ -166,7 +166,7 @@ export async function uploadFoodImage(id: string, file: File): Promise<ApiFood> 
 }
 
 export function resolveCatalogImageUrl(imageUrl?: string | null): string {
-  if (!imageUrl) return "/doro-wot-feast.jpg";
+  if (!imageUrl) return "/default-food.png";
   const catalogOrigin = SERVICE_URLS.catalog.replace(/\/+$/, "");
 
   if (imageUrl.startsWith("http://localhost:3000/")) {

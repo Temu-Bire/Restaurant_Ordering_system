@@ -161,7 +161,7 @@ export default function MobilePaymentModal({
           </div>
 
           <p className="text-[11px] text-muted text-center">
-            Once authorized, your table reservation and order ticket will be confirmed instantly.
+            Once authorized, your order and table assignment will be confirmed instantly.
           </p>
         </div>
 

@@ -14,8 +14,6 @@ const TYPE_TONE: Record<string, string> = {
   "payment.succeeded": "bg-emerald-500",
   "payment.failed": "bg-rose-500",
   "payment.refunded": "bg-violet-500",
-  "reservation.created": "bg-indigo-500",
-  "reservation.cancelled": "bg-rose-500",
   "kitchen.ticket.created": "bg-orange-500",
   "kitchen.ticket.ready": "bg-amber-500",
   "identity.user.registered": "bg-teal-500",

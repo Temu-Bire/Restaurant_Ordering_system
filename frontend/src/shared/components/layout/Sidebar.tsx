@@ -17,7 +17,6 @@ import {
   Star,
   Building2,
   Bell,
-  Calendar,
   MapPin,
 } from "lucide-react";
 import { cn } from "../../../lib/cn";
@@ -58,7 +57,6 @@ export const navTranslationMap: Record<string, TranslationKey> = {
   "Menu & Availability": "navMenuAvailability",
   Notifications: "navNotifications",
   Addresses: "navAddresses",
-  Reservations: "navReservations",
 };
 
 const navIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -80,7 +78,6 @@ const navIconMap: Record<string, React.ComponentType<{ className?: string }>> = 
   Settings,
   Notifications: Bell,
   Addresses: MapPin,
-  Reservations: Calendar,
 };
 
 export default function Sidebar({

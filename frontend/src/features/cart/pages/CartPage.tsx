@@ -33,10 +33,13 @@ import { cn } from "../../../lib/cn";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import AddressFormModal from "../../addresses/components/AddressFormModal";
 import { isExternalCheckoutUrl } from "../../payments/utils/checkoutNavigation";
+import { useAuth } from "../../auth/hooks/useAuth";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 
 export default function CartPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { items, count, subtotal, increase, decrease, removeItem, clear } = useCart();
 
   const [orderType, setOrderType] = useState<OrderType>("dine-in");
@@ -172,6 +175,7 @@ export default function CartPage() {
     try {
       const order = await createOrder({
         type: orderType,
+        customerName: user?.name,
         tableId: orderType === "dine-in" ? assignedTable?.id : undefined,
         partySize: orderType === "dine-in" ? partySize : undefined,
         addressId: orderType === "delivery" ? selectedAddressId : undefined,
@@ -403,7 +407,7 @@ export default function CartPage() {
                         {assignedTable.seats} Seats
                       </span>
                     </div>
-                    <p className="text-sm font-extrabold text-foreground">{assignedTable.name}</p>
+                    <p className="text-sm font-extrabold text-foreground">{formatTableName(assignedTable.name)}</p>
                     {assignedTable.section && (
                       <p className="text-[11px] text-muted">Section: {assignedTable.section}</p>
                     )}
@@ -558,7 +562,7 @@ export default function CartPage() {
                 <dd className="font-semibold text-foreground">{formatCurrency(subtotal)}</dd>
               </div>
               <div className="flex justify-between text-muted">
-                <dt>{t("tax")} (15%)</dt>
+                <dt>{t("tax")}</dt>
                 <dd className="font-semibold text-foreground">{formatCurrency(tax)}</dd>
               </div>
               {orderType === "delivery" && (
@@ -637,7 +641,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between font-semibold">
                     <span className="text-muted">Assigned Table:</span>
-                    <span className="text-primary font-bold">{assignedTable.name} ({assignedTable.seats} Seats)</span>
+                    <span className="text-primary font-bold">{formatTableName(assignedTable.name)} ({assignedTable.seats} Seats)</span>
                   </div>
                   <div className="flex justify-between font-semibold">
                     <span className="text-muted">Prep Time Guidance:</span>
@@ -702,7 +706,7 @@ export default function CartPage() {
                 <span>{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-muted">
-                <span>Tax (15%):</span>
+                <span>{t("tax")}:</span>
                 <span>{formatCurrency(tax)}</span>
               </div>
               {orderType === "delivery" && (

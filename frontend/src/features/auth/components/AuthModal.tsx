@@ -358,10 +358,17 @@ export default function AuthModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => fillDemo("staff@habesha.com")}
+                  onClick={() => fillDemo("waiter@habesha.com")}
                   className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:border-orange-500 hover:text-orange-500"
                 >
-                  Staff
+                  Waiter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fillDemo("chef@habesha.com")}
+                  className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:border-orange-500 hover:text-orange-500"
+                >
+                  Chef
                 </button>
                 <button
                   type="button"

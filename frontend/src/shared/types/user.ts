@@ -4,10 +4,10 @@
  * Never trust user headers from the gateway.
  */
 export const Role = {
-  ADMIN: "ADMIN",       // Manages users, menu, stock, tables, reservations, reports, reviews
+  ADMIN: "ADMIN",       // Manages users, menu, stock, tables, reports, reviews
   WAITER: "WAITER",     // Takes walk-in/dine-in/takeaway orders, manages tables, assists payments
   CHEF: "CHEF",         // Manages kitchen tickets and ingredient stock
-  CUSTOMER: "CUSTOMER", // Places orders, reservations and reviews
+  CUSTOMER: "CUSTOMER", // Places orders and reviews
 } as const;
 
 export type Role = (typeof Role)[keyof typeof Role];

@@ -1,6 +1,4 @@
 import { useAuth } from "../../../features/auth/hooks/useAuth";
-import ThemeSwitcher from "../ui/ThemeSwitcher";
-import LanguageSwitcher from "../ui/LanguageSwitcher";
 import { useTranslation } from "../../hooks/useTranslation";
 import { resolveAvatarUrl } from "../../utils/resolveAvatarUrl";
 
@@ -26,8 +24,6 @@ export default function Topbar({ search }: { search?: SearchProps }) {
           className="w-32 rounded-xl border border-border bg-surface px-3 py-2 text-[13px] outline-none placeholder:text-muted transition-all focus:border-primary focus:w-44 sm:w-44 sm:focus:w-52"
         />
       )}
-      <LanguageSwitcher />
-      <ThemeSwitcher />
       <div
         title={user?.name ?? "User"}
         className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-xs font-bold text-primary overflow-hidden border border-border/50"
