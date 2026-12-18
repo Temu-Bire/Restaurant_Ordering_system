@@ -12,6 +12,9 @@ export class PaymentResponse {
   orderId: string;
 
   @ApiPropertyOptional()
+  orderNumber?: number;
+
+  @ApiPropertyOptional()
   customerId?: string;
 
   @ApiProperty()

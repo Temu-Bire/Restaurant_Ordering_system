@@ -192,40 +192,14 @@ export class ChapaGateway {
           `Chapa verification error HTTP ${response.status}: ${errorText}`,
         );
 
-        if (this.environment === 'TEST') {
-          return {
-            message: 'Payment details (test simulation)',
-            status: 'success',
-            data: {
-              currency: 'ETB',
-              amount: 0,
-              status: 'success',
-              tx_ref: txRef,
-            },
-          };
-        }
-
-        throw new BadRequestException(`Verification failed: ${errorText}`);
+        // In TEST the caller (PaymentsService.resolveOutcome) decides whether to
+        // fall back to the explicit sandbox outcome; never fabricate success here.
+        throw new Error(`Chapa verification error HTTP ${response.status}: ${errorText}`);
       }
 
       return (await response.json()) as ChapaVerifyResponse;
     } catch (err: unknown) {
-      if (err instanceof BadRequestException) throw err;
-
-      if (this.environment === 'TEST') {
-        return {
-          message: 'Payment details (test simulation)',
-          status: 'success',
-          data: {
-            currency: 'ETB',
-            amount: 0,
-            status: 'success',
-            tx_ref: txRef,
-          },
-        };
-      }
-
-      this.logger.error(`Failed to verify payment with Chapa for ${txRef}`, err);
+      this.logger.warn(`Failed to verify payment with Chapa for ${txRef}: ${String(err)}`);
       throw new InternalServerErrorException('Payment gateway verification error');
     }
   }

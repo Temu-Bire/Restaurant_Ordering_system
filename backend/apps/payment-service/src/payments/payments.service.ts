@@ -50,6 +50,7 @@ export class PaymentsService {
       id: payment.id,
       receipt: payment.receipt ?? undefined,
       orderId: payment.orderId,
+      orderNumber: payment.orderSnapshot?.orderNumber ?? undefined,
       customerId: payment.customerId ?? undefined,
       amount: payment.amount.toNumber(),
       currency: payment.currency ?? 'ETB',
@@ -82,48 +83,69 @@ export class PaymentsService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
+        include: { orderSnapshot: { select: { orderNumber: true } } },
       }),
       this.prisma.payment.count({ where }),
     ]);
 
     return {
-      data: payments.map(this.toPaymentResponse),
+      data: payments.map((p) => this.toPaymentResponse(p)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
 
   async findById(id: string): Promise<PaymentResponse | null> {
-    const payment = await this.prisma.payment.findUnique({ where: { id } });
+    const payment = await this.prisma.payment.findUnique({
+      where: { id },
+      include: { orderSnapshot: { select: { orderNumber: true } } },
+    });
     return payment ? this.toPaymentResponse(payment) : null;
   }
 
   async findByOrderId(orderId: string): Promise<PaymentResponse | null> {
-    const payment = await this.prisma.payment.findUnique({ where: { orderId } });
+    const payment = await this.prisma.payment.findUnique({
+      where: { orderId },
+      include: { orderSnapshot: { select: { orderNumber: true } } },
+    });
     return payment ? this.toPaymentResponse(payment) : null;
   }
 
   async findByTxRef(txRef: string): Promise<PaymentResponse | null> {
-    const payment = await this.prisma.payment.findUnique({ where: { txRef } });
+    const payment = await this.prisma.payment.findUnique({
+      where: { txRef },
+      include: { orderSnapshot: { select: { orderNumber: true } } },
+    });
     return payment ? this.toPaymentResponse(payment) : null;
   }
 
   async findByReceipt(receipt: string): Promise<PaymentResponse | null> {
-    const payment = await this.prisma.payment.findUnique({ where: { receipt } });
+    const payment = await this.prisma.payment.findUnique({
+      where: { receipt },
+      include: { orderSnapshot: { select: { orderNumber: true } } },
+    });
     return payment ? this.toPaymentResponse(payment) : null;
   }
 
   async record(dto: RecordPaymentDto, recordedById: string): Promise<PaymentResponse> {
-    // Validate against local order snapshot
-    const orderSnapshot = await this.prisma.orderSnapshot.findUnique({
-      where: { orderId: dto.orderId },
-    });
+    // Resolve order snapshot by UUID or display code ("ORD-123").
+    const codeMatch = /^ORD-(\d+)$/i.exec(dto.orderId.trim());
+    const orderSnapshot = codeMatch
+      ? await this.prisma.orderSnapshot.findFirst({
+          where: { orderNumber: parseInt(codeMatch[1], 10) },
+        })
+      : await this.prisma.orderSnapshot.findUnique({
+          where: { orderId: dto.orderId },
+        });
 
     if (!orderSnapshot) {
       throw new NotFoundException('Order not found (no local snapshot)');
     }
 
-    if (orderSnapshot.method !== dto.method) {
-      throw new BadRequestException('Payment method mismatch with order');
+    const existing = await this.prisma.payment.findUnique({
+      where: { orderId: orderSnapshot.orderId },
+    });
+    if (existing?.paid) {
+      throw new BadRequestException('Payment has already been recorded as paid for this order');
     }
 
     const amount = new Prisma.Decimal(dto.amount).toDecimalPlaces(2);
@@ -134,11 +156,12 @@ export class PaymentsService {
     }
 
     const receipt = dto.paid ? await this.receiptService.nextReceipt() : null;
+    const now = new Date();
 
     try {
       const payment = await this.prisma.$transaction(async (tx) => {
         const saved = await tx.payment.upsert({
-          where: { orderId: dto.orderId },
+          where: { orderId: orderSnapshot.orderId },
           update: {
             customerId: orderSnapshot.customerId,
             amount,
@@ -148,9 +171,10 @@ export class PaymentsService {
             status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
             receipt,
             recordedById,
+            verifiedAt: dto.paid ? now : null,
           },
           create: {
-            orderId: dto.orderId,
+            orderId: orderSnapshot.orderId,
             customerId: orderSnapshot.customerId,
             amount,
             currency: orderSnapshot.currency,
@@ -159,7 +183,9 @@ export class PaymentsService {
             status: dto.paid ? PaymentStatus.PAID : PaymentStatus.PENDING,
             receipt,
             recordedById,
+            verifiedAt: dto.paid ? now : null,
           },
+          include: { orderSnapshot: { select: { orderNumber: true } } },
         });
 
         // If paid, publish payment.succeeded atomically with the record.
@@ -190,10 +216,18 @@ export class PaymentsService {
     actorId?: string,
     actorRole?: string,
   ): Promise<PaymentResponse> {
-    // Get order data from local snapshot (created by payment.requested event consumer)
-    const orderSnapshot = await this.prisma.orderSnapshot.findUnique({
+    // Get order data from local snapshot (created by payment.requested event consumer).
+    // The order outbox publishes asynchronously, so poll briefly while the snapshot
+    // is being created instead of failing immediately during checkout.
+    let orderSnapshot = await this.prisma.orderSnapshot.findUnique({
       where: { orderId },
     });
+    for (let attempt = 0; !orderSnapshot && attempt < 40; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      orderSnapshot = await this.prisma.orderSnapshot.findUnique({
+        where: { orderId },
+      });
+    }
 
     if (!orderSnapshot) {
       throw new NotFoundException('Order not found (no local snapshot). Payment must be requested via Order Service first.');
@@ -331,6 +365,12 @@ export class PaymentsService {
       throw new NotFoundException('Order snapshot not found for payment');
     }
 
+    // A verification call identified by order/payment id must not be able to
+    // probe the provider with an unrelated transaction reference.
+    if (dto.transactionRef && payment.txRef && dto.transactionRef !== payment.txRef) {
+      throw new BadRequestException('Transaction reference does not match payment');
+    }
+
     // Customers may only verify their own orders; staff may verify any.
     if (
       actor &&
@@ -343,7 +383,7 @@ export class PaymentsService {
       );
     }
 
-    const txRef = dto.transactionRef || payment.txRef || undefined;
+    const txRef = payment.txRef || dto.transactionRef || undefined;
     const outcome = trustedOutcome && dto.outcome
       ? dto.outcome
       : await this.resolveOutcome(payment, txRef, dto.outcome);
@@ -445,13 +485,23 @@ export class PaymentsService {
    * Determine the real outcome from the provider. Client hints are never
    * trusted for success: without a provider result the only way to mark a
    * payment paid is via an authenticated staff cash record or an explicit
-   * sandbox flag.
+   * sandbox flag. With no client hint (for example the return-to-tracking
+   * verification call) an unavailable provider leaves the payment PENDING.
    */
   private async resolveOutcome(
     payment: any,
     txRef: string | undefined,
     clientHint?: PaymentVerificationOutcome,
   ): Promise<PaymentVerificationOutcome> {
+    if (payment.status === PaymentStatus.PAID) {
+      return PaymentVerificationOutcome.SUCCESS;
+    }
+
+    // Explicit development sandbox: the in-app checkout outcome is authoritative.
+    if (process.env.PAYMENT_SANDBOX === 'true') {
+      return this.sandboxOutcome(clientHint);
+    }
+
     if (
       this.chapa &&
       payment.provider?.toLowerCase() === 'chapa' &&
@@ -509,8 +559,12 @@ export class PaymentsService {
     clientHint?: PaymentVerificationOutcome,
   ): PaymentVerificationOutcome {
     if (process.env.PAYMENT_SANDBOX === 'true') {
-      this.logger.warn('PAYMENT_SANDBOX enabled: accepting client outcome for testing');
-      return clientHint ?? PaymentVerificationOutcome.FAILED;
+      this.logger.warn(
+        clientHint
+          ? 'PAYMENT_SANDBOX enabled: accepting client outcome for testing'
+          : 'PAYMENT_SANDBOX enabled: no client outcome supplied, leaving payment pending',
+      );
+      return clientHint ?? PaymentVerificationOutcome.PENDING;
     }
     throw new BadRequestException(
       'Payment cannot be verified: no provider verification is available',

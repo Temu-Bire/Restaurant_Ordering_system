@@ -56,20 +56,11 @@ export class PaymentEventConsumer implements OnModuleInit {
       method,
     });
 
-    // Check if payment already exists for this order
-    const existingPayment = await this.paymentsService.findByOrderId(orderId);
-    if (existingPayment) {
-      this.logger.log(`Payment already exists for order ${orderId}, skipping initialization`);
-      return;
-    }
-
-    // Initialize payment based on method
-    if (method === 'MOBILE' || method === 'CARD') {
-      await this.paymentsService.initiate(orderId, { provider: 'Chapa' }, customerId, 'CUSTOMER');
-    } else if (method === 'CASH') {
-      // Cash payments are recorded manually by the waiter, no auto-initiation
-      this.logger.log(`Cash payment requested for order ${orderId}, awaiting waiter to record`);
-    }
+    // The snapshot is all this consumer needs to create. Payment initiation is
+    // driven explicitly by the client (POST /payments/order/:id/initiate) or by
+    // the verify fallback, so a checkout page never ends up with two different
+    // txRefs racing each other.
+    this.logger.log(`Order snapshot stored for order ${orderId} (${method ?? 'MOBILE'})`);
   }
 
   private async handleOrderCancelled(data: any): Promise<void> {

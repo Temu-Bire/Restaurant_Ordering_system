@@ -40,7 +40,10 @@ export class PaymentServiceModule implements OnModuleInit {
   }
 
   private validateConfig() {
-    if (!this.config.get('chapa.secretKey')) {
+    const secretKey =
+      this.config.get<string>('CHAPA_SECRET_KEY') ||
+      this.config.get<string>('chapa.secretKey');
+    if (!secretKey) {
       this.logger.warn('CHAPA_SECRET_KEY not configured - Chapa payments will not work');
     }
   }

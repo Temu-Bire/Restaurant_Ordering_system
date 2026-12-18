@@ -71,7 +71,7 @@ export class CashSessionsService {
     ]);
 
     return {
-      data: sessions.map(this.toResponse),
+      data: sessions.map((s) => this.toResponse(s)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
