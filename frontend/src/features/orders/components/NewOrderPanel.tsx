@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Banknote, CheckCircle2, ClipboardList, Minus, Plus, Search } from "lucide-react";
-import PageHeader from "../../../shared/components/layout/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/ui/Input";
 import Select from "../../../shared/components/ui/Select";
 import { listCategories, listFoods, type ApiCategory, type ApiFood } from "../../menu/api/menuApi";
 import { listAvailableTables } from "../../tables/api/tablesApi";
 import type { RestaurantTable } from "../../tables/types";
-import { getReservation } from "../api/reservationsApi";
 import { createOrder } from "../api/ordersApi";
 import type { Order } from "../types";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
@@ -17,10 +15,12 @@ import { PATHS } from "../../../app/paths";
 const inputClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40";
 
-export default function WaiterOrderCreatePage() {
+interface NewOrderPanelProps {
+  onViewOrders: () => void;
+}
+
+export default function NewOrderPanel({ onViewOrders }: NewOrderPanelProps) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const reservationId = searchParams.get("reservationId") ?? undefined;
 
   const [foods, setFoods] = useState<ApiFood[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
@@ -34,8 +34,6 @@ export default function WaiterOrderCreatePage() {
   const [partySize, setPartySize] = useState(2);
   const [tableId, setTableId] = useState("");
   const [availableTables, setAvailableTables] = useState<RestaurantTable[]>([]);
-  const [reservationTable, setReservationTable] = useState<RestaurantTable | null>(null);
-  const [reservationNote, setReservationNote] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [pickupInstructions, setPickupInstructions] = useState("");
@@ -69,35 +67,6 @@ export default function WaiterOrderCreatePage() {
   }, []);
 
   useEffect(() => {
-    if (!reservationId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const reservation = await getReservation(reservationId);
-        if (cancelled) return;
-        setGuestName(reservation.customerName ?? "");
-        setGuestPhone(reservation.customerPhone ?? "");
-        setPartySize(reservation.partySize || 2);
-        setTableId(reservation.tableId);
-        setReservationTable({
-          id: reservation.tableId,
-          name: reservation.tableName ?? "Reserved table",
-          seats: reservation.partySize,
-          status: "available",
-        });
-        setReservationNote(
-          `Seating reservation for ${reservation.customerName} — ${reservation.tableName ?? "reserved table"}, party of ${reservation.partySize}.`,
-        );
-      } catch {
-        if (!cancelled) setReservationNote("Reservation details could not be loaded.");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [reservationId]);
-
-  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -112,16 +81,11 @@ export default function WaiterOrderCreatePage() {
     };
   }, [partySize]);
 
-  const tableOptions = useMemo(() => {
-    const options = [...availableTables];
-    if (
-      reservationTable &&
-      !options.some((t) => t.id === reservationTable.id)
-    ) {
-      options.unshift(reservationTable);
+  useEffect(() => {
+    if (tableId && !availableTables.some((t) => t.id === tableId)) {
+      setTableId("");
     }
-    return options;
-  }, [availableTables, reservationTable]);
+  }, [availableTables, tableId]);
 
   const filteredFoods = useMemo(
     () =>
@@ -167,8 +131,8 @@ export default function WaiterOrderCreatePage() {
       setSubmitError("Add at least one item to the order.");
       return;
     }
-    if (orderType === "dine-in" && partySize < 1) {
-      setSubmitError("Enter the number of guests.");
+    if (orderType === "dine-in" && (!Number.isFinite(partySize) || partySize < 1 || partySize > 50)) {
+      setSubmitError("Enter a valid number of guests (1–50).");
       return;
     }
 
@@ -177,7 +141,6 @@ export default function WaiterOrderCreatePage() {
       const order = await createOrder({
         type: orderType,
         tableId: orderType === "dine-in" && tableId ? tableId : undefined,
-        reservationId: orderType === "dine-in" ? reservationId : undefined,
         partySize: orderType === "dine-in" ? partySize : undefined,
         customerName: guestName.trim() || undefined,
         customerPhone: guestPhone.trim() || undefined,
@@ -199,50 +162,31 @@ export default function WaiterOrderCreatePage() {
 
   if (createdOrder) {
     return (
-      <>
-        <PageHeader title="New Order" description="Walk-in order for a restaurant customer" />
-        <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center">
-          <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
-          <h2 className="mt-3 text-lg font-semibold text-foreground">
-            Order {createdOrder.id} created
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            {createdOrder.type === "dine-in"
-              ? `Dine-in${createdOrder.table ? ` at ${createdOrder.table}` : ""}`
-              : "Takeaway"}{" "}
-            · Total {formatCurrency(createdOrder.total)} · Pending payment
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Button onClick={() => navigate(PATHS.waiter.payments)}>
-              <Banknote className="mr-1 size-4" /> Record payment
-            </Button>
-            <Button variant="outline" onClick={() => navigate(PATHS.waiter.orders)}>
-              <ClipboardList className="mr-1 size-4" /> View orders
-            </Button>
-          </div>
+      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center">
+        <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
+        <h2 className="mt-3 text-lg font-semibold text-foreground">
+          Order {createdOrder.id} created
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          {createdOrder.type === "dine-in"
+            ? `Dine-in${createdOrder.table ? ` at ${createdOrder.table}` : ""}`
+            : "Takeaway"}{" "}
+          · Total {formatCurrency(createdOrder.total)} · Pending payment
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <Button onClick={() => navigate(PATHS.waiter.payments)}>
+            <Banknote className="mr-1 size-4" /> Record payment
+          </Button>
+          <Button variant="outline" onClick={onViewOrders}>
+            <ClipboardList className="mr-1 size-4" /> View orders
+          </Button>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
     <>
-      <PageHeader
-        title="New Order"
-        description="Create a dine-in or takeaway order for a customer in the restaurant"
-        action={
-          <Button variant="outline" onClick={() => navigate(PATHS.waiter.orders)}>
-            Back to orders
-          </Button>
-        }
-      />
-
-      {reservationNote && (
-        <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
-          {reservationNote}
-        </div>
-      )}
-
       {loadError && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
           Failed to load the menu: {loadError}
@@ -259,6 +203,7 @@ export default function WaiterOrderCreatePage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search dishes…"
+                aria-label="Search dishes"
               />
             </div>
             <Select
@@ -320,8 +265,11 @@ export default function WaiterOrderCreatePage() {
         <aside className="h-fit rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-4">
           <h2 className="mb-3 text-sm font-semibold text-foreground">Order details</h2>
 
-          <label className="mb-1 block text-xs font-medium text-muted">Order type</label>
+          <label className="mb-1 block text-xs font-medium text-muted" htmlFor="new-order-type">
+            Order type
+          </label>
           <Select
+            id="new-order-type"
             value={orderType}
             onChange={(e) => setOrderType(e.target.value as "dine-in" | "takeaway")}
             options={[
@@ -332,8 +280,11 @@ export default function WaiterOrderCreatePage() {
 
           {orderType === "dine-in" ? (
             <>
-              <label className="mb-1 mt-4 block text-xs font-medium text-muted">Guests</label>
+              <label className="mb-1 mt-4 block text-xs font-medium text-muted" htmlFor="new-order-guests">
+                Guests
+              </label>
               <input
+                id="new-order-guests"
                 className={inputClass}
                 type="number"
                 min={1}
@@ -341,29 +292,36 @@ export default function WaiterOrderCreatePage() {
                 value={partySize}
                 onChange={(e) => setPartySize(Number(e.target.value))}
               />
-              <label className="mb-1 mt-4 block text-xs font-medium text-muted">Table</label>
+              <label className="mb-1 mt-4 block text-xs font-medium text-muted" htmlFor="new-order-table">
+                Table
+              </label>
               <Select
+                id="new-order-table"
                 value={tableId}
                 onChange={(e) => setTableId(e.target.value)}
                 options={[
                   { value: "", label: "Auto-assign smallest suitable table" },
-                  ...tableOptions.map((t) => ({
+                  ...availableTables.map((t) => ({
                     value: t.id,
                     label: `${t.name} (seats ${t.seats})`,
                   })),
                 ]}
               />
               <p className="mt-1 text-xs text-muted">
-                Leave on auto-assign and the system picks the smallest free table and records a
-                reservation.
+                Leave on auto-assign and the system picks the smallest free table and reserves
+                it for this order.
               </p>
             </>
           ) : (
             <>
-              <label className="mb-1 mt-4 block text-xs font-medium text-muted">
+              <label
+                className="mb-1 mt-4 block text-xs font-medium text-muted"
+                htmlFor="new-order-pickup"
+              >
                 Pickup instructions (optional)
               </label>
               <input
+                id="new-order-pickup"
                 className={inputClass}
                 value={pickupInstructions}
                 onChange={(e) => setPickupInstructions(e.target.value)}

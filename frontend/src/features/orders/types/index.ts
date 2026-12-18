@@ -112,6 +112,8 @@ export const orderTypeOptions = (
 ).map((value) => ({ value, label: ORDER_TYPE_LABEL[value] }));
 
 export const paymentOptions = [
+  { value: "cash" as PaymentMethod, label: "Cash" },
+  { value: "card" as PaymentMethod, label: "Card" },
   { value: "mobile" as PaymentMethod, label: "Mobile (Chapa)" },
 ];
 

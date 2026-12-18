@@ -11,7 +11,6 @@ import type {
 export interface CreateOrderInput {
   type: OrderType;
   tableId?: string;
-  reservationId?: string;
   customerId?: string;
   customerName?: string;
   customerPhone?: string;
@@ -250,7 +249,6 @@ export async function createOrder(body: CreateOrderInput): Promise<Order> {
   const payload = {
     type: toBackendOrderType(body.type),
     ...(body.tableId ? { tableId: body.tableId } : {}),
-    ...(body.reservationId ? { reservationId: body.reservationId } : {}),
     ...(body.customerId ? { customerId: body.customerId } : {}),
     ...(body.customerName ? { customerName: body.customerName } : {}),
     ...(body.customerPhone ? { customerPhone: body.customerPhone } : {}),
@@ -319,5 +317,20 @@ export async function verifyPayment(
       outcome,
       transactionRef,
     }
+  );
+}
+
+/**
+ * Ask the server to resolve the payment with the provider. No client outcome
+ * is sent, so this is safe to call when returning from a hosted checkout: an
+ * unavailable provider leaves the payment pending instead of settling it.
+ */
+export async function verifyPaymentStatus(
+  paymentIdOrOrderId: string,
+  transactionRef?: string
+): Promise<VerifyPaymentResponse> {
+  return api.payment.post<VerifyPaymentResponse>(
+    `/payments/${paymentIdOrOrderId}/verify`,
+    transactionRef ? { transactionRef } : {}
   );
 }

@@ -16,9 +16,10 @@ import {
   type Order,
   type OrderStatus,
 } from "../types";
-import { getOrder, cancelOrder, verifyPayment } from "../api/ordersApi";
+import { getOrder, cancelOrder, verifyPaymentStatus } from "../api/ordersApi";
 import { isExternalCheckoutUrl } from "../../payments/utils/checkoutNavigation";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 import { useNotifications } from "../../notifications/context/NotificationsContext";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
@@ -35,16 +36,22 @@ export default function OrderTrackingPage() {
   const [reviewingLine, setReviewingLine] = useState<OrderLine | null>(null);
   const { eventCounter } = useNotifications();
   const firstEventRef = useRef(true);
+  const verifiedTxRef = useRef<string | null>(null);
 
   useEffect(() => {
     const txRef = searchParams.get("tx_ref");
-    if (txRef && id) {
-      void verifyPayment(id, "SUCCESS", txRef)
-        .then(() => {
-          getOrder(id).then(setOrder).catch(console.error);
-        })
-        .catch(console.error);
-    }
+    if (!txRef || !id) return;
+
+    const key = `${id}:${txRef}`;
+    if (verifiedTxRef.current === key) return;
+    verifiedTxRef.current = key;
+
+    // Server-authoritative verification: no client outcome is sent, so a
+    // tracking URL cannot settle a payment by itself. Polling below picks up
+    // the result (and the provider webhook remains the source of truth).
+    void verifyPaymentStatus(id, txRef)
+      .then(() => getOrder(id).then(setOrder).catch(console.error))
+      .catch(console.error);
   }, [id, searchParams]);
 
   useEffect(() => {
@@ -199,7 +206,7 @@ export default function OrderTrackingPage() {
                 <div className="flex justify-between font-bold text-foreground">
                   <span>Reserved Dining Table:</span>
                   <span className="text-primary font-black">
-                    {order.table || "Auto-assigned"}
+                    {order.table ? formatTableName(order.table) : "Auto-assigned"}
                     {order.tableCapacity ? ` (${order.tableCapacity} seats)` : ""}
                   </span>
                 </div>

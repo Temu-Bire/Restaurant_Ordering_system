@@ -22,7 +22,6 @@ const OrderTrackingPage = lazy(() => import("../features/orders/pages/OrderTrack
 const ReceiptPage = lazy(() => import("../features/payments/pages/ReceiptPage"));
 const ChapaCheckoutPage = lazy(() => import("../features/payments/pages/ChapaCheckoutPage"));
 const AddressesPage = lazy(() => import("../features/addresses/pages/AddressesPage"));
-const ReservationsPage = lazy(() => import("../features/orders/pages/ReservationsPage"));
 
 // Lazy-loaded staff/admin pages
 const UsersPage = lazy(() => import("../features/users/pages/UsersPage"));
@@ -33,10 +32,8 @@ const AdminDashboardPage = lazy(() => import("../features/reports/pages/AdminDas
 const AdminAlertsPage = lazy(() => import("../features/reports/pages/AdminAlertsPage"));
 const ReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
 const WaiterOrdersPage = lazy(() => import("../features/orders/pages/WaiterOrdersPage"));
-const WaiterOrderCreatePage = lazy(() => import("../features/orders/pages/WaiterOrderCreatePage"));
 const PaymentsPage = lazy(() => import("../features/payments/pages/PaymentsPage"));
 const ChefMenuPage = lazy(() => import("../features/kitchen/pages/ChefMenuPage"));
-const StationsPage = lazy(() => import("../features/kitchen/pages/StationsPage"));
 const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const WaiterTablesPage = lazy(() => import("../features/tables/pages/WaiterTablesPage"));
 const TablesPage = lazy(() => import("../features/tables/pages/TablesPage"));
@@ -79,9 +76,7 @@ const customerNav: NavItem[] = [
 const waiterNav: NavItem[] = [
   { label: "Dashboard", to: PATHS.waiter.dashboard },
   { label: "Orders", to: PATHS.waiter.orders },
-  { label: "New Order", to: PATHS.waiter.newOrder },
   { label: "Tables", to: PATHS.waiter.tables },
-  { label: "Reservations", to: PATHS.waiter.reservations },
   { label: "Menu", to: PATHS.waiter.menu },
   { label: "Payments", to: PATHS.waiter.payments },
   { label: "Profile", to: PATHS.waiter.profile },
@@ -100,11 +95,9 @@ const adminNav: NavItem[] = [
   { label: "Orders", to: PATHS.admin.orders },
   { label: "Menu", to: PATHS.admin.menu },
   { label: "Tables", to: PATHS.admin.tables },
-  { label: "Reservations", to: PATHS.admin.reservations },
   { label: "Inventory", to: PATHS.admin.inventory },
   { label: "Alerts", to: PATHS.admin.alerts },
   { label: "Payments", to: PATHS.admin.payments },
-  { label: "Stations", to: PATHS.admin.stations },
   { label: "Users", to: PATHS.admin.users },
   { label: "Reviews", to: PATHS.admin.reviews },
   { label: "Reports", to: PATHS.admin.reports },
@@ -203,7 +196,6 @@ export const router = createBrowserRouter([
               { path: PATHS.customer.receipt, element: <LazyRoute><ReceiptPage /></LazyRoute> },
               { path: PATHS.customer.profile, element: <ProfilePage /> },
               { path: PATHS.customer.addresses, element: <LazyRoute><AddressesPage /></LazyRoute> },
-              { path: PATHS.customer.reservations, element: <LazyRoute><ReservationsPage /></LazyRoute> },
             ],
           },
         ],
@@ -220,9 +212,7 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to={PATHS.waiter.dashboard} replace /> },
               { path: PATHS.waiter.dashboard, element: <LazyRoute><WaiterDashboardPage /></LazyRoute> },
               { path: PATHS.waiter.orders, element: <LazyRoute><WaiterOrdersPage /></LazyRoute> },
-              { path: PATHS.waiter.newOrder, element: <LazyRoute><WaiterOrderCreatePage /></LazyRoute> },
               { path: PATHS.waiter.tables, element: <LazyRoute><WaiterTablesPage /></LazyRoute> },
-              { path: PATHS.waiter.reservations, element: <LazyRoute><ReservationsPage /></LazyRoute> },
               { path: PATHS.waiter.menu, element: <LazyRoute><WaiterMenuPage /></LazyRoute> },
               { path: PATHS.waiter.payments, element: <LazyRoute><WaiterPaymentsPage /></LazyRoute> },
               { path: PATHS.waiter.profile, element: <ProfilePage /> },
@@ -263,11 +253,9 @@ export const router = createBrowserRouter([
               { path: PATHS.admin.orders, element: <LazyRoute><OrdersPage role="admin" /></LazyRoute> },
               { path: PATHS.admin.menu, element: <LazyRoute><MenuManagementPage title="Menu Management" description="Manage menu items, categories, prices and available quantities" /></LazyRoute> },
               { path: PATHS.admin.tables, element: <LazyRoute><TablesPage role="admin" /></LazyRoute> },
-              { path: PATHS.admin.reservations, element: <LazyRoute><ReservationsPage /></LazyRoute> },
               { path: PATHS.admin.inventory, element: <LazyRoute><InventoryPage role="admin" /></LazyRoute> },
               { path: PATHS.admin.alerts, element: <LazyRoute><AdminAlertsPage /></LazyRoute> },
               { path: PATHS.admin.payments, element: <LazyRoute><PaymentsPage role="admin" /></LazyRoute> },
-              { path: PATHS.admin.stations, element: <LazyRoute><StationsPage /></LazyRoute> },
               { path: PATHS.admin.users, element: <LazyRoute><UsersPage /></LazyRoute> },
               { path: PATHS.admin.staff, element: <LazyRoute><UsersPage /></LazyRoute> },
               { path: PATHS.admin.reviews, element: <LazyRoute><AdminReviewsPage /></LazyRoute> },

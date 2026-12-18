@@ -3,6 +3,7 @@ import { cn } from "../../../lib/cn";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 import { ORDER_TYPE_LABEL, type Order } from "../types";
+import { formatTableName } from "../../../shared/utils/formatTableName";
 
 interface OrderRowProps {
   order: Order;
@@ -23,8 +24,11 @@ function getGradient(name: string) {
 
 export default function OrderRow({ order, onClick }: OrderRowProps) {
   const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
-  const place = order.table ? `Table ${order.table}` : ORDER_TYPE_LABEL[order.type];
+  const place = order.table ? formatTableName(order.table) : ORDER_TYPE_LABEL[order.type];
   const gradient = getGradient(order.lines[0]?.name ?? "Order");
+  const shortId = /^ORD-\d+$/i.test(order.id)
+    ? order.id.replace(/^ORD-/i, "")
+    : order.id.slice(-3);
 
   const Tag = onClick ? "button" : "div";
 
@@ -37,7 +41,7 @@ export default function OrderRow({ order, onClick }: OrderRowProps) {
       )}
     >
       <div className={cn("size-10 shrink-0 rounded-xl bg-gradient-to-br flex items-center justify-center text-white font-bold text-xs shadow-xs", gradient)}>
-        #{order.id.slice(-3)}
+        #{shortId}
       </div>
 
       <div className="min-w-0 flex-1">

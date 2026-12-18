@@ -11,6 +11,7 @@ import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
 import {
   ORDER_STATUS_LABEL,
   ORDER_TYPE_LABEL,
+  PAYMENT_LABEL,
   PAYMENT_STATUS_LABEL,
   statusOptions as allStatusOptions,
   statusOptionsForRole,
@@ -236,7 +237,8 @@ export default function OrderDetailsModal({
             <div>
               <span className="text-muted">Payment:</span>{" "}
               <span className="font-bold text-foreground">
-                Mobile ({order.payment.provider ?? "Telebirr"})
+                {PAYMENT_LABEL[order.payment.method] ?? order.payment.method}
+                {order.payment.method === "mobile" && order.payment.provider ? ` (${order.payment.provider})` : ""}
               </span>
             </div>
             {order.payment.transactionId && (
@@ -361,28 +363,29 @@ export default function OrderDetailsModal({
               </div>
             )}
 
-            {/* Standard Kitchen Workflow Progression */}
-            <div className="flex items-center gap-2 pt-1">
-              {order.status === "pending" && (
+            {/* Role-appropriate workflow progression */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {actorRole !== "CHEF" && order.status === "pending" && (
                 <Button size="sm" onClick={() => handleQuickAdvance("confirmed")} disabled={saving}>
                   Confirm Order →
                 </Button>
               )}
-              {order.status === "confirmed" && (
+              {actorRole === "CHEF" && order.status === "confirmed" && (
                 <Button size="sm" onClick={() => handleQuickAdvance("preparing")} disabled={saving}>
-                  Start Kitchen Preparing →
+                  Start Preparing →
                 </Button>
               )}
-              {order.status === "preparing" && (
+              {actorRole === "CHEF" && order.status === "preparing" && (
                 <Button size="sm" onClick={() => handleQuickAdvance("ready")} disabled={saving}>
                   Mark as Ready →
                 </Button>
               )}
-              {order.status !== "completed" && order.status !== "cancelled" && (
-                <Button size="sm" variant="outline" onClick={() => handleQuickAdvance("completed")} disabled={saving}>
-                  Mark Completed
-                </Button>
-              )}
+              {actorRole !== "CHEF" &&
+                (order.status === "served" || order.status === "picked_up" || order.status === "delivered") && (
+                  <Button size="sm" onClick={() => handleQuickAdvance("completed")} disabled={saving}>
+                    Mark Completed
+                  </Button>
+                )}
             </div>
 
             {/* Manual Status change & Cancel */}
