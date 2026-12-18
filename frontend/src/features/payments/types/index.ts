@@ -4,8 +4,10 @@ export interface Payment {
   id: string;
   receipt: string | null; // null until the payment is recorded as paid
   orderId: string;
+  orderNumber?: number;
   amount: number;
   method: PaymentMethod;
+  status?: string;
   paid: boolean;
   date: string; // ISO
 }

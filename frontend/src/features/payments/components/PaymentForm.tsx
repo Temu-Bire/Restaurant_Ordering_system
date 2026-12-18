@@ -8,6 +8,7 @@ import {
   type Order,
   type PaymentMethod,
 } from "../../orders/types";
+import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { paymentStatusOptions } from "../types";
 
 export interface PaymentInput {
@@ -20,7 +21,11 @@ export interface PaymentInput {
 interface RecordPaymentFormProps {
   payableOrders: Order[];
   initialOrderId?: string;
-  onSubmit: (input: PaymentInput) => void;
+  onSubmit: (input: PaymentInput) => Promise<void> | void;
+}
+
+export function orderKey(o: Order): string {
+  return o.uuid ?? o.id;
 }
 
 export default function RecordPaymentForm({
@@ -28,37 +33,56 @@ export default function RecordPaymentForm({
   initialOrderId,
   onSubmit,
 }: RecordPaymentFormProps) {
-  const totalOf = (id: string) =>
-    (payableOrders.find((o) => o.id === id)?.total ?? 0).toFixed(2);
+  const matchInitial = payableOrders.find(
+    (o) => o.uuid === initialOrderId || o.id === initialOrderId
+  );
+  const firstOrder = matchInitial ?? payableOrders[0];
+  const firstKey = firstOrder ? orderKey(firstOrder) : "";
 
-  const firstId = initialOrderId ?? payableOrders[0]?.id ?? "";
+  const totalOf = (key: string) => {
+    const found = payableOrders.find((o) => o.uuid === key || o.id === key);
+    return (found?.total ?? 0).toFixed(2);
+  };
 
-  const [orderId, setOrderId] = useState(firstId);
-  const [amount, setAmount] = useState(totalOf(firstId));
+  const [orderId, setOrderId] = useState(firstKey);
+  const [amount, setAmount] = useState(totalOf(firstKey));
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [status, setStatus] = useState("paid");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (payableOrders.length === 0) {
-    return <p className="text-[13px] text-muted">All orders are paid.</p>;
+    return <p className="text-[13px] text-muted">All active orders are already paid.</p>;
   }
 
   function changeOrder(id: string) {
     setOrderId(id);
     setAmount(totalOf(id));
+    setError("");
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const value = Number(amount);
 
+    if (!orderId) {
+      setError("Select an order first");
+      return;
+    }
     if (!amount.trim() || Number.isNaN(value) || value <= 0) {
       setError("Enter an amount greater than 0");
       return;
     }
 
     setError("");
-    onSubmit({ orderId, amount: value, method, paid: status === "paid" });
+    setSubmitting(true);
+    try {
+      await onSubmit({ orderId, amount: value, method, paid: status === "paid" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to record payment");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -67,7 +91,10 @@ export default function RecordPaymentForm({
         id="pay-order"
         label="Order"
         value={orderId}
-        options={payableOrders.map((o) => ({ value: o.id, label: `#${o.id}` }))}
+        options={payableOrders.map((o) => ({
+          value: orderKey(o),
+          label: `#${o.id} · ${o.customerName || "Guest"} (${formatCurrency(o.total)})`,
+        }))}
         onChange={(e) => changeOrder(e.target.value)}
       />
       <Input
@@ -94,8 +121,8 @@ export default function RecordPaymentForm({
         options={paymentStatusOptions}
         onChange={(e) => setStatus(e.target.value)}
       />
-      <Button type="submit" fullWidth>
-        Save & Generate Receipt
+      <Button type="submit" fullWidth disabled={submitting}>
+        {submitting ? "Saving..." : "Save & Generate Receipt"}
       </Button>
     </form>
   );

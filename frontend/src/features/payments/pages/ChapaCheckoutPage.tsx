@@ -26,6 +26,7 @@ export default function ChapaCheckoutPage() {
   const [cardNumber, setCardNumber] = useState("4111 2222 3333 4444");
   const [processing, setProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [paymentFailed, setPaymentFailed] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
@@ -65,7 +66,13 @@ export default function ChapaCheckoutPage() {
       } else if (outcome === "CANCELLED") {
         navigate(`/customer/orders/${order.id}/track`);
       } else {
-        setErrorMessage("Payment verification failed. Please check your credentials and try again.");
+        setPaymentFailed(true);
+        setErrorMessage(
+          "Payment was declined. Your order has been cancelled and any reserved items have been released."
+        );
+        setTimeout(() => {
+          navigate(`/customer/orders/${order.id}/track`);
+        }, 2500);
       }
     } catch (err: unknown) {
       setErrorMessage(
@@ -276,7 +283,7 @@ export default function ChapaCheckoutPage() {
             <Button
               fullWidth
               size="lg"
-              disabled={processing || paymentSuccess}
+              disabled={processing || paymentSuccess || paymentFailed}
               onClick={() => handlePay("SUCCESS")}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 shadow-md"
             >
@@ -285,26 +292,39 @@ export default function ChapaCheckoutPage() {
                 : `Authorize & Pay ${formatCurrency(order.total)} with Chapa`}
             </Button>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            {import.meta.env.DEV && (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={processing || paymentSuccess || paymentFailed}
+                  onClick={() => handlePay("CANCELLED")}
+                  className="text-xs"
+                >
+                  Cancel Checkout
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={processing || paymentSuccess || paymentFailed}
+                  onClick={() => handlePay("FAILED")}
+                  className="text-xs text-rose-500 border-rose-500/30 hover:bg-rose-500/10"
+                >
+                  Simulate Payment Failure
+                </Button>
+              </div>
+            )}
+            {paymentFailed && (
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={processing || paymentSuccess}
-                onClick={() => handlePay("CANCELLED")}
+                fullWidth
+                onClick={() => navigate(`/customer/orders/${order.id}/track`)}
                 className="text-xs"
               >
-                Cancel Checkout
+                Return to Order Tracking
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={processing || paymentSuccess}
-                onClick={() => handlePay("FAILED")}
-                className="text-xs text-rose-500 border-rose-500/30 hover:bg-rose-500/10"
-              >
-                Simulate Payment Failure
-              </Button>
-            </div>
+            )}
           </div>
         </Card>
 

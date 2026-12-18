@@ -2,8 +2,50 @@ import { api } from "../../../lib/apiClient";
 import type { CashSession, CashSessionList, Payment } from "../types";
 import type { PaymentMethod } from "../../orders/types";
 
-export async function listPayments(): Promise<Payment[]> {
-  return api.payment.get<Payment[]>("/payments");
+interface RawPayment {
+  id: string;
+  receipt?: string | null;
+  orderId: string;
+  orderNumber?: number | null;
+  amount: number | string;
+  method?: string;
+  status?: string;
+  paid: boolean;
+  createdAt?: string;
+  date?: string;
+}
+
+interface PaginatedPaymentsResponse {
+  data: RawPayment[];
+  meta?: { page: number; limit: number; total: number; totalPages: number };
+}
+
+function normalizeMethod(raw?: string): PaymentMethod {
+  const m = String(raw ?? "cash").trim().toLowerCase();
+  if (m === "card" || m === "mobile" || m === "cash") return m;
+  return "mobile";
+}
+
+function mapPayment(raw: RawPayment): Payment {
+  return {
+    id: raw.id,
+    receipt: raw.receipt ?? null,
+    orderId: raw.orderId,
+    orderNumber: raw.orderNumber ?? undefined,
+    amount: Number(raw.amount ?? 0),
+    method: normalizeMethod(raw.method),
+    status: raw.status,
+    paid: Boolean(raw.paid),
+    date: raw.date ?? raw.createdAt ?? new Date().toISOString(),
+  };
+}
+
+export async function listPayments(limit = 100): Promise<Payment[]> {
+  const res = await api.payment.get<PaginatedPaymentsResponse | RawPayment[]>(
+    `/payments?limit=${limit}`
+  );
+  const rows = Array.isArray(res) ? res : (res?.data ?? []);
+  return rows.map(mapPayment);
 }
 
 export async function recordPayment(body: {
@@ -12,14 +54,16 @@ export async function recordPayment(body: {
   method: PaymentMethod;
   paid: boolean;
 }): Promise<Payment> {
-  return api.payment.post<Payment>("/payments", body);
+  const res = await api.payment.post<RawPayment>("/payments", body);
+  return mapPayment(res);
 }
 
 export async function refundPayment(
   paymentId: string,
   reason: string
 ): Promise<Payment> {
-  return api.payment.post<Payment>(`/payments/${paymentId}/refund`, { reason });
+  const res = await api.payment.post<RawPayment>(`/payments/${paymentId}/refund`, { reason });
+  return mapPayment(res);
 }
 
 export async function getOpenCashSession(): Promise<CashSession | null> {
