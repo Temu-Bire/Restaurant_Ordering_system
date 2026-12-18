@@ -6,7 +6,7 @@ The API gateway (`backend/apps/api-gateway`, port **3000**) is the single public
 flowchart LR
     FE[React frontend :5173] -->|HTTP + Bearer JWT| GW[API Gateway :3000<br/>proxy · JWT verify · rate limit · CORS]
     GW -->|/api/auth,/api/users,/api/addresses| ID[Identity :3011]
-    GW -->|/api/menu,/api/categories,/api/settings,/api/inventory,/api/tables,/api/reservations,/api/reviews| CAT[Catalog :3012]
+    GW -->|/api/menu,/api/categories,/api/settings,/api/inventory,/api/tables,/api/reviews| CAT[Catalog :3012]
     GW -->|/api/orders| ORD[Order :3014]
     GW -->|/api/payments,/api/cash-sessions| PAY[Payment :3015]
     GW -->|/api/tickets,/api/stations| KIT[Kitchen :3016]
@@ -24,7 +24,7 @@ Existing paths are preserved (`/api/...` forwarded unchanged, because every serv
 | Prefix | Service | Port |
 |---|---|---|
 | `/auth`, `/users`, `/addresses` | identity | 3011 |
-| `/menu`, `/categories`, `/settings`, `/inventory`, `/tables`, `/reservations`, `/reviews` | catalog | 3012 |
+| `/menu`, `/categories`, `/settings`, `/inventory`, `/tables`, `/reviews` | catalog | 3012 |
 | `/orders` | order | 3014 |
 | `/payments`, `/cash-sessions` | payment | 3015 |
 | `/tickets`, `/stations` | kitchen | 3016 |
@@ -36,7 +36,7 @@ Uploads: `/uploads/menu/*` → catalog, `/uploads/avatars/*` → identity, any o
 ## Authentication & header hygiene
 
 - Frontend calls only the gateway (`VITE_API_GATEWAY_URL`, default `http://localhost:3000`); it never calls services directly.
-- Gateway verifies HS256 JWTs itself (`src/proxy/jwt-verify.ts`, HMAC + `timingSafeEqual`) for protected routes and **fails closed with 503 when `JWT_SECRET` is unset**. Public routes (login/register, public menu reads, payment verify/webhook, review reads, settings/delivery-quote, tables list, health) are listed in `src/proxy/public-routes.ts`.
+- Gateway verifies HS256 JWTs itself (`src/proxy/jwt-verify.ts`, HMAC + `timingSafeEqual`) for protected routes and **fails closed with 503 when `JWT_SECRET` is unset**. Public routes (login/register, public menu reads, Chapa webhook only for payments, review reads, settings/delivery-quote, tables list, health) are listed in `src/proxy/public-routes.ts`; payment verification endpoints require an authenticated token.
 - The gateway strips spoofable client identity headers (`x-user-id`, `x-user-role`, `x-role`, `x-global-role`, `x-authenticated-*`, `x-internal-*`, `x-service-identity`) and sets a sanitized/generated `x-correlation-id`. Services must trust only the verified JWT (`globalRole`: `ADMIN | WAITER | CHEF | CUSTOMER`), never headers.
 - Identity signs HS256 tokens with payload `{ sub, email, globalRole, iat, exp }` — no `iss`/`aud`, no branch claims. Disabled users are checked at login only; already-issued tokens stay valid until `exp` (stateless).
 - Service-to-service calls that need an immediate answer (for example Order → Catalog stock reserve/release, Notification → Identity contact lookup) send the shared `x-internal-token`. Each service's `JwtAuthGuard` accepts it only when it matches `INTERNAL_API_TOKEN` and attaches an internal `ADMIN` service principal. The gateway strips client-supplied `x-internal-*` headers, so this token can never be injected from a browser.

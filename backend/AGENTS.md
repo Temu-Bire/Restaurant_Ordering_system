@@ -6,10 +6,10 @@ This is a NestJS microservices monorepo with **7 services**: `apps/api-gateway` 
 
 ### Roles (exactly four)
 
-- `ADMIN` — users/roles, menu/categories/prices/quantities, ingredient stock, tables, reservations, reports, review moderation.
+- `ADMIN` — users/roles, menu/categories/prices/quantities, ingredient stock, tables, reports, review moderation.
 - `WAITER` — walk-in/dine-in/takeaway orders (no customer account required), tables, assist payments, track order status.
 - `CHEF` — kitchen tickets and preparation status; view stock/low-stock and record stock movements (receive/waste/count/adjust).
-- `CUSTOMER` — register/login, browse menu, own orders/payment/history, delivery addresses, reservations, reviews.
+- `CUSTOMER` — register/login, browse menu, own orders/payment/history, delivery addresses, reviews.
 
 ### Core Principles
 

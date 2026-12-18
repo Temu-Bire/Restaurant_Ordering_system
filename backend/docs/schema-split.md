@@ -47,7 +47,7 @@ Models:
 
 Enums: `OrderStatus` (`PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED, SERVED, PICKED_UP, OUT_FOR_DELIVERY, DELIVERED`), `OrderType`, `PaymentStatus` (`UNPAID, PENDING, PAID, FAILED, EXPIRED, REFUNDED`).
 
-Checkout rules: `DINE_IN` requires `tableId` or `reservationId` (when omitted, the smallest table that fits the party is auto-assigned); `DELIVERY` requires a customer address (addressId, or lat/lng + address text); `TAKEAWAY` needs neither. Menu quantities are reserved atomically in Catalog before the order is created and released on cancel/delete or on `payment.failed` (the order is cancelled and stock released).
+Checkout rules: `DINE_IN` accepts optional `partySize` (default 2) and `tableId` (capacity/availability checked; when omitted, the smallest suitable free table is auto-assigned) and always records an order-linked Catalog reservation internally; `POST /orders` does not accept a `reservationId`. `DELIVERY` requires a customer address (addressId, or lat/lng + address text); `TAKEAWAY` needs neither. Menu quantities are reserved atomically in Catalog before the order is created and released on cancel/delete or on `payment.failed` (the order is cancelled and stock released).
 
 ### kitchen-service (schema: kitchen, port 3016)
 
@@ -74,13 +74,13 @@ Models:
 - `NotificationTemplate` — event-type templates (subject/body)
 - `Outbox` / `Inbox` — transactional outbox + idempotent consumer tables
 
-Consumes order/payment/kitchen/reservation/user events from their exchanges. Delivery: in-app rows + email through the configured provider (HTTP when `EMAIL_API_URL` is set, console otherwise) with retry; live push via the `/notifications` Socket.IO namespace, rooms `user:<id>` and `role:<ROLE>`.
+Consumes order/payment/kitchen/user events from their exchanges. Delivery: in-app rows + email through the configured provider (HTTP when `EMAIL_API_URL` is set, console otherwise) with retry; live push via the `/notifications` Socket.IO namespace, rooms `user:<id>` and `role:<ROLE>`.
 
 ## Cross-service references (plain IDs + snapshots)
 
 - `Order.customerId` → identity `User`; `Order.addressId` → identity `Address` (address text/distance snapshotted on the order)
 - `OrderItem.foodId` → catalog `Food` (name/price snapshotted); quantity reserve/release over HTTP to Catalog
-- `Order.tableId` → catalog `RestaurantTable` (label snapshotted); reservations fetched from Catalog at checkout
+- `Order.tableId` → catalog `RestaurantTable` (label snapshotted); order-linked reservations are created/updated in Catalog during checkout and lifecycle sync
 - `Review.foodId` (FK inside catalog), `Review.orderId`/`orderItemId` → order-service (eligibility verified over HTTP against `GET /orders/mine/completed-items`)
 - `StockMovement.userId` → identity `User` (name snapshotted)
 - `Payment.orderId` → order-service; `KitchenTicket.orderId` → order-service

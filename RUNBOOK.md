@@ -152,9 +152,10 @@ running stack, then point `VITE_API_GATEWAY_URL` at it.
 - **Menu item shows unavailable after ordering the last quantity** — expected:
   `availableQuantity` reached 0. Admins can restock via the menu form or
   `PATCH /menu/:id`; `null` quantity means unlimited.
-- **Dine-in order fails with "table required"** — checkout requires a `tableId` or
-  `reservationId` for `DINE_IN`; when omitted the cart auto-assigns the smallest
-  available table that fits the party.
+- **Dine-in order fails with "Selected table is not currently available"** — checkout
+  accepts an optional `tableId`; when omitted the cart auto-assigns the smallest free
+  table that fits the party. If no suitable table is free, free a table or increase its
+  capacity; reservations are internal to dine-in orders and are not managed separately.
 - **`Catalog reserve returned 403`** — a service-to-service call is missing or has the
   wrong `INTERNAL_API_TOKEN`; all services must share the same value.
 - **Notifications never arrive** — check `RABBITMQ_URL`, the notification service health
@@ -166,7 +167,7 @@ running stack, then point `VITE_API_GATEWAY_URL` at it.
 
 - `POST /orders/cleanup-holds` (WAITER) releases expired dine-in holds via Catalog.
 - Reporting `delivery.feesCollectedToday` sums delivery fees accumulated from completed-order events (0 for days before the delivery-fees migration).
-- A dedicated kitchen-ticket feed per station is future work; the chef dashboard derives
-  queues from the staff dashboard's order-status lists.
+- Kitchen stations are auto-seeded and read-only (`GET /stations`) for ticket routing and
+  the chef station filter; there is no station management UI or CRUD API.
 - `EMAIL_API_URL` is optional; without it the notification service logs email to the
   console instead of sending it.

@@ -25,12 +25,15 @@ and, only when an immediate answer is required, direct HTTP with a timeout.
 
 ## Roles
 
-- **ADMIN** — users/roles, menu/prices/quantities, stock, tables, reservations, reports,
+- **ADMIN** — users/roles, menu/prices/quantities, stock, tables, reports,
   review moderation, refunds.
 - **WAITER** — walk-in/dine-in/takeaway orders, tables, payments assistance, order status.
 - **CHEF** — kitchen tickets, preparation status, stock movements.
 - **CUSTOMER** — register/login, browse menu, own orders/payment/history, addresses,
-  reservations, reviews.
+  reviews.
+
+Dine-in table reservations are not a standalone screen; they are created internally
+whenever a dine-in order is placed and released when the order completes or cancels.
 
 ## Quick start
 
@@ -38,7 +41,7 @@ and, only when an immediate answer is required, direct HTTP with a timeout.
 npm.cmd install --prefix backend
 npm.cmd install --prefix frontend
 
-# PostgreSQL on 5433 + RabbitMQ on 5672 (Redis is not used)
+# PostgreSQL on 5433 + RabbitMQ on 5672 (Redis on 6379 is an optional menu cache)
 docker compose -f backend/docker-compose.infra.yml up -d
 
 # Apply per-service migrations and seed demo data — see RUNBOOK.md

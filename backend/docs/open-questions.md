@@ -23,7 +23,7 @@ Payment remains 1:1 with an order (unique `orderId`). Checkout creates the order
 ## 5. Service consolidation **[done]**
 
 - Inventory → absorbed into Catalog (`/inventory`, `/inventory/movements`). No recipes, automatic consumption, suppliers, purchase orders, or transfers.
-- Tables + reservations → absorbed into Catalog (`/tables`, `/reservations`), consumed by Order at checkout. `GET /tables/available` returns tables that can seat a party, and checkout auto-assigns the smallest fitting table when `tableId` is omitted.
+- Tables + reservations → absorbed into Catalog (`/tables`, `/reservations`), consumed by Order at checkout. `GET /tables/available` returns tables that can seat a party, and checkout auto-assigns the smallest fitting table when `tableId` is omitted. Reservations are internal-only records created with every dine-in order (selected or auto-assigned table), linked by `orderId`, confirmed on order confirmation and cancelled on completion/cancellation. Standalone reservation pages/CRUD were removed from all roles and `/api/reservations` is no longer routed through the gateway.
 - Reviews → absorbed into Catalog (`/reviews`); eligibility verified against Order's completed-items endpoint; new reviews default to visible `APPROVED`, moderated by `ADMIN`.
 - Workforce (employees/shifts/attendance) and Engagement (loyalty/promotions) → **removed**, no replacement.
 - Notification → **restored as a first-class service** (port 3019, schema `notification`). It owns in-app notifications, delivery tracking, templates, an email provider abstraction with retry, and a Socket.IO `/notifications` namespace that the gateway proxies. This supersedes the earlier "removed entirely" decision: the PDF requires the service, and the frontend now has a bell + live toasts instead of polling.
@@ -38,14 +38,23 @@ Reports are `ADMIN`-only except `GET /reports/dashboard/staff` (ADMIN/WAITER/CHE
 
 ## 8. Notification delivery **[done]**
 
-- Events consumed: order placed/confirmed/ready/completed/cancelled, payment succeeded/failed/refunded, kitchen ticket ready, reservation created/cancelled, user registered.
+- Events consumed: order placed/confirmed/preparing/ready/completed/cancelled, payment succeeded/failed/refunded, kitchen ticket created/ready, user registered. Reservation records are internal to order checkout and no longer emit notification events.
 - Each event becomes an in-app `Notification` row (recipient user or role broadcast) plus a `NotificationDelivery` row per channel. Email goes through `EMAIL_API_URL` when configured, otherwise a console provider logs the message; failures are retried up to `EMAIL_MAX_ATTEMPTS`.
 - The notification service fetches the recipient's contact details from Identity's internal endpoint (`GET /api/internal/users/:id/contact`) using `INTERNAL_API_TOKEN`.
 - Live delivery: Socket.IO namespace `/notifications`, JWT-authenticated, rooms `user:<id>` and `role:<ROLE>`. The gateway forwards `/socket.io` upgrades to port 3019.
 
-## 9. Known gaps / future work **[open]**
+## 9. Cart, tables and presentation decisions **[done]**
 
-- `POST /orders/cleanup-holds` (WAITER) releases expired dine-in holds: it asks Catalog for expired reservations/tables and cancels those still awaiting payment.
-- Chef dashboard kitchen queues come from the staff dashboard's order-status lists; a dedicated kitchen-ticket feed per station is future work.
+- **Cart is client-side.** There is no Cart service or `carts` schema; the frontend keeps the draft basket in `sessionStorage` (`restrogo_cart`, `CartContext.tsx`) and submits it to `POST /orders` at checkout, where prices, tax, delivery fee and stock reservations are recomputed server-side. This matches the PDF service list (Order Service owns orders; no Cart service) and avoids abandoned-cart state in the backend.
+- **Reservations are an order-checkout side effect only.** All admin/waiter/customer Reservations pages and APIs were removed from the frontend. Dine-in order creation always creates a Catalog reservation tied to the generated `orderId`; `POST /api/orders` no longer accepts a `reservationId`. Order confirmation confirms the reservation, and completion/cancellation cancels it so table availability is freed immediately. `/reservations*` is internal-only (`x-internal-token`) and not routed by the gateway. The admin Stations management page and station create/update/delete endpoints were also removed; read-only `GET /api/stations` remains for the chef ticket station filter and ticket routing.
+- **Table occupancy follows the dine-in order.** Order Service calls Catalog `PATCH /api/tables/:id/occupancy` (multi-service call using `x-internal-token`) when a dine-in order is confirmed (status → `OCCUPIED`, `activeOrderId` set) and when it is completed or cancelled (released to `AVAILABLE` only if that order still owns the table, and the linked reservation is cancelled). The waiter/admin dashboards therefore show live occupied tables.
+- **Handover staff display name.** Orders store `handoverStaffId`; response mapping resolves it to the staff member's `fullName` through Identity's internal contact endpoint (`GET /api/internal/users/:id/contact`), cached in Order Service, and falls back to the id if Identity is unreachable.
+- **Sandbox payment outcomes.** With `PAYMENT_SANDBOX=true` the in-app `/chapa-checkout/:orderId/:txRef` outcome is authoritative: success marks the payment `PAID` and confirms a pending order; failure marks it `FAILED`, cancels a pending order and releases reserved stock. The Chapa gateway never fabricates a successful verification in TEST mode; without the sandbox flag only a provider result can settle a payment.
+- **Reporting eventual consistency.** Reporting aggregates are updated from RabbitMQ events through the transactional outbox (1s sweep). Dashboards expose `dataAsOf`; during automated/demo checks allow ~2–4 seconds after a status change for `OrderStatistics`/`DailySales`/`BranchSales` to converge.
+
+## 10. Known gaps / future work **[open]**
+
+- `POST /orders/cleanup-holds` (WAITER) cancels expired pending dine-in orders, releasing their reserved stock, table occupancy and order-linked reservation.
+- Chef dashboard and `/chef/tickets` read from the Kitchen ticket API; `/chef/tickets` filters by station using the read-only `/stations` list (station management is intentionally not exposed in the UI).
 - Orphan DB schemas from removed services (`inventory`, `engagement`, `workforce`) can be dropped manually on long-lived databases (see schema-split.md).
 - Redis is used by Catalog service only, as an optional menu/categories cache (`REDIS_URL`); when unset or unreachable the service works without caching. The infra compose file already runs Redis on 6379.

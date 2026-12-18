@@ -52,12 +52,12 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/tables` | GET | Public | |
 | `/tables/available` | GET | Public | `?partySize=&at=` — tables free for that party/time |
 | `/tables` | POST/PATCH | ADMIN | |
-| `/tables/:id/status` | PATCH | ADMIN, WAITER | |
+| `/tables/:id/status` | PATCH | ADMIN, WAITER | Manual status change (available/occupied/reserved/cleaning) |
+| `/tables/:id/occupancy` | PATCH | ADMIN, WAITER (also Order Service via `x-internal-token`) | `{ orderId, occupied }` — occupies on order confirm, releases on complete/cancel only if that order owns the table |
 | `/tables/:id` | DELETE | ADMIN | |
-| `/reservations` | GET | Authenticated | |
-| `/reservations` | POST | Authenticated | `tableId` required, `reservationAt` ISO |
-| `/reservations/:id` | GET/PATCH | Authenticated | |
-| `/reservations/:id` | DELETE | Authenticated | Soft-cancel |
+| `/reservations*` | — | Internal only | Not routed through the gateway. Created/updated by Order Service via `x-internal-token` during dine-in checkout; standalone reservation CRUD is no longer exposed |
+
+Reservations are internal table-hold records tied to a dine-in order (`orderId`). `POST /api/orders` creates the reservation (auto-assigned or selected table), order confirmation marks it `CONFIRMED`, and order completion/cancellation releases it.
 | `/reviews/food/:foodId` | GET | Public | Approved reviews for a dish |
 | `/reviews/summary/:foodId` | GET | Public | `{ averageRating, totalReviews, ratingDistribution }` |
 | `/reviews` | GET | ADMIN | Moderation list (`status`, `foodId`, `rating`, pagination) |
@@ -74,7 +74,7 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/orders` | GET | WAITER, CHEF, ADMIN | Staff list (`page`, `limit`, `status`) |
 | `/orders/mine` | GET | CUSTOMER | Own orders |
 | `/orders/mine/completed-items` | GET | CUSTOMER | Flat `[{ orderId, orderItemId, foodId }]` for review eligibility |
-| `/orders` | POST | CUSTOMER, WAITER | Checkout. `DINE_IN` auto-assigns the smallest suitable free table and records a reservation when neither `tableId` nor `reservationId` is given (explicit `tableId` is capacity-checked); `DELIVERY` requires address and is customer-only (waiters get 403); waiter walk-ins use `customerId: null` + name/phone. Quantities reserved in Catalog atomically |
+| `/orders` | POST | CUSTOMER, WAITER | Checkout. `DINE_IN` reserves a table and records an order-linked reservation: the selected `tableId` is capacity/availability checked, or the smallest suitable free table is auto-assigned when `tableId` is omitted. `DELIVERY` requires address and is customer-only (waiters get 403); waiter walk-ins use `customerId: null` + name/phone. Quantities reserved in Catalog atomically |
 | `/orders/:id` | GET | Owner staff/CUSTOMER | |
 | `/orders/:id/status` | PATCH | WAITER, CHEF | Per-role transition matrix: CHEF only →PREPARING/→READY; WAITER confirm/cancel/serve/handover progression. ADMIN is read-only for orders |
 | `/orders/:id/handover` | PATCH | WAITER | Pickup/delivery handover |
@@ -93,8 +93,7 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/tickets/:id` | PATCH | CHEF | Update status/priority/notes |
 | `/tickets/:id/start` `/complete` `/serve` `/cancel` | PATCH | CHEF | Accept → ready (emits `kitchen.ticket-ready`) → served/cancel |
 | `/tickets/:id/items/:itemId/start` `/complete` `/cancel` | PATCH | CHEF | Per-item preparation status |
-| `/stations` | GET | CHEF, ADMIN | Prep stations |
-| `/stations` | POST/PATCH/DELETE | ADMIN | |
+| `/stations` | GET | CHEF, ADMIN | Prep stations (read-only; used by the chef ticket station filter). Station admin CRUD was removed from the UI and API |
 
 Tickets are also created/consumed from order events (`ORDER_CONFIRMED`/`ORDER_CANCELLED`) via RabbitMQ.
 
@@ -103,9 +102,9 @@ Tickets are also created/consumed from order events (`ORDER_CONFIRMED`/`ORDER_CA
 | Path | Method | Roles | Notes |
 |------|--------|-------|-------|
 | `/payments/order/:orderId/initiate` | POST | Authenticated | Start provider (Chapa) checkout |
-| `/payments/:id/verify` | POST | Authenticated | Verify outcome (`SUCCESS|FAILED|CANCELLED|EXPIRED`) |
+| `/payments/:id/verify` | POST | Authenticated | Verify payment (`SUCCESS|FAILED|CANCELLED|EXPIRED` optional). With an outcome it is a sandbox hint only when `PAYMENT_SANDBOX=true`; real mode always settles from the provider result. Without an outcome (return-to-tracking check) an unavailable provider leaves the payment PENDING. `transactionRef`, if sent, must match the stored `tx_ref`. Success auto-confirms a pending order; failure cancels it and releases stock |
 | `/payments/:id/refund` | POST | ADMIN | Refund a paid payment; emits `payment.refunded` |
-| `/payments/verify/:txRef` | GET | Public | |
+| `/payments/verify/:txRef` | GET | Authenticated | Provider-only verification by stored `tx_ref` (no client outcome) |
 | `/payments` | GET | WAITER, ADMIN | List payments |
 | `/payments` | POST | WAITER | Record an in-person payment |
 | `/payments/webhook/chapa` | POST | Public (signature header) | `x-chapa-signature` / `chapa-signature` |
@@ -147,7 +146,8 @@ Socket.IO: namespace `/notifications` (through the gateway at `/socket.io`), JWT
 
 | Path | Method | Auth | Notes |
 |------|--------|------|-------|
-| `identity:3011 /api/internal/users/:id/contact` | GET | `x-internal-token` | Contact details for notification delivery |
+| `identity:3011 /api/internal/users/:id/contact` | GET | `x-internal-token` | Contact details for notification delivery and Order Service handover staff names |
+| `catalog:3012 /api/tables/:id/occupancy` | PATCH | `x-internal-token` | Dine-in table occupancy sync from Order Service lifecycle |
 
 ## Removed routes
 
