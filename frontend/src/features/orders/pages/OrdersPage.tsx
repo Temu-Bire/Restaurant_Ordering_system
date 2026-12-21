@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle, Plus, X } from "lucide-react";
 
 import PageHeader from "../../../shared/components/layout/PageHeader";
 import Badge from "../../../shared/components/ui/Badge";
@@ -164,15 +164,30 @@ export default function OrdersPage({
       )}
 
       {role === "staff" && (
-        <div className="mb-4">
-          <FilterTabs<StaffTab>
-            value={activeTab}
-            onChange={switchTab}
-            tabs={[
-              { value: "orders", label: t("navOrders") },
-              { value: "new-order", label: "New Order" },
-            ]}
-          />
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => switchTab("orders")}
+            className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors ${
+              activeTab === "orders"
+                ? "border-primary bg-primary text-white"
+                : "border-border bg-surface hover:bg-surface-secondary"
+            }`}
+          >
+            {t("navOrders")}
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab("new-order")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-bold text-white shadow-xs transition-colors ${
+              activeTab === "new-order"
+                ? "bg-emerald-700 ring-2 ring-emerald-300"
+                : "bg-emerald-600 hover:bg-emerald-700"
+            }`}
+          >
+            <Plus className="size-3.5" />
+            New Order
+          </button>
         </div>
       )}
 

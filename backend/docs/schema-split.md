@@ -93,12 +93,33 @@ Each service schema also has `Outbox` and `Inbox` tables (transactional outbox +
 
 ## Removed services & orphan schemas
 
-Deleted in the branchless refactor: `inventory-service`, `workforce-service`, `engagement-service`. Their PostgreSQL schemas (`inventory`, `engagement`, `workforce`) may still exist in a long-lived local database and can be dropped manually:
+Deleted in the branchless refactor: `inventory-service`, `workforce-service`, `engagement-service`. Their PostgreSQL schemas (`inventory`, `engagement`, `workforce`) may still exist in a long-lived local database. Three abandoned per-service migration schemas (`kitchen_mig`, `payment_mig`, `reporting_mig`) can also remain from earlier Prisma runs; they contain only an empty `_prisma_migrations` table.
+
+Drop all of them with the maintenance script (idempotent, keeps a schema if it still contains real tables):
+
+```powershell
+node backend/scripts/drop-orphan-schemas.mjs --yes
+```
+
+Equivalent SQL:
 
 ```sql
 DROP SCHEMA IF EXISTS inventory CASCADE;
 DROP SCHEMA IF EXISTS engagement CASCADE;
 DROP SCHEMA IF EXISTS workforce CASCADE;
+DROP SCHEMA IF EXISTS kitchen_mig CASCADE;
+DROP SCHEMA IF EXISTS payment_mig CASCADE;
+DROP SCHEMA IF EXISTS reporting_mig CASCADE;
 ```
 
 Catalog absorbed their surviving concepts: ingredients/stock (ex-inventory), tables+reservations (ex-order), reviews (ex-engagement). Workforce (employees/shifts/attendance) and loyalty/promotions were removed entirely. Notification was removed in the branchless refactor and then **restored as a first-class service** (port 3019, schema `notification`) because the PDF requires it; the frontend bell and Socket.IO client use it again.
+
+## Resetting derived reporting data
+
+Every table in the `reporting` schema is a projection of domain events, not a source of truth. To clear numbers produced by earlier test/demo runs:
+
+```powershell
+node backend/scripts/reset-reporting.mjs --yes
+```
+
+The script truncates `DailySales`, `BranchSales`, `OrderStatistics`, `MenuItemSales`, `PaymentStatistics`, `InventoryAlerts`, `ProcessedEvent`, `Inbox`, and `Outbox` in the `reporting` schema (never `_prisma_migrations`, never the source schemas). Aggregates rebuild from new events; dashboards stay empty until new orders/payments occur.

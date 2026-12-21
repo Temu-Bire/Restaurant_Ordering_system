@@ -68,7 +68,7 @@ export class TablesController {
   }
 
   @ApiBearerAuth()
-  @Roles(Role.WAITER, Role.ADMIN)
+  @Roles(Role.WAITER)
   @Patch(':id/status')
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,

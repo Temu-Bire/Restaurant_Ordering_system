@@ -257,7 +257,9 @@ export default function TablesPage({
             detailed
             onEdit={role === "admin" ? () => setEditing(table) : undefined}
             onDelete={role === "admin" ? () => deleteTable(table) : undefined}
-            onChangeStatus={(st) => handleStatusChange(table.id, st)}
+            onChangeStatus={
+              role === "staff" ? (st) => handleStatusChange(table.id, st) : undefined
+            }
           />
         ))}
       </div>

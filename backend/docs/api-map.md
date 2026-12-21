@@ -29,8 +29,8 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/menu` | GET | Public | Paginated list (`page`, `limit`, `categoryId`, `isAvailable`, `search`) |
 | `/menu/:id` | GET | Public | |
 | `/menu` | POST | ADMIN | Create item (`availableQuantity`: null = unlimited) |
-| `/menu/:id` | PATCH | ADMIN | Update item |
-| `/menu/:id/manual-availability` | PATCH | ADMIN, WAITER, CHEF | `{ isManuallyAvailable }` |
+| `/menu/:id` | PATCH | ADMIN | Update item details; availability is not changed here |
+| `/menu/:id/manual-availability` | PATCH | CHEF | `{ isManuallyAvailable }` — only the chef can change availability |
 | `/menu/:id/image` | POST | ADMIN | Multipart image upload |
 | `/menu/:id/reserve` | POST | Authenticated | Atomic decrement; 404 missing, 409 unavailable/insufficient |
 | `/menu/:id/release` | POST | Authenticated | Increment (no-op when unlimited) |
@@ -52,7 +52,7 @@ All routes are served under the global `/api` prefix and reached through the gat
 | `/tables` | GET | Public | |
 | `/tables/available` | GET | Public | `?partySize=&at=` — tables free for that party/time |
 | `/tables` | POST/PATCH | ADMIN | |
-| `/tables/:id/status` | PATCH | ADMIN, WAITER | Manual status change (available/occupied/reserved/cleaning) |
+| `/tables/:id/status` | PATCH | WAITER | Manual status change (available/occupied/reserved/cleaning) |
 | `/tables/:id/occupancy` | PATCH | ADMIN, WAITER (also Order Service via `x-internal-token`) | `{ orderId, occupied }` — occupies on order confirm, releases on complete/cancel only if that order owns the table |
 | `/tables/:id` | DELETE | ADMIN | |
 | `/reservations*` | — | Internal only | Not routed through the gateway. Created/updated by Order Service via `x-internal-token` during dine-in checkout; standalone reservation CRUD is no longer exposed |
@@ -105,7 +105,7 @@ Tickets are also created/consumed from order events (`ORDER_CONFIRMED`/`ORDER_CA
 | `/payments/:id/verify` | POST | Authenticated | Verify payment (`SUCCESS|FAILED|CANCELLED|EXPIRED` optional). With an outcome it is a sandbox hint only when `PAYMENT_SANDBOX=true`; real mode always settles from the provider result. Without an outcome (return-to-tracking check) an unavailable provider leaves the payment PENDING. `transactionRef`, if sent, must match the stored `tx_ref`. Success auto-confirms a pending order; failure cancels it and releases stock |
 | `/payments/:id/refund` | POST | ADMIN | Refund a paid payment; emits `payment.refunded` |
 | `/payments/verify/:txRef` | GET | Authenticated | Provider-only verification by stored `tx_ref` (no client outcome) |
-| `/payments` | GET | WAITER, ADMIN | List payments |
+| `/payments` | GET | WAITER, ADMIN | List payments; optional `status` filter. The staff/admin UI also filters the loaded history by status, method, and search |
 | `/payments` | POST | WAITER | Record an in-person payment |
 | `/payments/webhook/chapa` | POST | Public (signature header) | `x-chapa-signature` / `chapa-signature` |
 | `/cash-sessions/open` | POST | WAITER, ADMIN | Open the single global session |

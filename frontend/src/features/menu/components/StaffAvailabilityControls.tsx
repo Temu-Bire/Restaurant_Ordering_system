@@ -16,9 +16,14 @@ import { cn } from "../../../lib/cn";
 
 interface StaffAvailabilityControlsProps {
   compact?: boolean;
+  /** Waiters can view availability but only CHEF may change it. */
+  readOnly?: boolean;
 }
 
-export default function StaffAvailabilityControls({ compact = false }: StaffAvailabilityControlsProps) {
+export default function StaffAvailabilityControls({
+  compact = false,
+  readOnly = false,
+}: StaffAvailabilityControlsProps) {
   const { t } = useTranslation();
   const [items, setItems] = useState<FoodItem[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
@@ -215,33 +220,58 @@ export default function StaffAvailabilityControls({ compact = false }: StaffAvai
                 </div>
 
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={isUpdating}
-                    onClick={() => toggleAvailability(f)}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-all shadow-xs active:scale-95",
-                      f.available
-                        ? "bg-emerald-500 hover:bg-emerald-600 text-white"
-                        : "bg-rose-500 hover:bg-rose-600 text-white"
-                    )}
-                    title={f.available ? "Mark as Unavailable" : "Mark as Available"}
-                  >
-                    {f.available ? (
-                      <>
-                        <CheckCircle className="size-3" />
-                        <span>{t("active")}</span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="size-3" />
-                        <span>{t("unavailable")}</span>
-                      </>
-                    )}
-                  </button>
-                  <span className="text-[10px] text-muted">
-                    {f.available ? "Click to disable" : "Click to enable"}
-                  </span>
+                  {readOnly ? (
+                    <span
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-xs",
+                        f.available
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                          : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                      )}
+                    >
+                      {f.available ? (
+                        <>
+                          <CheckCircle className="size-3" />
+                          <span>{t("active")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="size-3" />
+                          <span>{t("unavailable")}</span>
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        onClick={() => toggleAvailability(f)}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-all shadow-xs active:scale-95",
+                          f.available
+                            ? "bg-emerald-500 hover:bg-emerald-600 text-white"
+                            : "bg-rose-500 hover:bg-rose-600 text-white"
+                        )}
+                        title={f.available ? "Mark as Unavailable" : "Mark as Available"}
+                      >
+                        {f.available ? (
+                          <>
+                            <CheckCircle className="size-3" />
+                            <span>{t("active")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="size-3" />
+                            <span>{t("unavailable")}</span>
+                          </>
+                        )}
+                      </button>
+                      <span className="text-[10px] text-muted">
+                        {f.available ? "Click to disable" : "Click to enable"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             );

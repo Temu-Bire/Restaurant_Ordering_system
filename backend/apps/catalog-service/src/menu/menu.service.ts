@@ -166,7 +166,8 @@ export class MenuService {
           ...(dto.availableQuantity !== undefined && {
             availableQuantity: dto.availableQuantity,
           }),
-          ...(dto.isAvailable !== undefined && { isAvailable: dto.isAvailable }),
+          // Availability is owned by CHEF via /menu/:id/manual-availability.
+          // The generic admin update must not change it.
         },
         include: { category: true },
       });

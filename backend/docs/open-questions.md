@@ -56,5 +56,5 @@ Reports are `ADMIN`-only except `GET /reports/dashboard/staff` (ADMIN/WAITER/CHE
 
 - `POST /orders/cleanup-holds` (WAITER) cancels expired pending dine-in orders, releasing their reserved stock, table occupancy and order-linked reservation.
 - Chef dashboard and `/chef/tickets` read from the Kitchen ticket API; `/chef/tickets` filters by station using the read-only `/stations` list (station management is intentionally not exposed in the UI).
-- Orphan DB schemas from removed services (`inventory`, `engagement`, `workforce`) can be dropped manually on long-lived databases (see schema-split.md).
+- Orphan DB schemas from removed services (`inventory`, `engagement`, `workforce`) and abandoned migration schemas (`kitchen_mig`, `payment_mig`, `reporting_mig`) can be dropped with `node backend/scripts/drop-orphan-schemas.mjs --yes` (see schema-split.md). Derived reporting data can be cleared with `node backend/scripts/reset-reporting.mjs --yes`.
 - Redis is used by Catalog service only, as an optional menu/categories cache (`REDIS_URL`); when unset or unreachable the service works without caching. The infra compose file already runs Redis on 6379.

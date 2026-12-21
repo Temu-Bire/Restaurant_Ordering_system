@@ -617,7 +617,7 @@ export default function CartPage() {
               }
               onClick={handleReviewClick}
             >
-              Review & Pay with Chapa
+              Proceed with Chapa
             </Button>
           </Card>
         </div>
@@ -728,7 +728,7 @@ export default function CartPage() {
                 Back to Edit
               </Button>
               <Button disabled={submitting} onClick={handleProceedToPayment} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                {submitting ? "Initiating..." : "Proceed to Pay with Chapa"}
+                {submitting ? "Initiating..." : "Proceed with Chapa"}
               </Button>
             </div>
           </div>

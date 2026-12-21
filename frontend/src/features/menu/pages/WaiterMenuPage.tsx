@@ -7,9 +7,9 @@ export default function WaiterMenuPage() {
     <>
       <PageHeader
         title="Menu & Availability"
-        description="View available dishes for customer orders"
+        description="View available dishes for customer orders. Availability is updated by the chef."
       />
-      <StaffAvailabilityControls />
+      <StaffAvailabilityControls readOnly />
       <StaffDishFeedbackCard />
     </>
   );

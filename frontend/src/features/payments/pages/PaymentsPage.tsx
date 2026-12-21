@@ -15,6 +15,7 @@ import Badge from "../../../shared/components/ui/Badge";
 import Button from "../../../shared/components/ui/Button";
 import Card from "../../../shared/components/ui/Card";
 import DataTable, { type Column } from "../../../shared/components/ui/DataTable";
+import FilterTabs from "../../../shared/components/ui/FilterTabs";
 import Modal from "../../../shared/components/ui/Modal";
 import StatCard from "../../../shared/components/ui/StatCard";
 import RecordPaymentForm, { type PaymentInput } from "../components/PaymentForm";
@@ -27,6 +28,8 @@ import type { Order } from "../../orders/types";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
+
+type PaymentStatusFilter = "all" | "paid" | "pending" | "failed" | "refunded";
 
 function matchesOrder(p: Payment, o: Order): boolean {
   if (o.uuid && p.orderId === o.uuid) return true;
@@ -55,6 +58,9 @@ export default function PaymentsPage({
   const [refundReason, setRefundReason] = useState("Customer request");
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundError, setRefundError] = useState("");
+  const [statusFilter, setStatusFilter] = useState<PaymentStatusFilter>("all");
+  const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethod>("all");
+  const [search, setSearch] = useState("");
 
   const loadAll = useCallback(async () => {
     try {
@@ -96,6 +102,60 @@ export default function PaymentsPage({
     if (matched) return `#${matched.id}`;
     return `#${p.orderId.slice(0, 8)}`;
   };
+
+  const statusOf = (p: Payment) =>
+    String(p.status ?? (p.paid ? "PAID" : "PENDING")).toUpperCase();
+
+  const matchesStatus = (p: Payment) => {
+    const status = statusOf(p);
+    switch (statusFilter) {
+      case "paid":
+        return p.paid || status === "PAID";
+      case "pending":
+        return !p.paid && (status === "PENDING" || status === "UNPAID");
+      case "failed":
+        return status === "FAILED" || status === "EXPIRED";
+      case "refunded":
+        return status === "REFUNDED";
+      default:
+        return true;
+    }
+  };
+
+  const q = search.trim().replace(/^#/, "").toLowerCase();
+  const filtered = list.filter((p) => {
+    const matchesMethod = methodFilter === "all" || p.method === methodFilter;
+    const haystack = [
+      p.receipt ?? "",
+      displayOrderCode(p),
+      p.orderId,
+      p.orderNumber != null ? String(p.orderNumber) : "",
+      formatCurrency(p.amount),
+      PAYMENT_LABEL[p.method] ?? p.method,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return matchesStatus(p) && matchesMethod && (q === "" || haystack.includes(q));
+  });
+
+  const statusCounts = {
+    all: list.length,
+    paid: list.filter((p) => p.paid || statusOf(p) === "PAID").length,
+    pending: list.filter(
+      (p) => !p.paid && ["PENDING", "UNPAID"].includes(statusOf(p))
+    ).length,
+    failed: list.filter((p) => ["FAILED", "EXPIRED"].includes(statusOf(p))).length,
+    refunded: list.filter((p) => statusOf(p) === "REFUNDED").length,
+  };
+
+  const hasActiveFilters =
+    statusFilter !== "all" || methodFilter !== "all" || search.trim() !== "";
+
+  function clearFilters() {
+    setStatusFilter("all");
+    setMethodFilter("all");
+    setSearch("");
+  }
 
   async function record(input: PaymentInput) {
     setErrorMessage("");
@@ -247,15 +307,17 @@ export default function PaymentsPage({
     <Card className="rounded-2xl shadow-xs overflow-hidden">
       {loading ? (
         <p className="py-10 text-center text-sm text-muted">{t("loading")}</p>
-      ) : list.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <p className="py-10 text-center text-xs font-medium text-muted">
-          No payment records yet.
+          {list.length === 0
+            ? "No payment records yet."
+            : "No payments match these filters."}
         </p>
       ) : (
         <>
           {/* Stacked mobile cards avoid a cramped horizontal table on phones */}
           <div className="divide-y divide-border md:hidden">
-            {list.map((p) => (
+            {filtered.map((p) => (
               <div key={p.id} className="space-y-2 p-3.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -281,7 +343,7 @@ export default function PaymentsPage({
           <div className="hidden md:block">
             <DataTable
               columns={columns}
-              data={list}
+              data={filtered}
               getRowKey={(p) => p.id}
               emptyMessage="No payment records yet."
             />
@@ -361,6 +423,57 @@ export default function PaymentsPage({
           icon={<Smartphone className="size-6" />}
           tone="purple"
         />
+      </div>
+
+      <div className="mb-4 rounded-2xl border border-border bg-surface p-3.5 shadow-xs">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div className="overflow-x-auto pb-1">
+            <FilterTabs<PaymentStatusFilter>
+              value={statusFilter}
+              onChange={setStatusFilter}
+              tabs={[
+                { value: "all", label: "All", count: statusCounts.all },
+                { value: "paid", label: "Paid", count: statusCounts.paid },
+                { value: "pending", label: "Pending", count: statusCounts.pending },
+                { value: "failed", label: "Failed", count: statusCounts.failed },
+                { value: "refunded", label: "Refunded", count: statusCounts.refunded },
+              ]}
+            />
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <select
+              value={methodFilter}
+              onChange={(e) =>
+                setMethodFilter(e.target.value as "all" | PaymentMethod)
+              }
+              aria-label="Filter by payment method"
+              className="rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+            >
+              <option value="all">All methods</option>
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
+              <option value="mobile">Mobile (Chapa)</option>
+            </select>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search receipt, order, amount..."
+              aria-label="Search payments"
+              className="w-full rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-foreground placeholder:text-muted focus:outline-hidden focus:ring-1 focus:ring-primary sm:w-56"
+            />
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:text-foreground"
+              >
+                <X className="size-3.5" />
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {role === "staff" ? (

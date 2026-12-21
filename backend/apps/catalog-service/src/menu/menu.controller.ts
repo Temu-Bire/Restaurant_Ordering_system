@@ -86,7 +86,7 @@ export class MenuController {
   }
 
   @ApiBearerAuth()
-  @Roles(RoleEnum.ADMIN, RoleEnum.WAITER, RoleEnum.CHEF)
+  @Roles(RoleEnum.CHEF)
   @Patch(':id/manual-availability')
   setManualAvailability(
     @Param('id', ParseUUIDPipe) id: string,

@@ -117,6 +117,23 @@ Frontend only: `npm.cmd run dev --prefix frontend` → http://localhost:5173
 used when Chapa verification is unavailable in `TEST`. Without a valid Chapa key the
 gateway falls back to the same in-app test checkout. Keep this `false` in production.
 
+## Maintenance scripts
+
+Both scripts use the shared database and are safe to re-run. They only touch
+bookkeeping/aggregate data, never the order, payment, or catalog source tables.
+
+```powershell
+# Empty the reporting snapshot (DailySales, BranchSales, statistics, Inbox/Outbox)
+node backend/scripts/reset-reporting.mjs --yes
+
+# Drop schemas left by removed services and abandoned migration folders
+node backend/scripts/drop-orphan-schemas.mjs --yes
+```
+
+Reporting is event-driven, so after a reset the dashboards stay empty until new
+orders/payments produce events. See `backend/docs/schema-split.md` for the list of
+orphan schemas and why they exist.
+
 ## Verify
 
 ```powershell
@@ -160,8 +177,11 @@ running stack, then point `VITE_API_GATEWAY_URL` at it.
   wrong `INTERNAL_API_TOKEN`; all services must share the same value.
 - **Notifications never arrive** — check `RABBITMQ_URL`, the notification service health
   at `http://localhost:3019/api/health`, and that the gateway forwards `/socket.io`.
-- **Stale `inventory`/`engagement`/`workforce` schemas in the DB** — harmless leftovers
-  from removed services; drop them manually if desired (see `backend/docs/schema-split.md`).
+- **Stale `inventory`/`engagement`/`workforce`/`*_mig` schemas in the DB** — harmless
+  leftovers from removed services and abandoned migration folders; remove them with
+  `node backend/scripts/drop-orphan-schemas.mjs --yes` (see `backend/docs/schema-split.md`).
+- **Reporting dashboard shows numbers from an earlier test run** — reset the derived
+  snapshot with `node backend/scripts/reset-reporting.mjs --yes`; new events repopulate it.
 
 ## Known gaps
 

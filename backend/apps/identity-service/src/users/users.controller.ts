@@ -17,11 +17,13 @@ import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserQueryDto } from './dto/user-query.dto.js';
 import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
+import { RolesGuard } from '@app/common/auth/roles.guard.js';
 import { Role } from '@app/contracts/roles.js';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
 import type { JwtPayload } from '@app/contracts/roles.js';
 
 @Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

@@ -1,6 +1,7 @@
 import { Module, OnModuleInit, Logger } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from '@app/common/auth/jwt-auth.guard.js';
+import { RolesGuard } from '@app/common/auth/roles.guard.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CommonModule } from '@app/common/common.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -27,7 +28,11 @@ import { PaymentServiceService } from './payment-service.service.js';
     EventsModule,
   ],
   controllers: [PaymentServiceController],
-  providers: [PaymentServiceService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
+  providers: [
+    PaymentServiceService,
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
 })
 export class PaymentServiceModule implements OnModuleInit {
   private readonly logger = new Logger(PaymentServiceModule.name);
