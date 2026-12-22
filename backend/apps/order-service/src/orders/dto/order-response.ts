@@ -21,6 +21,10 @@ export interface OrderItemLineResponse {
   quantity: number;
   unitPrice: string;
   lineTotal: string;
+  /** Fulfillment type snapshot: PREPARED (kitchen) or READY_TO_SERVE (waiter). */
+  fulfillmentType?: string;
+  /** Item-level fulfillment status: PENDING, PREPARING, READY, SERVED, CANCELLED. */
+  status?: string;
 }
 
 export interface OrderPaymentResponse {
@@ -121,6 +125,8 @@ export const toOrderResponse = (order: OrderRecord): OrderResponse => {
       lineTotal: item.unitPrice
         ? new Prisma.Decimal(item.unitPrice).mul(item.quantity).toString()
         : '0',
+      fulfillmentType: item.fulfillmentType,
+      status: item.status,
     })),
     handover: order.handoverAt
       ? {

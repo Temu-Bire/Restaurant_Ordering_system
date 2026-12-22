@@ -13,6 +13,19 @@ datasource db {
 // Tables, reservations and delivery settings live in catalog-service.
 // ============================================================================
 
+enum OrderItemStatus {
+  PENDING
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum FulfillmentType {
+  PREPARED
+  READY_TO_SERVE
+}
+
 enum OrderStatus {
   PENDING
   CONFIRMED
@@ -68,6 +81,9 @@ model Order {
   handoverNotes       String?
   handoverStaffId     String?
   paymentId           String?          @unique
+  /** Set once ready-to-serve stock has been deducted for this order so duplicate
+   *  payment/kitchen events never deduct twice. */
+  stockDeducted       Boolean          @default(false)
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
@@ -87,10 +103,17 @@ model OrderItem {
   name      String
   unitPrice Decimal @db.Decimal(10, 2)
   quantity  Int
+  /** Fulfillment type snapshot at order time so future product changes do not
+   *  affect existing orders. */
+  fulfillmentType FulfillmentType @default(PREPARED)
+  /** Item-level fulfillment status tracked through the waiter serving workflow. */
+  status    OrderItemStatus @default(PENDING)
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([foodId])
+  @@index([status])
+  @@index([fulfillmentType])
 }
 
 // ============================================================================

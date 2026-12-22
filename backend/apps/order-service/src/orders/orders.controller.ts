@@ -137,6 +137,17 @@ export class OrdersController {
     return this.lifecycle.handover(id, toActor(user), dto, authorization);
   }
 
+  @Roles(Role.WAITER)
+  @Patch(':id/items/:itemId/serve')
+  serveItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: JwtPayload,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.lifecycle.serveItem(id, itemId, toActor(user), correlationId || user.sub);
+  }
+
   @Roles(Role.CUSTOMER, Role.WAITER)
   @Post(':id/cancel')
   cancel(

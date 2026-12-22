@@ -34,9 +34,14 @@ model Food {
   updatedAt         DateTime @updatedAt
   category          Category @relation(fields: [categoryId], references: [id])
   reviews           Review[]
+  /** How this product is fulfilled: PREPARED (kitchen) or READY_TO_SERVE (waiter,
+   *  bypasses kitchen). Independent of product category. Existing products default
+   *  to PREPARED for backward compatibility. */
+  fulfillmentType   FulfillmentType @default(PREPARED)
 
   @@index([categoryId])
   @@index([isAvailable])
+  @@index([fulfillmentType])
 }
 
 model Ingredient {
@@ -193,6 +198,11 @@ enum StockMovementType {
   ADJUSTMENT
   COUNT
   WASTE
+}
+
+enum FulfillmentType {
+  PREPARED
+  READY_TO_SERVE
 }
 
 // ============================================================================

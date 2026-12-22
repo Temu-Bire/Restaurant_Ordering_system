@@ -18,11 +18,14 @@ interface StaffAvailabilityControlsProps {
   compact?: boolean;
   /** Waiters can view availability but only CHEF may change it. */
   readOnly?: boolean;
+  /** When set, only products of this fulfillment type are shown. */
+  fulfillmentType?: 'PREPARED' | 'READY_TO_SERVE';
 }
 
 export default function StaffAvailabilityControls({
   compact = false,
   readOnly = false,
+  fulfillmentType,
 }: StaffAvailabilityControlsProps) {
   const { t } = useTranslation();
   const [items, setItems] = useState<FoodItem[]>([]);
@@ -105,8 +108,10 @@ export default function StaffAvailabilityControls({
       availabilityFilter === "all" ||
       (availabilityFilter === "available" && f.available) ||
       (availabilityFilter === "unavailable" && !f.available);
+    const matchesFulfillment =
+      !fulfillmentType || f.fulfillmentType === fulfillmentType;
     const matchesSearch = f.name.toLowerCase().includes(q);
-    return matchesCategory && matchesAvailability && matchesSearch;
+    return matchesCategory && matchesAvailability && matchesFulfillment && matchesSearch;
   });
 
   const availableCount = items.filter((f) => f.available).length;

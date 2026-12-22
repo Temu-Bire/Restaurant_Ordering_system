@@ -15,6 +15,8 @@ export interface FoodItem {
   imageUrl?: string | null;
   rating?: number;
   reviewCount?: number;
+  /** Fulfillment type: PREPARED (kitchen) or READY_TO_SERVE (waiter). */
+  fulfillmentType?: 'PREPARED' | 'READY_TO_SERVE';
 }
 
 export const CATEGORIES: { value: Category; label: string }[] = [

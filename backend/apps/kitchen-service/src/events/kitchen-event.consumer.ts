@@ -13,6 +13,8 @@ interface OrderItemData {
   name: string;
   unitPrice: string;
   quantity: number;
+  /** Fulfillment type snapshot: READY_TO_SERVE items bypass the kitchen. */
+  fulfillmentType?: string;
 }
 
 interface OrderConfirmedData {
@@ -84,8 +86,20 @@ export class KitchenEventConsumer implements OnModuleInit {
       return;
     }
 
-    // Route items to stations
-    const itemsWithStations = await this.routeItemsToStations(data.items);
+    // Only PREPARED products create kitchen tasks; READY_TO_SERVE items bypass
+    // the kitchen and go straight to the waiter workflow. Orders containing no
+    // prepared products get no kitchen ticket.
+    const preparedItems = data.items.filter(
+      (i) => !i.fulfillmentType || i.fulfillmentType === 'PREPARED',
+    );
+    if (preparedItems.length === 0) {
+      this.logger.log(
+        `Order ${data.orderNumber} has no prepared items; no kitchen ticket created`,
+      );
+      return;
+    }
+
+    const itemsWithStations = await this.routeItemsToStations(preparedItems);
     const parsedTableNumber = data.tableLabel
       ? (() => {
           const match = /(\d+)/.exec(data.tableLabel);

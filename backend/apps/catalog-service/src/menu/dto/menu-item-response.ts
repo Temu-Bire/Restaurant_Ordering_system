@@ -19,6 +19,8 @@ export const toMenuItemResponse = (food: FoodWithCategory, appUrl: string) => {
     availableQuantity,
     categoryId: food.categoryId,
     category: { id: food.category.id, name: food.category.name },
+    /** How this product is fulfilled: PREPARED (kitchen) or READY_TO_SERVE (waiter). */
+    fulfillmentType: food.fulfillmentType,
     createdAt: food.createdAt,
     updatedAt: food.updatedAt,
   };
