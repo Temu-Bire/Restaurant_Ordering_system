@@ -34,6 +34,7 @@ const ReportsPage = lazy(() => import("../features/reports/pages/ReportsPage"));
 const WaiterOrdersPage = lazy(() => import("../features/orders/pages/WaiterOrdersPage"));
 const PaymentsPage = lazy(() => import("../features/payments/pages/PaymentsPage"));
 const ChefMenuPage = lazy(() => import("../features/kitchen/pages/ChefMenuPage"));
+const ChefReviewsPage = lazy(() => import("../features/kitchen/pages/ChefReviewsPage"));
 const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const WaiterTablesPage = lazy(() => import("../features/tables/pages/WaiterTablesPage"));
 const TablesPage = lazy(() => import("../features/tables/pages/TablesPage"));
@@ -86,6 +87,7 @@ const chefNav: NavItem[] = [
   { label: "Dashboard", to: PATHS.chef.dashboard },
   { label: "Kitchen Tickets", to: PATHS.chef.tickets },
   { label: "Menu", to: PATHS.chef.menu },
+  { label: "Reviews", to: PATHS.chef.reviews },
   { label: "Inventory", to: PATHS.chef.inventory },
   { label: "Profile", to: PATHS.chef.profile },
 ];
@@ -233,6 +235,7 @@ export const router = createBrowserRouter([
               { path: PATHS.chef.dashboard, element: <LazyRoute><ChefDashboardPage /></LazyRoute> },
               { path: PATHS.chef.tickets, element: <LazyRoute><ChefTicketsPage /></LazyRoute> },
               { path: PATHS.chef.menu, element: <LazyRoute><ChefMenuPage /></LazyRoute> },
+              { path: PATHS.chef.reviews, element: <LazyRoute><ChefReviewsPage /></LazyRoute> },
               { path: PATHS.chef.inventory, element: <LazyRoute><InventoryPage role="staff" /></LazyRoute> },
               { path: PATHS.chef.profile, element: <ProfilePage /> },
             ],

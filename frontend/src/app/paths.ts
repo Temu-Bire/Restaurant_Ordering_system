@@ -34,6 +34,7 @@ export const PATHS = {
     dashboard: "/chef/dashboard",
     tickets: "/chef/tickets",
     menu: "/chef/menu",
+    reviews: "/chef/reviews",
     inventory: "/chef/inventory",
     profile: "/chef/profile",
   },
