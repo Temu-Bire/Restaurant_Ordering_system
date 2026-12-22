@@ -67,6 +67,8 @@ interface RawOrderLine {
   quantity: number;
   price?: number | string;
   unitPrice?: number | string;
+  fulfillmentType?: string;
+  status?: string;
   review?: OrderLine["review"];
 }
 
@@ -174,6 +176,8 @@ export function mapApiOrderToOrder(raw: RawOrder): Order {
       name: line.name,
       quantity: line.quantity,
       price: toNumber(line.price ?? line.unitPrice),
+      fulfillmentType: line.fulfillmentType as OrderLine["fulfillmentType"],
+      status: line.status as OrderLine["status"],
       review: line.review,
     })),
     handover: raw.handover,
@@ -282,6 +286,17 @@ export async function updateOrderStatus(
 
 export async function handoverOrder(id: string, notes?: string): Promise<Order> {
   const res = await api.order.patch<RawOrder>(`/orders/${id}/handover`, { notes });
+  return mapApiOrderToOrder(res);
+}
+
+export async function serveOrderItem(
+  orderId: string,
+  itemId: string,
+): Promise<Order> {
+  const res = await api.order.patch<RawOrder>(
+    `/orders/${orderId}/items/${itemId}/serve`,
+    {},
+  );
   return mapApiOrderToOrder(res);
 }
 

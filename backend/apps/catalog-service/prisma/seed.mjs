@@ -34,6 +34,10 @@ const CATEGORIES = {
   BREAKFAST: 'aaaa0000-0000-4000-8000-000000000002',
   DRINKS: 'aaaa0000-0000-4000-8000-000000000003',
   DESSERTS: 'aaaa0000-0000-4000-8000-000000000004',
+  SOFT_DRINKS: 'aaaa0000-0000-4000-8000-000000000005',
+  ALCOHOLIC_DRINKS: 'aaaa0000-0000-4000-8000-000000000006',
+  BEVERAGES: 'aaaa0000-0000-4000-8000-000000000007',
+  SNACKS: 'aaaa0000-0000-4000-8000-000000000008',
 };
 
 const FOODS = {
@@ -45,6 +49,11 @@ const FOODS = {
   MANGO_JUICE: 'f0000000-0000-4000-8000-000000000006',
   BAKLAVA: 'f0000000-0000-4000-8000-000000000007',
   RICE_PUDDING: 'f0000000-0000-4000-8000-000000000008',
+  COCA_COLA: 'f0000000-0000-4000-8000-000000000009',
+  BEER: 'f0000000-0000-4000-8000-000000000010',
+  WATER: 'f0000000-0000-4000-8000-000000000011',
+  PACKAGED_CHIPS: 'f0000000-0000-4000-8000-000000000012',
+  FRESH_JUICE: 'f0000000-0000-4000-8000-000000000013',
 };
 
 const TABLES = {
@@ -116,27 +125,37 @@ async function main() {
     update: {},
   });
 
-  // Category (4)
+  // Category (8)
   const categories = [
     { id: CATEGORIES.MAINS, name: 'Mains', orderIndex: 1 },
     { id: CATEGORIES.BREAKFAST, name: 'Breakfast', orderIndex: 2 },
     { id: CATEGORIES.DRINKS, name: 'Drinks', orderIndex: 3 },
     { id: CATEGORIES.DESSERTS, name: 'Desserts', orderIndex: 4 },
+    { id: CATEGORIES.SOFT_DRINKS, name: 'Soft Drinks', orderIndex: 5 },
+    { id: CATEGORIES.ALCOHOLIC_DRINKS, name: 'Alcoholic Drinks', orderIndex: 6 },
+    { id: CATEGORIES.BEVERAGES, name: 'Beverages', orderIndex: 7 },
+    { id: CATEGORIES.SNACKS, name: 'Snacks', orderIndex: 8 },
   ];
   for (const category of categories) {
     await prisma.category.upsert({ where: { id: category.id }, create: category, update: category });
   }
 
-  // Food (8) — availableQuantity null means unlimited.
+  // Food (13) — availableQuantity null means unlimited.
   const foods = [
-    { id: FOODS.DORO_WAT, name: 'Doro Wat', description: 'Slow-cooked spicy chicken stew with egg.', price: '450.00', categoryId: CATEGORIES.MAINS, availableQuantity: null },
-    { id: FOODS.TIBS, name: 'Sizzling Tibs', description: 'Sizzling beef tibs with onions and rosemary.', price: '520.00', categoryId: CATEGORIES.MAINS, availableQuantity: 20 },
-    { id: FOODS.FUL, name: 'Ful Medames', description: 'Fava bean stew with berbere and oil.', price: '180.00', categoryId: CATEGORIES.BREAKFAST, availableQuantity: null },
-    { id: FOODS.KINCHE, name: 'Kinche', description: 'Cracked wheat with spiced butter.', price: '160.00', categoryId: CATEGORIES.BREAKFAST, availableQuantity: 0 },
-    { id: FOODS.BUNA, name: 'Ethiopian Coffee (Buna)', description: 'Traditional jebena coffee.', price: '60.00', categoryId: CATEGORIES.DRINKS, availableQuantity: null },
-    { id: FOODS.MANGO_JUICE, name: 'Fresh Mango Juice', description: 'Freshly blended mango juice.', price: '120.00', categoryId: CATEGORIES.DRINKS, availableQuantity: 15 },
-    { id: FOODS.BAKLAVA, name: 'Baklava', description: 'Honey and pistachio baklava.', price: '150.00', categoryId: CATEGORIES.DESSERTS, availableQuantity: 10 },
-    { id: FOODS.RICE_PUDDING, name: 'Rice Pudding', description: 'Creamy spiced rice pudding.', price: '130.00', categoryId: CATEGORIES.DESSERTS, availableQuantity: null },
+    { id: FOODS.DORO_WAT, name: 'Doro Wat', description: 'Slow-cooked spicy chicken stew with egg.', price: '450.00', categoryId: CATEGORIES.MAINS, availableQuantity: null, fulfillmentType: 'PREPARED' },
+    { id: FOODS.TIBS, name: 'Sizzling Tibs', description: 'Sizzling beef tibs with onions and rosemary.', price: '520.00', categoryId: CATEGORIES.MAINS, availableQuantity: 20, fulfillmentType: 'PREPARED' },
+    { id: FOODS.FUL, name: 'Ful Medames', description: 'Fava bean stew with berbere and oil.', price: '180.00', categoryId: CATEGORIES.BREAKFAST, availableQuantity: null, fulfillmentType: 'PREPARED' },
+    { id: FOODS.KINCHE, name: 'Kinche', description: 'Cracked wheat with spiced butter.', price: '160.00', categoryId: CATEGORIES.BREAKFAST, availableQuantity: 0, fulfillmentType: 'PREPARED' },
+    { id: FOODS.BUNA, name: 'Ethiopian Coffee (Buna)', description: 'Traditional jebena coffee.', price: '60.00', categoryId: CATEGORIES.DRINKS, availableQuantity: null, fulfillmentType: 'PREPARED' },
+    { id: FOODS.MANGO_JUICE, name: 'Fresh Mango Juice', description: 'Freshly blended mango juice.', price: '120.00', categoryId: CATEGORIES.DRINKS, availableQuantity: 15, fulfillmentType: 'PREPARED' },
+    { id: FOODS.BAKLAVA, name: 'Baklava', description: 'Honey and pistachio baklava.', price: '150.00', categoryId: CATEGORIES.DESSERTS, availableQuantity: 10, fulfillmentType: 'PREPARED' },
+    { id: FOODS.RICE_PUDDING, name: 'Rice Pudding', description: 'Creamy spiced rice pudding.', price: '130.00', categoryId: CATEGORIES.DESSERTS, availableQuantity: null, fulfillmentType: 'PREPARED' },
+    // Ready-to-serve products (bypass kitchen preparation)
+    { id: FOODS.COCA_COLA, name: 'Coca-Cola', description: 'Chilled soft drink.', price: '40.00', categoryId: CATEGORIES.SOFT_DRINKS, availableQuantity: 50, fulfillmentType: 'READY_TO_SERVE' },
+    { id: FOODS.BEER, name: 'Beer', description: 'Cold bottled beer.', price: '80.00', categoryId: CATEGORIES.ALCOHOLIC_DRINKS, availableQuantity: 30, fulfillmentType: 'READY_TO_SERVE' },
+    { id: FOODS.WATER, name: 'Bottled Water', description: 'Still bottled water.', price: '25.00', categoryId: CATEGORIES.BEVERAGES, availableQuantity: 60, fulfillmentType: 'READY_TO_SERVE' },
+    { id: FOODS.PACKAGED_CHIPS, name: 'Packaged Chips', description: 'Ready-to-eat packaged chips.', price: '35.00', categoryId: CATEGORIES.SNACKS, availableQuantity: 40, fulfillmentType: 'READY_TO_SERVE' },
+    { id: FOODS.FRESH_JUICE, name: 'Fresh Juice', description: 'Freshly squeezed juice (prepared to order).', price: '70.00', categoryId: CATEGORIES.BEVERAGES, availableQuantity: 20, fulfillmentType: 'PREPARED' },
   ];
   for (const food of foods) {
     await prisma.food.upsert({ where: { id: food.id }, create: food, update: food });
@@ -236,7 +255,7 @@ async function main() {
     });
   }
 
-  console.log('Catalog seed complete: Settings 1, Category 4, Food 8, Ingredient 6, StockMovement 6, RestaurantTable 6, Reservation 3, Review 2');
+  console.log('Catalog seed complete: Settings 1, Category 8, Food 13, Ingredient 6, StockMovement 6, RestaurantTable 6, Reservation 3, Review 2');
 }
 
 main()

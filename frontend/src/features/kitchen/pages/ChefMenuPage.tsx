@@ -9,7 +9,7 @@ export default function ChefMenuPage() {
         title="Menu & Availability"
         description="Mark dishes as Available or Unavailable in real-time"
       />
-      <StaffAvailabilityControls />
+      <StaffAvailabilityControls fulfillmentType="PREPARED" />
       <StaffDishFeedbackCard />
     </>
   );

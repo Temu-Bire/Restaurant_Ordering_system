@@ -27,6 +27,10 @@ export interface OrderLine {
   name: string;
   quantity: number;
   price: number;
+  /** Fulfillment type snapshot: PREPARED (kitchen) or READY_TO_SERVE (waiter). */
+  fulfillmentType?: 'PREPARED' | 'READY_TO_SERVE';
+  /** Item-level fulfillment status: pending, preparing, ready, served, cancelled. */
+  status?: string;
   review?: {
     id: string;
     rating: number;

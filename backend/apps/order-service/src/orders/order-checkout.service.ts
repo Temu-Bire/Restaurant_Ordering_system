@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client-order';
-import { OrderStatus, OrderType } from '@prisma/client-order';
+import { OrderStatus, OrderType, FulfillmentType } from '@prisma/client-order';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogClient } from '../clients/catalog-client.js';
 import { IdentityClient } from '../clients/identity-client.js';
@@ -81,6 +81,7 @@ export class OrderCheckoutService {
       quantity: number;
       categoryId?: string;
       categoryName?: string;
+      fulfillmentType: FulfillmentType;
     }[] = [];
     let subtotal = new Prisma.Decimal(0);
 
@@ -98,6 +99,7 @@ export class OrderCheckoutService {
         quantity: item.quantity,
         categoryId: price.categoryId,
         categoryName: price.categoryName,
+        fulfillmentType: (price.fulfillmentType ?? 'PREPARED') as FulfillmentType,
       });
     }
 
@@ -269,6 +271,8 @@ export class OrderCheckoutService {
                 name: line.name,
                 unitPrice: line.unitPrice,
                 quantity: line.quantity,
+                fulfillmentType: line.fulfillmentType ?? 'PREPARED',
+                status: 'PENDING',
               })),
             },
           },
@@ -372,6 +376,7 @@ export class OrderCheckoutService {
         quantity: line.quantity,
         categoryId: line.categoryId,
         categoryName: line.categoryName,
+        fulfillmentType: line.fulfillmentType,
       })),
     };
   }

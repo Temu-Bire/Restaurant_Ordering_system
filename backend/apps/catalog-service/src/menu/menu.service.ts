@@ -116,6 +116,7 @@ export class MenuService {
           isAvailable: dto.isAvailable ?? true,
           availableQuantity:
             dto.availableQuantity === undefined ? null : dto.availableQuantity,
+          fulfillmentType: dto.fulfillmentType ?? 'PREPARED',
           imagePath: dto.imageUrl,
         },
         include: { category: true },
@@ -132,6 +133,7 @@ export class MenuService {
           imagePath: food.imagePath,
           isAvailable: food.isAvailable,
           categoryId: food.categoryId,
+          fulfillmentType: food.fulfillmentType,
         },
         occurredAt: new Date().toISOString(),
         correlationId: actorId,
@@ -166,6 +168,9 @@ export class MenuService {
           ...(dto.availableQuantity !== undefined && {
             availableQuantity: dto.availableQuantity,
           }),
+          ...(dto.fulfillmentType !== undefined && {
+            fulfillmentType: dto.fulfillmentType,
+          }),
           // Availability is owned by CHEF via /menu/:id/manual-availability.
           // The generic admin update must not change it.
         },
@@ -181,6 +186,9 @@ export class MenuService {
           ...(dto.description !== undefined && { description: dto.description }),
           ...(dto.price !== undefined && { price: food.price.toString() }),
           ...(dto.categoryId !== undefined && { categoryId: dto.categoryId }),
+          ...(dto.fulfillmentType !== undefined && {
+            fulfillmentType: dto.fulfillmentType,
+          }),
         },
         occurredAt: new Date().toISOString(),
         correlationId: actorId,

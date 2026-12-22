@@ -5,6 +5,7 @@ import Badge from "../../../shared/components/ui/Badge";
 import Button from "../../../shared/components/ui/Button";
 import Modal from "../../../shared/components/ui/Modal";
 import Select from "../../../shared/components/ui/Select";
+import type { BadgeVariant } from "../../../shared/components/ui/Badge";
 import { cn } from "../../../lib/cn";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
@@ -16,6 +17,7 @@ import {
   statusOptions as allStatusOptions,
   statusOptionsForRole,
   type Order,
+  type OrderLine,
   type OrderStatus,
 } from "../types";
 import { handoverOrder } from "../api/ordersApi";
@@ -28,6 +30,10 @@ interface OrderDetailsModalProps {
   onClose: () => void;
   onSave?: (id: string, status: OrderStatus) => void;
   onOrderUpdated?: (updated: Order) => void;
+  /** Waiter: mark a single order item as served. */
+  onServeItem?: (orderId: string, itemId: string) => void;
+  /** Waiter: complete the order once every item is served. */
+  onCompleteOrder?: (orderId: string) => void;
 }
 
 const GRADIENTS = [
@@ -49,9 +55,12 @@ export default function OrderDetailsModal({
   onClose,
   onSave,
   onOrderUpdated,
+  onServeItem,
+  onCompleteOrder,
 }: OrderDetailsModalProps) {
   const [status, setStatus] = useState<OrderStatus>(order.status);
   const [saving, setSaving] = useState(false);
+  const [servingItem, setServingItem] = useState<string | null>(null);
   const [handoverNotes, setHandoverNotes] = useState("");
   const [handoverError, setHandoverError] = useState("");
 
@@ -92,6 +101,33 @@ export default function OrderDetailsModal({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleServeItem(item: OrderLine) {
+    if (!onServeItem) return;
+    if (item.status === "served") return;
+    setServingItem(item.id ?? null);
+    try {
+      await onServeItem(order.id, item.id!);
+      const updated = order.lines.map((l) =>
+        l.id === item.id ? { ...l, status: "served" } : l,
+      );
+      // Optimistically reflect completion if every item is now served.
+      const allServed = updated.every((l) => l.status === "served");
+      if (allServed && onCompleteOrder) {
+        await onCompleteOrder(order.id);
+        if (onOrderUpdated) {
+          onOrderUpdated({ ...order, status: "completed" });
+        }
+        setStatus("completed");
+      }
+    } finally {
+      setServingItem(null);
+    }
+  }
+
+  function allItemsServed() {
+    return order.lines.length > 0 && order.lines.every((l) => l.status === "served");
   }
 
   async function handleSaveStatus() {
@@ -276,21 +312,59 @@ export default function OrderDetailsModal({
           <ul className="divide-y divide-border max-h-48 overflow-y-auto pr-1">
             {order.lines.map((line, idx) => {
               const gradient = getGradient(line.name);
+              const isServed = line.status === "served";
+              const isWaiter = actorRole === "WAITER" && !readOnly;
+              const readyToServe = line.fulfillmentType === "READY_TO_SERVE";
               return (
                 <li key={`${line.name}-${idx}`} className="flex items-center gap-3 py-2.5">
                   <div className={cn("size-8 shrink-0 rounded-lg bg-gradient-to-br", gradient)} />
-                  <span className="flex-1 text-[13px] font-bold text-foreground truncate">
-                    {line.name}
-                  </span>
-                  {line.review && (
-                    <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
-                      ★ {line.review.rating}
-                    </span>
-                  )}
-                  <span className="text-[13px] text-muted">×{line.quantity}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13px] font-bold text-foreground truncate">{line.name}</span>
+                      {readyToServe ? (
+                        <Badge variant="neutral" className="text-[10px]">
+                          Ready-to-serve
+                        </Badge>
+                      ) : (
+                        <Badge variant="preparing" className="text-[10px]">
+                          Prepared
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-muted">
+                      <span>×{line.quantity}</span>
+                      <span className="hidden sm:inline">·</span>
+                      <span>
+                        {line.status ? (
+                          <Badge
+                            variant={(line.status as BadgeVariant) ?? "pending"}
+                            className="text-[10px]"
+                          >
+                            {line.status}
+                          </Badge>
+                        ) : (
+                          <span>pending</span>
+                        )}
+                      </span>
+                    </div>
+                    {line.review && (
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                        ★ {line.review.rating}
+                      </span>
+                    )}
+                  </div>
                   <span className="w-20 text-right text-[13px] font-bold text-foreground font-mono">
                     {formatCurrency(line.price * line.quantity)}
                   </span>
+                  {isWaiter && !isServed && (
+                    <Button
+                      size="sm"
+                      disabled={servingItem === line.id}
+                      onClick={() => handleServeItem(line)}
+                    >
+                      {servingItem === line.id ? "Serving…" : "Mark Served"}
+                    </Button>
+                  )}
                 </li>
               );
             })}
@@ -384,6 +458,14 @@ export default function OrderDetailsModal({
                 (order.status === "served" || order.status === "picked_up" || order.status === "delivered") && (
                   <Button size="sm" onClick={() => handleQuickAdvance("completed")} disabled={saving}>
                     Mark Completed
+                  </Button>
+                )}
+              {actorRole === "WAITER" &&
+                !readOnly &&
+                allItemsServed() &&
+                order.status !== "completed" && (
+                  <Button size="sm" onClick={() => onCompleteOrder?.(order.id)} disabled={saving}>
+                    Complete Order
                   </Button>
                 )}
             </div>

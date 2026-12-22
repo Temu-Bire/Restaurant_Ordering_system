@@ -18,7 +18,7 @@ import {
   type Order,
   type OrderStatus,
 } from "../types";
-import { listOrders, updateOrderStatus } from "../api/ordersApi";
+import { listOrders, updateOrderStatus, serveOrderItem } from "../api/ordersApi";
 import { useTranslation } from "../../../shared/hooks/useTranslation";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { formatTimeAgo } from "../../../shared/utils/formatTimeAgo";
@@ -269,6 +269,10 @@ export default function OrdersPage({
               actorRole={role === "admin" ? "ADMIN" : "WAITER"}
               onClose={() => setSelected(null)}
               onSave={role === "staff" ? updateStatus : undefined}
+              onServeItem={role === "staff" ? serveOrderItem : undefined}
+              onCompleteOrder={
+                role === "staff" ? (id: string) => updateOrderStatus(id, "completed") : undefined
+              }
               onOrderUpdated={(updated) => {
                 setList((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
                 setSelected(updated);

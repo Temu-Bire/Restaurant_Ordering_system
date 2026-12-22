@@ -22,6 +22,9 @@ interface SnapshotFood {
   isAvailable: boolean;
   categoryId?: string;
   categoryName?: string;
+  /** Fulfillment type snapshot so order items can be routed without re-calling
+   *  the catalog (PREPARED = kitchen, READY_TO_SERVE = waiter). */
+  fulfillmentType?: string;
 }
 
 interface SnapshotSettings {
@@ -144,6 +147,7 @@ export class CatalogClient implements OnModuleInit {
     isAvailable: boolean;
     categoryId?: string;
     categoryName?: string;
+    fulfillmentType?: string;
     source: 'catalog' | 'snapshot';
   }> {
     const menuItem = await this.fetchJson<{
@@ -153,6 +157,7 @@ export class CatalogClient implements OnModuleInit {
       isAvailable: boolean;
       categoryId?: string;
       category?: { id: string; name: string };
+      fulfillmentType?: string;
     }>(`/menu/${foodId}`);
 
     if (menuItem) {
@@ -165,6 +170,7 @@ export class CatalogClient implements OnModuleInit {
         isAvailable: menuItem.isAvailable,
         categoryId,
         categoryName,
+        fulfillmentType: menuItem.fulfillmentType,
       };
       this.foodCache.set(foodId, snapshot);
       return {
@@ -174,6 +180,7 @@ export class CatalogClient implements OnModuleInit {
         isAvailable: snapshot.isAvailable,
         categoryId,
         categoryName,
+        fulfillmentType: snapshot.fulfillmentType,
         source: 'catalog',
       };
     }
@@ -187,6 +194,7 @@ export class CatalogClient implements OnModuleInit {
         isAvailable: fallback.isAvailable,
         categoryId: fallback.categoryId,
         categoryName: fallback.categoryName,
+        fulfillmentType: fallback.fulfillmentType,
         source: 'snapshot',
       };
     }

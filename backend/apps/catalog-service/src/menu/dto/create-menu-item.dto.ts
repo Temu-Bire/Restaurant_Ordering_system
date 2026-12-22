@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { FulfillmentType } from '@app/contracts/events.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -50,6 +51,13 @@ export class CreateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isAvailable?: boolean;
+
+  /**
+   * How this product is fulfilled: PREPARED (kitchen) or READY_TO_SERVE
+   * (waiter, bypasses kitchen). Defaults to PREPARED.
+   */
+  @IsOptional()
+  fulfillmentType?: FulfillmentType;
 }
 
 export class ReserveQuantityDto {

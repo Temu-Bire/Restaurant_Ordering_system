@@ -24,6 +24,7 @@ export const EVENT_NAMES = {
   ORDER_COMPLETED: 'order.completed',
   ORDER_READY: 'order.ready',
   ORDER_STATUS_CHANGED: 'order.status-changed',
+  ORDER_ITEM_SERVED: 'order.item.served',
 
   TABLE_STATUS_CHANGED: 'table.status-changed',
 
@@ -104,6 +105,9 @@ export interface OrderItemEventPayload {
   quantity: number;
   categoryId?: string;
   categoryName?: string;
+  /** Fulfillment type snapshot so consumers (kitchen, waiter) can route without
+   *  calling another service. Future product changes do not affect existing orders. */
+  fulfillmentType?: 'PREPARED' | 'READY_TO_SERVE';
 }
 
 export interface OrderPlacedPayload {
@@ -266,4 +270,28 @@ export interface KitchenTicketItemStatusChangedPayload {
   ticketItemId: string;
   status: string;
   changedAt: string;
+}
+
+export enum FulfillmentType {
+  PREPARED = 'PREPARED',
+  READY_TO_SERVE = 'READY_TO_SERVE',
+}
+
+export interface OrderItemServedPayload {
+  orderId: string;
+  orderNumber: number;
+  orderItemId: string;
+  foodId: string;
+  name: string;
+  quantity: number;
+  fulfillmentType: 'PREPARED' | 'READY_TO_SERVE';
+  servedBy: string;
+  servedAt: string;
+}
+
+export interface OrderAllItemsServedPayload {
+  orderId: string;
+  orderNumber: number;
+  customerId: string;
+  servedAt: string;
 }

@@ -27,6 +27,8 @@ export interface ApiFood {
   reviewCount?: number;
   createdAt?: string;
   updatedAt?: string;
+  /** Fulfillment type: PREPARED (kitchen) or READY_TO_SERVE (waiter). */
+  fulfillmentType?: 'PREPARED' | 'READY_TO_SERVE';
 }
 
 export interface ListFoodsParams {
@@ -120,6 +122,8 @@ export interface CreateFoodInput {
   imageUrl?: string;
   availableQuantity?: number | null;
   isAvailable?: boolean;
+  /** How this product is fulfilled: PREPARED (kitchen) or READY_TO_SERVE (waiter). */
+  fulfillmentType?: 'PREPARED' | 'READY_TO_SERVE';
 }
 
 export async function createFood(body: CreateFoodInput): Promise<ApiFood> {
@@ -196,5 +200,6 @@ export function mapApiFoodToFoodItem(
     imageUrl: resolveCatalogImageUrl(f.imageUrl),
     rating: f.rating ?? 0,
     reviewCount: f.reviewCount ?? 0,
+    fulfillmentType: f.fulfillmentType,
   };
 }

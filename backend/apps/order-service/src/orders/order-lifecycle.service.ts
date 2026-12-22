@@ -3,11 +3,11 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { OrderStatus, OrderType } from '@prisma/client-order';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { CatalogClient } from '../clients/catalog-client.js';
+import { OrderStatus, OrderType, OrderItemStatus } from '@prisma/client-order';
+import { PrismaService } from '../prisma/prisma.service.js';import { CatalogClient } from '../clients/catalog-client.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { CUSTOMER_CANCELLABLE_STATUSES } from './helpers/order-items.helper.js';
@@ -292,6 +292,7 @@ export class OrderLifecycleService {
                 name: item.name,
                 unitPrice: item.unitPrice.toString(),
                 quantity: item.quantity,
+                fulfillmentType: item.fulfillmentType,
               })),
             },
             occurredAt: new Date().toISOString(),
@@ -401,6 +402,139 @@ export class OrderLifecycleService {
     this.logger.log(`Order ${order.number} marked READY from kitchen event`);
   }
 
+  /**
+   * Waiter marks a single order item as SERVED. Idempotent: re-serving an
+   * already-SERVED item is a no-op. When every item on the order is SERVED,
+   * the order is completed.
+   */
+  async serveItem(
+    orderId: string,
+    itemId: string,
+    actor: Actor,
+    correlationId = '',
+  ): Promise<void> {
+    if (actor.role !== 'WAITER') {
+      throw new ForbiddenException('Only waiters can mark items as served');
+    }
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    const item = order.items.find((i) => i.id === itemId);
+    if (!item) {
+      throw new NotFoundException('Order item not found');
+    }
+    if (item.status === OrderItemStatus.SERVED) {
+      return; // idempotent
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.orderItem.update({
+        where: { id: itemId },
+        data: { status: OrderItemStatus.SERVED },
+      });
+
+      await this.outbox.save(
+        {
+          type: EVENT_NAMES.ORDER_ITEM_SERVED,
+          version: 1,
+          data: {
+            orderId,
+            orderNumber: order.number,
+            orderItemId: itemId,
+            foodId: item.foodId,
+            name: item.name,
+            quantity: item.quantity,
+            fulfillmentType: item.fulfillmentType,
+            servedBy: actor.id,
+            servedAt: new Date().toISOString(),
+          },
+          occurredAt: new Date().toISOString(),
+          correlationId,
+        },
+        tx,
+      );
+    });
+
+    // When every item is served, complete the order.
+    const refreshed = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (
+      refreshed &&
+      refreshed.items.length > 0 &&
+      refreshed.items.every((i) => i.status === OrderItemStatus.SERVED)
+    ) {
+      await this.completeOrder(refreshed, actor, correlationId);
+    }
+  }
+
+  /**
+   * Drive an order whose items are all served through the remaining lifecycle
+   * steps to COMPLETED. SYSTEM performs the CONFIRMED->READY step (no kitchen
+   * ticket exists for ready-to-serve-only orders); the waiter performs the
+   * SERVED->COMPLETED step.
+   */
+  private async completeOrder(
+    order: any,
+    actor: Actor,
+    correlationId = '',
+  ): Promise<void> {
+    if (
+      order.status === OrderStatus.COMPLETED ||
+      order.status === OrderStatus.CANCELLED
+    ) {
+      return;
+    }
+
+    const systemActor: Actor = { id: 'system', role: 'SYSTEM' };
+    let current: any = order;
+
+    // Ready-to-serve-only orders are CONFIRMED after payment; move them to
+    // READY (all items already ready) via SYSTEM, which is allowed for READY.
+    if (current.status === OrderStatus.CONFIRMED) {
+      current = (await this.changeStatus(
+        current.id,
+        OrderStatus.READY,
+        systemActor,
+        current,
+        { correlationId },
+        undefined,
+      )) as any;
+    }
+
+    // READY -> SERVED (waiter)
+    if (current.status === OrderStatus.READY) {
+      current = (await this.changeStatus(
+        current.id,
+        OrderStatus.SERVED,
+        actor,
+        current,
+        { correlationId },
+        undefined,
+      )) as any;
+    }
+
+    // SERVED -> COMPLETED (waiter)
+    if (current.status === OrderStatus.SERVED) {
+      await this.changeStatus(
+        current.id,
+        OrderStatus.COMPLETED,
+        actor,
+        current,
+        { correlationId },
+        undefined,
+      );
+    }
+    this.logger.log(`Order ${order.number} completed after all items served`);
+  }
+
   async changeStatus(
     id: string,
     targetStatus: OrderStatus,
@@ -460,6 +594,21 @@ export class OrderLifecycleService {
         include: orderInclude,
       });
 
+      // Ready-to-serve items become READY once the order is confirmed
+      // (payment succeeded). Prepared items stay PENDING until the chef
+      // picks them up. Idempotent: re-running is a no-op for already-READY items.
+      if (targetStatus === OrderStatus.CONFIRMED) {
+        const readyToServeItemIds = (txUpdated.items as any[])
+          .filter((item) => item.fulfillmentType === 'READY_TO_SERVE')
+          .map((item) => item.id);
+        if (readyToServeItemIds.length > 0) {
+          await tx.orderItem.updateMany({
+            where: { id: { in: readyToServeItemIds } },
+            data: { status: OrderItemStatus.READY },
+          });
+        }
+      }
+
       if (targetStatus === OrderStatus.CANCELLED) {
         cancelledItems = txUpdated.items.map((item: any) => ({
           foodId: item.foodId,
@@ -509,6 +658,7 @@ export class OrderLifecycleService {
                 name: item.name,
                 unitPrice: item.unitPrice.toString(),
                 quantity: item.quantity,
+                fulfillmentType: item.fulfillmentType,
               })),
             },
             occurredAt: new Date().toISOString(),
