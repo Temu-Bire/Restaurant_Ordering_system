@@ -287,6 +287,72 @@ export class CatalogClient implements OnModuleInit {
     }
   }
 
+  /**
+   * Deduct ready-to-serve stock at order confirmation. Atomic guard in the
+   * catalog prevents overselling; throws Conflict when stock is insufficient.
+   */
+  async deductStock(
+    foodId: string,
+    quantity: number,
+    orderId: string,
+    reason?: string,
+  ) {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const internalToken = process.env.INTERNAL_API_TOKEN;
+    if (internalToken) headers['x-internal-token'] = internalToken;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/menu/${foodId}/deduct-stock`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ quantity, orderId, reason }),
+          signal: controller.signal,
+          headers,
+        },
+      );
+      if (res.status === 409) {
+        throw new ConflictException('Insufficient stock for a ready-to-serve item');
+      }
+      if (!res.ok) {
+        throw new BadGatewayException(`Catalog deduct-stock returned ${res.status}`);
+      }
+      return await res.json().catch(() => ({}));
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  /**
+   * Restore ready-to-serve stock when an order is cancelled. Failures are
+   * logged but not thrown so a cancelled order is not left half-processed.
+   */
+  async restoreStock(
+    foodId: string,
+    quantity: number,
+    orderId: string,
+    reason?: string,
+  ) {
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const internalToken = process.env.INTERNAL_API_TOKEN;
+      if (internalToken) headers['x-internal-token'] = internalToken;
+      const res = await fetch(`${this.baseUrl}/menu/${foodId}/restore-stock`, {
+        method: 'PATCH',
+        body: JSON.stringify({ quantity, orderId, reason }),
+        headers,
+      });
+      if (!res.ok) {
+        this.logger.warn(
+          `Catalog restore-stock for ${foodId} returned ${res.status}`,
+        );
+      }
+    } catch (err: any) {
+      this.logger.warn(`Catalog restore-stock for ${foodId} failed: ${err.message}`);
+    }
+  }
+
   async getTable(tableId: string) {
     return this.fetchJson<{ id: string; name: string; seats: number }>(
       `/tables/${tableId}`,

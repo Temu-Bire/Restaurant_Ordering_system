@@ -8,13 +8,13 @@ datasource db {
 }
 
 model Category {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  isActive  Boolean  @default(true)
-  orderIndex Int     @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  foods     Food[]
+  id         String   @id @default(uuid())
+  name       String   @unique
+  isActive   Boolean  @default(true)
+  orderIndex Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  foods      Food[]
 
   @@index([name])
   @@index([isActive])
@@ -22,21 +22,24 @@ model Category {
 }
 
 model Food {
-  id                String  @id @default(uuid())
-  name              String  @unique
+  id                String          @id @default(uuid())
+  name              String          @unique
   description       String?
-  price             Decimal @db.Decimal(10, 2)
+  price             Decimal         @db.Decimal(10, 2)
   imagePath         String?
-  isAvailable       Boolean @default(true)
+  isAvailable       Boolean         @default(true)
   availableQuantity Int?
   categoryId        String
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  category          Category @relation(fields: [categoryId], references: [id])
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  category          Category        @relation(fields: [categoryId], references: [id])
   reviews           Review[]
-  /** How this product is fulfilled: PREPARED (kitchen) or READY_TO_SERVE (waiter,
-   *  bypasses kitchen). Independent of product category. Existing products default
-   *  to PREPARED for backward compatibility. */
+  stockMovements    StockMovement[]
+  /**
+   * How this product is fulfilled: PREPARED (kitchen) or READY_TO_SERVE (waiter,
+   * bypasses kitchen). Independent of product category. Existing products default
+   * to PREPARED for backward compatibility.
+   */
   fulfillmentType   FulfillmentType @default(PREPARED)
 
   @@index([categoryId])
@@ -45,16 +48,16 @@ model Food {
 }
 
 model Ingredient {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  unit      String   @default("kg")
+  id          String   @id @default(uuid())
+  name        String   @unique
+  unit        String   @default("kg")
   description String?
-  stock     Decimal  @default(0) @db.Decimal(10, 3)
-  minimum   Decimal  @default(5) @db.Decimal(10, 3)
-  unitCost  Decimal  @default(0) @db.Decimal(10, 2)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  stock       Decimal  @default(0) @db.Decimal(10, 3)
+  minimum     Decimal  @default(5) @db.Decimal(10, 3)
+  unitCost    Decimal  @default(0) @db.Decimal(10, 2)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   movements StockMovement[]
 
@@ -64,7 +67,8 @@ model Ingredient {
 
 model StockMovement {
   id               String            @id @default(uuid())
-  ingredientId     String
+  ingredientId     String?
+  foodId           String?
   type             StockMovementType
   quantityChanged  Decimal           @db.Decimal(10, 3)
   previousQuantity Decimal           @db.Decimal(10, 3)
@@ -76,9 +80,11 @@ model StockMovement {
   userName         String?
   createdAt        DateTime          @default(now())
 
-  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  ingredient Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  food       Food?       @relation(fields: [foodId], references: [id], onDelete: Cascade)
 
   @@index([ingredientId])
+  @@index([foodId])
   @@index([type])
   @@index([createdAt])
 }
@@ -235,12 +241,12 @@ model Outbox {
 // Inbox
 // ============================================================================
 model Inbox {
-  id            String   @id @default(uuid())
-  eventId       String   @unique
-  eventType     String
-  processedAt   DateTime @default(now())
+  id              String   @id @default(uuid())
+  eventId         String   @unique
+  eventType       String
+  processedAt     DateTime @default(now())
   consumerService String
-  createdAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
 
   @@index([eventId])
   @@index([eventType])

@@ -2,7 +2,9 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -23,9 +25,26 @@ import { Public } from '@app/common/auth/public.decorator.js';
 import { Roles } from '@app/common/auth/roles.decorator.js';
 import { CurrentUser } from '@app/common/auth/current-user.decorator.js';
 import { MenuService } from './menu.service.js';
-import { CreateMenuItemDto, ReserveQuantityDto } from './dto/create-menu-item.dto.js';
+import {
+  CreateMenuItemDto,
+  ReserveQuantityDto,
+} from './dto/create-menu-item.dto.js';
+import { DeductStockDto, RestoreStockDto } from './dto/deduct-stock.dto.js';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto.js';
 import { UpdateManualAvailabilityDto } from './dto/update-availability.dto.js';
+
+/**
+ * Stock deduction/restoration are internal service-to-service operations
+ * invoked by Order Service at order confirmation and cancellation. Callers
+ * must present the shared internal service token; they are not exposed to
+ * end users through the gateway.
+ */
+function assertInternalService(token?: string) {
+  const expected = process.env.INTERNAL_API_TOKEN;
+  if (!expected || token !== expected) {
+    throw new ForbiddenException('Stock operations are managed through order service');
+  }
+}
 
 @ApiTags('menu')
 @Controller('menu')
@@ -114,6 +133,28 @@ export class MenuController {
     @Body() dto: ReserveQuantityDto,
   ) {
     return this.menu.release(id, dto.quantity);
+  }
+
+  @Public()
+  @Patch(':id/deduct-stock')
+  deductStock(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeductStockDto,
+    @Headers('x-internal-token') token?: string,
+  ) {
+    assertInternalService(token);
+    return this.menu.deductStock(id, dto.quantity, dto.orderId, dto.reason);
+  }
+
+  @Public()
+  @Patch(':id/restore-stock')
+  restoreStock(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RestoreStockDto,
+    @Headers('x-internal-token') token?: string,
+  ) {
+    assertInternalService(token);
+    return this.menu.restoreStock(id, dto.quantity, dto.orderId, dto.reason);
   }
 
   @ApiBearerAuth()

@@ -230,6 +230,10 @@ export class OrderCheckoutService {
     const reserved: { foodId: string; quantity: number }[] = [];
     try {
       for (const line of lines) {
+        // Ready-to-serve stock is deducted at order confirmation (payment
+        // success), not at creation, so it is not tied up while the order is
+        // pending/unpaid. Only prepared items are reserved here.
+        if (line.fulfillmentType === 'READY_TO_SERVE') continue;
         await this.catalog.reserveQuantity(line.foodId, line.quantity);
         reserved.push({ foodId: line.foodId, quantity: line.quantity });
       }

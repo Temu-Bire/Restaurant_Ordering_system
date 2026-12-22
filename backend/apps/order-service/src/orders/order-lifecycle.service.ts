@@ -232,7 +232,10 @@ export class OrderLifecycleService {
     paymentId?: string,
     correlationId = '',
   ): Promise<void> {
-    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
     if (!order) {
       this.logger.warn(`payment.succeeded for unknown order ${orderId}`);
       return;
@@ -243,11 +246,31 @@ export class OrderLifecycleService {
 
     const shouldConfirm = order.status === OrderStatus.PENDING;
 
+    // Deduct ready-to-serve stock at order confirmation (not at creation), so
+    // stock is only tied up once payment has succeeded. The catalog guard
+    // prevents overselling between concurrent confirmations, and the
+    // stockDeducted flag plus idempotent deduction prevent double deduction on
+    // retries. Prepared items were reserved at order creation and stay reserved.
+    if (!order.stockDeducted) {
+      const readyToServeItems = (order.items ?? []).filter(
+        (item) => item.fulfillmentType === 'READY_TO_SERVE',
+      );
+      for (const item of readyToServeItems) {
+        await this.catalog.deductStock(
+          item.foodId,
+          item.quantity,
+          order.id,
+          `Order ${order.number} confirmation`,
+        );
+      }
+    }
+
     await this.prisma.$transaction(async (tx) => {
       const updated = await tx.order.update({
         where: { id: orderId },
         data: {
           paymentStatus: 'PAID',
+          stockDeducted: true,
           ...(paymentId ? { paymentId } : {}),
           ...(shouldConfirm ? { status: OrderStatus.CONFIRMED, heldUntil: null } : {}),
         },
@@ -768,6 +791,21 @@ export class OrderLifecycleService {
     if (targetStatus === OrderStatus.CANCELLED && cancelledItems.length > 0) {
       for (const item of cancelledItems) {
         await this.catalog.releaseQuantity(item.foodId, item.quantity);
+      }
+      // Restore ready-to-serve stock that was deducted at confirmation.
+      // Prepared items are released above via reserve/release; ready-to-serve
+      // items were never reserved at creation, only deducted on confirmation.
+      if (order.stockDeducted) {
+        for (const item of order.items ?? []) {
+          if (item.fulfillmentType === 'READY_TO_SERVE') {
+            await this.catalog.restoreStock(
+              item.foodId,
+              item.quantity,
+              order.id,
+              `Order ${order.number} cancellation`,
+            );
+          }
+        }
       }
     }
 

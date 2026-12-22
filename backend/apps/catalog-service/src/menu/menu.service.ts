@@ -7,16 +7,19 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client-catalog';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionalOutbox } from '@app/messaging/transactional-outbox.js';
 import { EVENT_NAMES } from '@app/contracts/events.js';
 import { isPrismaError } from '../common/prisma-errors.js';
 import { IMAGE_STORAGE, type ImageStorage } from '../image/image-storage.interface.js';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto.js';
+import { DeductStockDto, RestoreStockDto } from './dto/deduct-stock.dto.js';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto.js';
 import { UpdateManualAvailabilityDto } from './dto/update-availability.dto.js';
 import { toMenuItemResponse } from './dto/menu-item-response.js';
 import { MenuCacheService } from '../cache/menu-cache.service.js';
+import { StockMovementType } from '@prisma/client-catalog';
 
 const MENU_CACHE_TTL_SECONDS = 30;
 
@@ -318,6 +321,139 @@ export class MenuService {
     });
     await this.invalidateMenuCache();
     return { foodId: id, quantity, availableQuantity: updated?.availableQuantity ?? null };
+  }
+
+  /**
+   * Atomically deduct ready-to-serve product stock at order confirmation.
+   * The `availableQuantity >= quantity` guard prevents overselling between
+   * concurrent confirmations. Idempotent: a prior deduction movement for the
+   * same order is detected and skipped so retries never deduct twice.
+   */
+  async deductStock(
+    foodId: string,
+    quantity: number,
+    orderId: string,
+    reason?: string,
+  ) {
+    const food = await this.prisma.food.findUnique({ where: { id: foodId } });
+    if (!food) throw new NotFoundException('Menu item not found');
+    if (food.fulfillmentType !== 'READY_TO_SERVE') {
+      throw new BadRequestException('Only ready-to-serve items can be stock-deducted');
+    }
+
+    // Idempotency: skip if this order already deducted stock for this item.
+    const alreadyDeducted = await this.prisma.stockMovement.findFirst({
+      where: {
+        foodId,
+        referenceId: orderId,
+        referenceType: 'ORDER_DEDUCT',
+      },
+    });
+    if (alreadyDeducted) {
+      const current = await this.prisma.food.findUnique({
+        where: { id: foodId },
+        select: { availableQuantity: true },
+      });
+      return {
+        foodId,
+        quantity,
+        availableQuantity: current?.availableQuantity ?? null,
+        idempotent: true,
+      };
+    }
+
+    const previous = food.availableQuantity ?? 0;
+    if (previous < quantity) {
+      throw new ConflictException('Insufficient stock for ready-to-serve item');
+    }
+
+    const newQuantity = previous - quantity;
+    const [updateResult] = await this.prisma.$transaction([
+      this.prisma.food.updateMany({
+        where: { id: foodId, availableQuantity: { gte: quantity } },
+        data: { availableQuantity: { decrement: quantity } },
+      }),
+      this.prisma.stockMovement.create({
+        data: {
+          foodId,
+          type: StockMovementType.ADJUSTMENT,
+          quantityChanged: new Prisma.Decimal(-quantity),
+          previousQuantity: new Prisma.Decimal(previous),
+          newQuantity: new Prisma.Decimal(newQuantity),
+          reason: reason ?? 'Ready-to-serve stock deducted at order confirmation',
+          referenceId: orderId,
+          referenceType: 'ORDER_DEDUCT',
+          userName: 'System',
+        },
+      }),
+    ]);
+    if (updateResult.count === 0) {
+      throw new ConflictException('Insufficient stock for ready-to-serve item');
+    }
+
+    await this.invalidateMenuCache();
+    return { foodId, quantity, availableQuantity: newQuantity, idempotent: false };
+  }
+
+  /**
+   * Restore ready-to-serve product stock when an order is cancelled.
+   * Idempotent: skips if a restoration movement for the order already exists.
+   */
+  async restoreStock(
+    foodId: string,
+    quantity: number,
+    orderId: string,
+    reason?: string,
+  ) {
+    const food = await this.prisma.food.findUnique({ where: { id: foodId } });
+    if (!food) throw new NotFoundException('Menu item not found');
+
+    // Idempotency: skip if this order already restored stock for this item.
+    const alreadyRestored = await this.prisma.stockMovement.findFirst({
+      where: {
+        foodId,
+        referenceId: orderId,
+        referenceType: 'ORDER_RESTORE',
+      },
+    });
+    if (alreadyRestored) {
+      const current = await this.prisma.food.findUnique({
+        where: { id: foodId },
+        select: { availableQuantity: true },
+      });
+      return {
+        foodId,
+        quantity,
+        availableQuantity: current?.availableQuantity ?? null,
+        idempotent: true,
+      };
+    }
+
+    const previous = food.availableQuantity ?? 0;
+    const newQuantity = previous + quantity;
+
+    await this.prisma.$transaction([
+      this.prisma.food.update({
+        where: { id: foodId },
+        data: { availableQuantity: newQuantity },
+      }),
+      this.prisma.stockMovement.create({
+        data: {
+          foodId,
+          type: StockMovementType.ADJUSTMENT,
+          quantityChanged: new Prisma.Decimal(quantity),
+          previousQuantity: new Prisma.Decimal(previous),
+          newQuantity: new Prisma.Decimal(newQuantity),
+          reason: reason ?? 'Ready-to-serve stock restored on order cancellation',
+          referenceId: orderId,
+          referenceType: 'ORDER_RESTORE',
+          userName: 'System',
+        },
+      }),
+    ]);
+
+    await this.invalidateMenuCache();
+    return { foodId, quantity, availableQuantity: newQuantity, idempotent: false };
   }
 
   async uploadImage(id: string, file: any, actorId: string) {
