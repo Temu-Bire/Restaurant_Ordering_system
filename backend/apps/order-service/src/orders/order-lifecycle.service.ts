@@ -617,7 +617,7 @@ export class OrderLifecycleService {
 
     if (targetStatus === OrderStatus.CANCELLED && cancelledItems.length > 0) {
       for (const item of cancelledItems) {
-        await this.catalog.releaseQuantity(item.foodId, item.quantity, authorization);
+        await this.catalog.releaseQuantity(item.foodId, item.quantity);
       }
     }
 
